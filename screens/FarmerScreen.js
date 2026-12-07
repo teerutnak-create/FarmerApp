@@ -398,7 +398,7 @@ export default function FarmerScreen({ user, logs, onLog, onLogout }) {
                 <Text style={f.heroStatVal}>2 แปลง (5 ไร่)</Text>
               </View>
               <View style={f.heroStatPill}>
-                <Text style={f.heroStatLabel}>ความชื้นสด</Text>
+                <Text style={f.heroStatLabel}>ความชื้นดินสด</Text>
                 <Text style={f.heroStatVal}>{moisture ? `${moisture}%` : '-- %'}</Text>
               </View>
               <View style={f.heroStatPill}>
@@ -467,11 +467,11 @@ export default function FarmerScreen({ user, logs, onLog, onLogout }) {
               <View style={f.card}>
                 <View style={f.cardHeaderRow}>
                   <ReadAloudLabel
-                    text="วัดและบันทึกความชื้นข้าวเปลือก ใช้กรอกค่าความชื้นที่อ่านได้จากเซนเซอร์หรือวัดด้วยตนเอง แล้วกดบันทึก"
+                    text="วัดและบันทึกความชื้นดิน ใช้ค่าจากเซนเซอร์หรือกรอกค่าที่วัดได้ แล้วกดบันทึก"
                     textStyle={[f.cardTitle, { marginBottom: 0 }]}
                     containerStyle={{ flex: 1, marginBottom: 8 }}
                   >
-                    💧 วัดและบันทึกความชื้นข้าวเปลือก
+                    💧 วัดและบันทึกความชื้นดิน
                   </ReadAloudLabel>
                   <TouchableOpacity
                     style={f.liveBadge}

@@ -3,8 +3,18 @@ create table if not exists public.sensor_readings (
   device_id text not null,
   plot_id text,
   moisture numeric(6, 2) not null check (moisture >= 0 and moisture <= 100),
+  temperature numeric(5, 2),
+  humidity numeric(5, 2),
+  lux numeric(10, 2),
+  rain boolean,
   recorded_at timestamptz not null default now()
 );
+
+alter table public.sensor_readings
+  add column if not exists temperature numeric(5, 2),
+  add column if not exists humidity numeric(5, 2),
+  add column if not exists lux numeric(10, 2),
+  add column if not exists rain boolean;
 
 create index if not exists sensor_readings_recorded_at_idx
   on public.sensor_readings (recorded_at desc);
@@ -15,4 +25,40 @@ create index if not exists sensor_readings_plot_recorded_at_idx
 alter table public.sensor_readings enable row level security;
 
 grant select, insert on public.sensor_readings to service_role;
+grant select, insert on public.sensor_readings to anon, authenticated;
 grant usage, select on sequence public.sensor_readings_id_seq to service_role;
+grant select on public.sensor_readings to anon, authenticated;
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_policies
+    where schemaname = 'public'
+      and tablename = 'sensor_readings'
+      and policyname = 'Allow public read of sensor readings'
+  ) then
+    create policy "Allow public read of sensor readings"
+      on public.sensor_readings
+      for select
+      to anon, authenticated
+      using (true);
+  end;
+end $$;
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_policies
+    where schemaname = 'public'
+      and tablename = 'sensor_readings'
+      and policyname = 'Allow public insert of sensor readings'
+  ) then
+    create policy "Allow public insert of sensor readings"
+      on public.sensor_readings
+      for insert
+      to anon, authenticated
+      with check (true);
+  end;
+end $$;
