@@ -14,22 +14,36 @@ export function notify(title, message, onOk) {
   }
 }
 
-// 🟢 ฟังก์ชันดึงค่าความชื้นแบบ Real-time (มี Mock Data สำรองป้องกัน Error)
+// ดึงค่าความชื้นล่าสุดจากเซนเซอร์ผ่าน API
 export async function fetchLiveMoisture() {
-  try {
-    // หากต้องการต่อ API จริง ให้ปลดคอมเมนต์บรรทัดด้านล่างนี้
-    /*
-    const response = await fetch('https://your-actual-api.com/api/sensor/moisture');
-    if (!response.ok) throw new Error('Network response was not ok');
-    const data = await response.json();
-    return data.moisture;
-    */
-
-    // 🟢 จำลองค่าความชื้นสุ่มระหว่าง 13.0 - 15.0 % สำหรับทดสอบหน้าจอ
-    const mockMoisture = (13 + Math.random() * 2).toFixed(1);
-    return mockMoisture;
-  } catch (error) {
-    console.error('Error fetching live moisture:', error);
-    return null;
+  const configuredUrl = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/+$/, '');
+  const fallbackUrl = Platform.OS === 'web'
+    ? ''
+    : 'https://farmer-rho-lime.vercel.app';
+  const apiBaseUrl = configuredUrl || fallbackUrl;
+  let configuredEndpoint = apiBaseUrl;
+  if (configuredEndpoint && !/\/api\/sensor$/i.test(configuredEndpoint)) {
+    configuredEndpoint = /\/api$/i.test(configuredEndpoint)
+      ? `${configuredEndpoint}/sensor`
+      : `${configuredEndpoint}/api/sensor`;
   }
+
+  const urls = Platform.OS === 'web'
+    ? [...new Set(['/api/sensor', configuredEndpoint].filter(Boolean))]
+    : [...new Set([configuredEndpoint].filter(Boolean))];
+
+  for (const url of urls) {
+    try {
+      const response = await fetch(url);
+      if (!response.ok) continue;
+      const data = await response.json();
+      const value = data.moisture ?? data.humidity;
+      const moisture = Number(value);
+      if (Number.isFinite(moisture)) return moisture.toFixed(1);
+    } catch (error) {
+      console.error('Error fetching live moisture:', error);
+    }
+  }
+
+  return null;
 }

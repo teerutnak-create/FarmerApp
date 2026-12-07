@@ -22,6 +22,81 @@ const WELCOME_MESSAGE = {
     'สวัสดีครับ ผมคือผู้ช่วยเกษตรอัจฉริยะ ต.ผักไหม มีข้อสงสัยเรื่องการปลูกข้าวหอมมะลิ 105 การใส่ปุ๋ย การจัดการน้ำ หรือมาตรฐาน GAP พิมพ์ถามได้เลยครับ',
 };
 
+async function fetchMoistureHistory() {
+  const configuredUrl = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/+$/, '');
+  const baseUrl =
+    configuredUrl ||
+    (Platform.OS === 'android' || Platform.OS === 'ios'
+      ? 'https://farmer-rho-lime.vercel.app'
+      : '');
+
+  let endpoint = baseUrl;
+  if (endpoint && !/\/api\/sensor$/i.test(endpoint)) {
+    endpoint = /\/api$/i.test(endpoint)
+      ? `${endpoint}/sensor?history=24h`
+      : `${endpoint}/api/sensor?history=24h`;
+  }
+  if (!endpoint) endpoint = '/api/sensor?history=24h';
+
+  try {
+    const response = await fetch(endpoint);
+    if (!response.ok) return [];
+    const data = await response.json();
+    return Array.isArray(data.history) ? data.history : [];
+  } catch (error) {
+    console.error('Loading moisture history for growth chart failed:', error);
+    return [];
+  }
+}
+
+function GrowthChart({ history }) {
+  if (!Array.isArray(history) || history.length < 2) return null;
+
+  const points = history.slice(-12);
+  const maxMoisture = Math.max(...points.map((point) => point.moisture), 1);
+  const first = points[0];
+  const last = points[points.length - 1];
+  const elapsedHours = Math.max(
+    (new Date(last.recordedAt) - new Date(first.recordedAt)) / 3600000,
+    0.1
+  );
+  const changePerHour = (last.moisture - first.moisture) / elapsedHours;
+  const firstTime = new Date(first.recordedAt).toLocaleTimeString('th-TH', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  const lastTime = new Date(last.recordedAt).toLocaleTimeString('th-TH', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+  return (
+    <View style={styles.growthChart}>
+      <Text style={styles.growthChartTitle}>กราฟแนวโน้มความชื้นดิน 24 ชั่วโมง</Text>
+      <View style={styles.growthChartBars}>
+        {points.map((point, index) => (
+          <View key={`${point.recordedAt}-${index}`} style={styles.growthBarColumn}>
+            <Text style={styles.growthBarValue}>{point.moisture.toFixed(1)}</Text>
+            <View
+              style={[
+                styles.growthBar,
+                { height: Math.max(12, (point.moisture / maxMoisture) * 92) },
+              ]}
+            />
+          </View>
+        ))}
+      </View>
+      <View style={styles.growthChartFooter}>
+        <Text style={styles.growthChartTime}>{firstTime}</Text>
+        <Text style={styles.growthChartTime}>{lastTime}</Text>
+      </View>
+      <Text style={styles.growthChartSummary}>
+        อัตราเปลี่ยนเฉลี่ย {changePerHour >= 0 ? '+' : ''}{changePerHour.toFixed(2)} จุดต่อชั่วโมง
+      </Text>
+    </View>
+  );
+}
+
 export default function AssistantScreen(props) {
   const [prompt, setPrompt] = useState('');
   const [messages, setMessages] = useState([WELCOME_MESSAGE]);
@@ -223,6 +298,10 @@ export default function AssistantScreen(props) {
     assistantRequestRef.current = controller;
 
     try {
+      const asksForGrowthAnalysis =
+        /กราฟ|เติบโต|โตขึ้น|อัตราการเติบโต|การเจริญเติบโต|อัตราเปลี่ยน/i.test(textToSend);
+      const growthHistory = asksForGrowthAnalysis ? await fetchMoistureHistory() : [];
+
       // ส่งประวัติการคุย (ตัดข้อความต้อนรับเริ่มต้นออก) เพื่อให้ AI จำบริบทต่อเนื่องได้
       const historyForApi = updatedMessages
         .filter((m) => m.id !== 'welcome')
@@ -234,6 +313,7 @@ export default function AssistantScreen(props) {
         id: (Date.now() + 1).toString(),
         role: 'assistant',
         content: text,
+        growthHistory,
       };
       setMessages((prev) => [...prev, aiMsg]);
     } catch (err) {
@@ -325,6 +405,9 @@ export default function AssistantScreen(props) {
                   >
                     {msg.content}
                   </Text>
+                  {!isUser && msg.growthHistory?.length >= 2 && (
+                    <GrowthChart history={msg.growthHistory} />
+                  )}
                   {!isUser && !msg.isError && (
                     <TouchableOpacity
                       style={styles.speakButton}
@@ -512,6 +595,59 @@ const styles = StyleSheet.create({
   },
   aiText: {
     color: '#222222',
+  },
+  growthChart: {
+    marginTop: 12,
+    padding: 10,
+    borderRadius: 12,
+    backgroundColor: '#f1f8f1',
+    borderWidth: 1,
+    borderColor: '#c8e6c9',
+  },
+  growthChartTitle: {
+    color: '#1b5e20',
+    fontSize: 14,
+    fontWeight: 'bold',
+    marginBottom: 8,
+  },
+  growthChartBars: {
+    height: 118,
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    gap: 3,
+  },
+  growthBarColumn: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+  },
+  growthBarValue: {
+    fontSize: 9,
+    color: '#33691e',
+    marginBottom: 2,
+  },
+  growthBar: {
+    width: '72%',
+    minWidth: 6,
+    maxWidth: 18,
+    borderRadius: 4,
+    backgroundColor: '#66bb6a',
+  },
+  growthChartFooter: {
+    marginTop: 4,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  growthChartTime: {
+    fontSize: 10,
+    color: '#4e5d4e',
+  },
+  growthChartSummary: {
+    marginTop: 8,
+    color: '#1b5e20',
+    fontSize: 12,
+    fontWeight: 'bold',
   },
   speakButton: {
     alignSelf: 'flex-start',
