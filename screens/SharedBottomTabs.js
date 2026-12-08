@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { Text, TextInput } from '../components/ui/Typography';
 import { requestAssistant } from '../lib/assistantApi';
+import { playSpeech } from '../lib/speechPlayback';
 import {
   getLargeTextMode,
   initLargeTextMode,
@@ -84,6 +85,8 @@ export function SharedTabContent({
   const [chatInput, setChatInput] = useState('');
   const [chatLoading, setChatLoading] = useState(false);
   const [isListening, setIsListening] = useState(false);
+  const [speechNotices, setSpeechNotices] = useState({});
+  const chatScrollRef = useRef(null);
   const chatRequestRef = useRef(null);
   const speechRecognitionRef = useRef(null);
   const nativeVoiceRef = useRef(null);
@@ -118,6 +121,14 @@ export function SharedTabContent({
     const baseInput = voiceBaseChatInputRef.current;
     setChatInput(baseInput ? `${baseInput} ${text}` : text);
   };
+
+  useEffect(() => {
+    if (activeTab !== 'chat') return undefined;
+    const frameId = requestAnimationFrame(() => {
+      chatScrollRef.current?.scrollToEnd({ animated: true });
+    });
+    return () => cancelAnimationFrame(frameId);
+  }, [activeTab]);
 
   useEffect(() => {
     return () => {
@@ -322,6 +333,20 @@ export function SharedTabContent({
     setChatLoading(false);
   };
 
+  const speakChatMessage = async (message) => {
+    const setNotice = (notice) => {
+      setSpeechNotices((current) => ({ ...current, [message.id]: notice }));
+    };
+    setNotice('');
+    try {
+      await playSpeech(message.text, (error) => {
+        setNotice(`เล่นเสียงไม่ได้: ${error.message || 'กรุณาลองอีกครั้ง'}`);
+      }, message.id);
+    } catch (error) {
+      setNotice(`เล่นเสียงไม่ได้: ${error.message || 'กรุณาลองอีกครั้ง'}`);
+    }
+  };
+
   const fs = (size) => (largeText && Platform.OS !== 'web' ? size + 3 : size);
 
   // --- แท็บ 1: แชท / ปรึกษา ---
@@ -337,7 +362,16 @@ export function SharedTabContent({
           </Text>
         </View>
 
-        <ScrollView contentContainerStyle={{ padding: 12, gap: 10 }}>
+        <ScrollView
+          ref={chatScrollRef}
+          style={st.chatMessages}
+          contentContainerStyle={{ padding: 12, gap: 10 }}
+          onContentSizeChange={() => {
+            requestAnimationFrame(() => {
+              chatScrollRef.current?.scrollToEnd({ animated: true });
+            });
+          }}
+        >
           {messages.map((m) => (
             <View
               key={m.id}
@@ -358,6 +392,20 @@ export function SharedTabContent({
               >
                 {m.text}
               </Text>
+              {!m.isMe && !m.isError && m.role === 'assistant' && (
+                <TouchableOpacity
+                  style={st.chatSpeakButton}
+                  onPress={() => speakChatMessage(m)}
+                  activeOpacity={0.75}
+                  accessibilityRole="button"
+                  accessibilityLabel="ฟังคำตอบของผู้ช่วย AI"
+                >
+                  <Text style={st.chatSpeakButtonText}>🔊 ฟังคำตอบ</Text>
+                </TouchableOpacity>
+              )}
+              {speechNotices[m.id] ? (
+                <Text style={st.chatSpeechNotice}>{speechNotices[m.id]}</Text>
+              ) : null}
               <Text style={[st.chatTime, m.isMe && { color: isOfficer ? '#e0f2fe' : '#e8f5e9' }]}>
                 {m.time}
               </Text>
@@ -582,6 +630,7 @@ const farmerSt = StyleSheet.create({
 
   // Chat
   chatContainer: { flex: 1, backgroundColor: '#f3faec' },
+  chatMessages: { flex: 1, minHeight: 0 },
   chatHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -599,6 +648,9 @@ const farmerSt = StyleSheet.create({
   chatSender: { fontSize: 10, fontWeight: 'bold', color: '#2e7d32', marginBottom: 2 },
   chatText: { fontSize: 13, color: '#1f2937' },
   chatTime: { fontSize: 9, color: '#9ca3af', alignSelf: 'flex-end', marginTop: 4 },
+  chatSpeakButton: { alignSelf: 'flex-start', marginTop: 7, paddingVertical: 5, paddingHorizontal: 8, borderRadius: 999, backgroundColor: '#e8f5e9' },
+  chatSpeakButtonText: { color: '#1b5e20', fontSize: 12, fontWeight: '600' },
+  chatSpeechNotice: { color: '#8a4b08', fontSize: 11, marginTop: 4 },
   chatInputRow: { flexDirection: 'row', padding: 10, backgroundColor: '#ffffff', borderTopWidth: 1, borderTopColor: '#e5e7eb', gap: 8 },
   chatInput: { flex: 1, backgroundColor: '#f3f4f6', borderRadius: 22, paddingHorizontal: 14, height: 42, fontSize: 13 },
   micBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#e8f5e9', borderWidth: 1, borderColor: '#c8d6c8', justifyContent: 'center', alignItems: 'center' },
@@ -643,6 +695,8 @@ const OFFICER_COLORS = {
   alertCard: { borderColor: '#dbeafa' },
   sectionTitle: { color: '#0c4a6e' },
   chatContainer: { backgroundColor: '#eff7ff' },
+  chatSpeakButton: { backgroundColor: '#e0f2fe' },
+  chatSpeakButtonText: { color: '#0369a1' },
   chatMe: { backgroundColor: '#1d7fd1' },
   chatSender: { color: '#0369a1' },
   micBtn: { backgroundColor: '#e0f2fe', borderColor: '#bae6fd' },

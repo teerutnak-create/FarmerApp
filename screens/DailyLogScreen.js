@@ -50,33 +50,33 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
   ];
 
   // 2. กิจกรรมในแปลง
-  const [selectedPlot, setSelectedPlot] = useState('แปลงหลัก');
-  const [selectedActivity, setSelectedActivity] = useState('ให้น้ำ');
+  const [selectedPlot, setSelectedPlot] = useState('');
+  const [selectedActivity, setSelectedActivity] = useState('');
   const [activityNote, setActivityNote] = useState('');
 
   // 3. ปัจจัยการผลิตที่ใช้
-  const [inputType, setInputType] = useState('ปุ๋ยหมัก');
-  const [inputQuantity, setInputQuantity] = useState('1 ถุง/กระสอบ');
+  const [inputType, setInputType] = useState('');
+  const [inputQuantity, setInputQuantity] = useState('');
   const [inputNote, setInputNote] = useState('');
   const [inputNotDone, setInputNotDone] = useState(false);
   const [inputPhoto, setInputPhoto] = useState(null);
 
   // 4. น้ำหมัก/สารทำเอง & ขออนุมัติ
-  const [selfMadeFormula, setSelfMadeFormula] = useState('น้ำหมักชีวภาพ');
-  const [requestIcsApproval, setRequestIcsApproval] = useState(true);
+  const [selfMadeFormula, setSelfMadeFormula] = useState('');
+  const [requestIcsApproval, setRequestIcsApproval] = useState(false);
   const [selfMadeNote, setSelfMadeNote] = useState('');
   const [selfMadeNotDone, setSelfMadeNotDone] = useState(false);
   const [selfMadePhoto, setSelfMadePhoto] = useState(null);
 
   // 5. การจัดการน้ำ
-  const [waterSource, setWaterSource] = useState('บ่อน้ำประจำแปลง');
-  const [waterLevel, setWaterLevel] = useState('ปกติ');
+  const [waterSource, setWaterSource] = useState('');
+  const [waterLevel, setWaterLevel] = useState('');
   const [waterNote, setWaterNote] = useState('');
   const [waterNotDone, setWaterNotDone] = useState(false);
   const [waterPhoto, setWaterPhoto] = useState(null);
 
   // 6. แรงงาน
-  const [workerType, setWorkerType] = useState('ทำเองในครัวเรือน');
+  const [workerType, setWorkerType] = useState('');
   const [workerNote, setWorkerNote] = useState('');
   const [workerNotDone, setWorkerNotDone] = useState(false);
   const [workerPhoto, setWorkerPhoto] = useState(null);
@@ -204,79 +204,78 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
   const [listeningSection, setListeningSection] = useState(null);
   const recognitionRef = React.useRef(null);
   const nativeVoiceRef = React.useRef(null);
+  const nativeVoiceBaseRef = React.useRef('');
 
   useEffect(() => () => {
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.abort();
+      } catch (error) {
+        console.error('Stopping web speech recognition during cleanup failed:', error);
+      }
+      recognitionRef.current = null;
+    }
     if (nativeVoiceRef.current) {
       nativeVoiceRef.current.destroy().catch((error) => {
-        console.error('Cleaning up plot voice recognition failed:', error);
+        console.error('Cleaning up voice recognition failed:', error);
       });
       nativeVoiceRef.current = null;
     }
   }, []);
 
-  const handleSpeechToText = (currentText, setTextFunc, sectionName, replaceText = false) => {
-    if (Platform.OS !== 'web' || typeof window === 'undefined') {
-      showAlert('แจ้งเตือน', 'ฟีเจอร์พูดเพื่อพิมพ์ใช้ได้บนเว็บเท่านั้นในตอนนี้');
-      return;
-    }
-
-    // กดซ้ำขณะกำลังฟัง = หยุดฟัง
-    if (recognitionRef.current) {
-      recognitionRef.current.stop();
-      return;
-    }
-
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) {
-      showAlert('ไม่รองรับ', 'เบราว์เซอร์นี้ไม่รองรับการพูดเพื่อพิมพ์ แนะนำให้ใช้ Google Chrome');
-      return;
-    }
-
-    const rec = new SR();
-    rec.lang = 'th-TH';
-    rec.interimResults = replaceText;
-    rec.continuous = false;
-
-    rec.onstart = () => setListeningSection(sectionName);
-    rec.onresult = (e) => {
-      const text = e.results[0][0].transcript;
-      if (replaceText) {
-        setTextFunc(text);
-      } else {
-        setTextFunc((prev) => (prev ? `${prev} ${text}` : text));
+  const handleSpeechToText = async (currentText, setTextFunc, sectionName, replaceText = false) => {
+    if (listeningSection) {
+      if (Platform.OS === 'web' && recognitionRef.current) {
+        recognitionRef.current.stop();
+      } else if (nativeVoiceRef.current) {
+        nativeVoiceRef.current.stop().catch((error) => {
+          console.error('Stopping voice recognition failed:', error);
+          showAlert('หยุดฟังไม่สำเร็จ', 'กรุณาลองอีกครั้ง');
+        });
       }
-    };
-    rec.onerror = (e) => {
-      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
-        showAlert('ไม่ได้รับอนุญาตใช้ไมโครโฟน', 'กรุณาอนุญาตการใช้ไมค์ในเบราว์เซอร์แล้วลองใหม่');
-      }
-    };
-    rec.onend = () => {
-      recognitionRef.current = null;
-      setListeningSection(null);
-    };
-
-    recognitionRef.current = rec;
-    try {
-      rec.start();
-    } catch (err) {
-      recognitionRef.current = null;
-      setListeningSection(null);
+      return;
     }
-  };
 
-  const handlePlotVoice = async () => {
     if (Platform.OS === 'web') {
-      handleSpeechToText(selectedPlot, setSelectedPlot, 'เลือกแปลง', true);
-      return;
-    }
+      if (typeof window === 'undefined') return;
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        showAlert('ไม่รองรับ', 'เบราว์เซอร์นี้ไม่รองรับการพูดเพื่อพิมพ์ แนะนำให้ใช้ Google Chrome');
+        return;
+      }
 
-    if (listeningSection === 'เลือกแปลง' && nativeVoiceRef.current) {
+      const rec = new SR();
+      rec.lang = 'th-TH';
+      rec.interimResults = replaceText;
+      rec.continuous = false;
+
+      rec.onstart = () => setListeningSection(sectionName);
+      rec.onresult = (e) => {
+        const text = e.results[0][0].transcript;
+        if (replaceText) {
+          setTextFunc(text);
+        } else {
+          setTextFunc((prev) => (prev ? `${prev} ${text}` : text));
+        }
+      };
+      rec.onerror = (e) => {
+        if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+          showAlert('ไม่ได้รับอนุญาตใช้ไมโครโฟน', 'กรุณาอนุญาตการใช้ไมค์ในเบราว์เซอร์แล้วลองใหม่');
+        }
+      };
+      rec.onend = () => {
+        recognitionRef.current = null;
+        setListeningSection(null);
+      };
+
+      recognitionRef.current = rec;
       try {
-        await nativeVoiceRef.current.stop();
-      } catch (error) {
-        console.error('Stopping plot voice recognition failed:', error);
-        showAlert('หยุดฟังไม่สำเร็จ', 'กรุณาลองอีกครั้ง');
+        rec.start();
+      } catch (err) {
+        recognitionRef.current = null;
+        setListeningSection(null);
+        console.error('Starting web speech recognition failed:', err);
+        showAlert('เริ่มฟังเสียงไม่สำเร็จ', 'กรุณาลองอีกครั้ง');
       }
       return;
     }
@@ -290,29 +289,38 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
         return;
       }
 
-      Voice.onSpeechResults = (event) => {
+      nativeVoiceBaseRef.current = String(currentText || '').trim();
+      const applyTranscript = (event) => {
         const transcript = event.value?.[0]?.trim();
-        if (transcript) setSelectedPlot(transcript);
+        if (transcript) {
+          const base = nativeVoiceBaseRef.current;
+          setTextFunc(replaceText || !base ? transcript : `${base} ${transcript}`);
+        }
+      };
+      Voice.onSpeechResults = (event) => {
+        applyTranscript(event);
       };
       Voice.onSpeechPartialResults = (event) => {
-        const transcript = event.value?.[0]?.trim();
-        if (transcript) setSelectedPlot(transcript);
+        applyTranscript(event);
       };
       Voice.onSpeechEnd = () => setListeningSection(null);
       Voice.onSpeechError = (event) => {
         setListeningSection(null);
-        console.error('Plot voice recognition failed:', event.error);
+        console.error('Voice recognition failed:', event.error);
         showAlert('จับเสียงไม่สำเร็จ', 'กรุณาอนุญาตใช้ไมโครโฟนแล้วลองอีกครั้ง');
       };
 
-      setListeningSection('เลือกแปลง');
+      setListeningSection(sectionName);
       await Voice.start('th-TH');
     } catch (error) {
       setListeningSection(null);
-      console.error('Starting plot voice recognition failed:', error);
+      console.error('Starting voice recognition failed:', error);
       showAlert('เริ่มฟังเสียงไม่สำเร็จ', 'กรุณาตรวจสอบสิทธิ์ไมโครโฟนแล้วลองอีกครั้ง');
     }
   };
+
+  const handlePlotVoice = () =>
+    handleSpeechToText(selectedPlot, setSelectedPlot, 'เลือกแปลง', true);
 
   // 🟢 ฟังก์ชันบันทึกข้อมูล พร้อมแสดงป๊อปอัปแจ้งเตือนและเด้งกลับหน้าหลักทันทีเมื่อกด OK
   const handleSave = () => {
@@ -344,6 +352,23 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
         'ข้อมูลไม่ครบถ้วน',
         `กรุณาเลือกข้อมูลหรือบันทึกข้อความเสียงในหัวข้อ: ${missingFields.join(', ')}`
       );
+      return;
+    }
+
+    const enteredDay = Number(day);
+    const enteredMonth = Number(month);
+    const enteredYear = Number(year);
+    const calendarYear = enteredYear >= 2400 ? enteredYear - 543 : enteredYear;
+    const selectedDate = new Date(calendarYear, enteredMonth - 1, enteredDay);
+    if (
+      !Number.isInteger(enteredDay) ||
+      !Number.isInteger(enteredMonth) ||
+      !Number.isInteger(enteredYear) ||
+      selectedDate.getFullYear() !== calendarYear ||
+      selectedDate.getMonth() !== enteredMonth - 1 ||
+      selectedDate.getDate() !== enteredDay
+    ) {
+      showAlert('วันที่ไม่ถูกต้อง', 'กรุณาเลือกวันที่มีอยู่จริงในปฏิทิน');
       return;
     }
 

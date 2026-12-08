@@ -23,6 +23,7 @@ import AssistantScreen from './AssistantScreen';
 import { SharedBottomNav, SharedTabContent } from './SharedBottomTabs';
 import { USERS as DEFAULT_USERS } from '../data/users';
 import ReadAloudLabel from '../components/ReadAloudLabel';
+import FloatingAssistantButton from '../components/FloatingAssistantButton';
 
 const HARVEST = 'เกี่ยวข้าวเสร็จแล้ว';
 const DRY_HOURS = 24;
@@ -105,18 +106,27 @@ export default function FarmerScreen({ user, logs, onLog, onLogout }) {
   }, []);
 
   useEffect(() => {
-    let interval;
-    if (isLiveMoisture) {
-      fetchLiveMoisture().then((val) => {
-        if (val !== null) setMoisture(String(val));
-      });
-      interval = setInterval(async () => {
+    if (!isLiveMoisture || page !== 'home') return undefined;
+
+    let active = true;
+    let timeout;
+    const poll = async () => {
+      try {
         const liveValue = await fetchLiveMoisture();
-        if (liveValue !== null) setMoisture(String(liveValue));
-      }, 3000);
-    }
-    return () => clearInterval(interval);
-  }, [isLiveMoisture]);
+        if (active && liveValue !== null) setMoisture(String(liveValue));
+      } catch (error) {
+        console.error('Polling live sensor failed:', error);
+      } finally {
+        if (active) timeout = setTimeout(poll, 10000);
+      }
+    };
+
+    poll();
+    return () => {
+      active = false;
+      clearTimeout(timeout);
+    };
+  }, [isLiveMoisture, page]);
 
   useEffect(() => {
     return () => {
@@ -140,6 +150,12 @@ export default function FarmerScreen({ user, logs, onLog, onLogout }) {
     setPage('home');
     setRecordMode('daily');
     setBottomTab('home');
+    setShowProfileModal(false);
+  };
+
+  const openAssistantChat = () => {
+    setPage('home');
+    setBottomTab('chat');
     setShowProfileModal(false);
   };
 
@@ -788,6 +804,10 @@ export default function FarmerScreen({ user, logs, onLog, onLogout }) {
         }}
         unreadCount={3}
       />
+
+      {bottomTab !== 'chat' && (
+        <FloatingAssistantButton onPress={openAssistantChat} />
+      )}
 
       {/* Modal Profile */}
       <Modal visible={showProfileModal} animationType="fade" transparent>
