@@ -18,6 +18,7 @@ import { hasSelectionOrVoice } from '../utils/hasSelectionOrVoice';
 
 export default function DailyLogScreen({ onSave, onClose, isOfficer = false, targetFarmer = null, initialData = null }) {
   // 🟢 ธีมสีสลับตาม Role
+  const cardStyle = [styles.card, isOfficer && styles.cardOfficer];
   const themeBg = isOfficer ? '#f0f9ff' : '#f1f8e9';
   const themePrimary = isOfficer ? '#0284c7' : '#1b5e20';
   const themeSecondary = isOfficer ? '#0ea5e9' : '#16a34a';
@@ -412,7 +413,7 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
           <TouchableOpacity onPress={onClose} style={[styles.backBtn, { backgroundColor: themeLight }]}>
             <Text style={[styles.backText, { color: themePrimary }]}>◀ ย้อนกลับ</Text>
           </TouchableOpacity>
-          <View>
+          <View style={styles.headerTextBox}>
             <Text style={[styles.headerTitle, { color: themePrimary }]}>
               {initialData ? '✏️ แก้ไขบันทึกกิจกรรม' : isOfficer ? '📝 ฟอร์มเจ้าหน้าที่ (บันทึกแทน)' : '📝 บันทึกกิจกรรมแปลง'}
             </Text>
@@ -425,7 +426,7 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
         </View>
 
         {/* 1. เลือก วัน / เดือน / ปี (พ.ศ.) */}
-        <View style={styles.card}>
+        <View style={cardStyle}>
           <ReadAloudLabel
             text="วันที่และกิจกรรมในแปลง ใช้บันทึกวันที่ทำกิจกรรม แปลงที่ทำ และกิจกรรมที่ดำเนินการ"
             color={themePrimary}
@@ -574,7 +575,7 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
         </View>
 
         {/* 2. ปัจจัยการผลิตที่ใช้ */}
-        <View style={styles.card}>
+        <View style={cardStyle}>
           <ReadAloudLabel
             text="ปุ๋ยและปัจจัยที่ใช้ ใช้บันทึกชนิดและปริมาณของปุ๋ย เมล็ดพันธุ์ หรือวัสดุที่ใช้ในการเพาะปลูก"
             color={themePrimary}
@@ -667,7 +668,7 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
         </View>
 
         {/* 3. น้ำหมัก/สารทำเอง & สิทธิ์การขออนุญาต */}
-        <View style={styles.card}>
+        <View style={cardStyle}>
           <ReadAloudLabel
             text="น้ำหมักหรือสารทำเอง ใช้บันทึกสูตรที่ใช้และรายละเอียดของสารที่ทำขึ้นเอง"
             color={themePrimary}
@@ -753,7 +754,7 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
         </View>
 
         {/* 4. แหล่งน้ำ */}
-        <View style={styles.card}>
+        <View style={cardStyle}>
           <ReadAloudLabel
             text="การจัดการน้ำ ใช้บันทึกแหล่งน้ำ ระดับน้ำ และรายละเอียดการจัดการน้ำในแปลง"
             color={themePrimary}
@@ -846,7 +847,7 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
         </View>
 
         {/* 5. แรงงาน */}
-        <View style={styles.card}>
+        <View style={cardStyle}>
           <ReadAloudLabel
             text="ผู้ปฏิบัติงานและเครื่องจักร ใช้บันทึกผู้ทำกิจกรรมและรายละเอียดแรงงานหรือเครื่องจักรที่ใช้"
             color={themePrimary}
@@ -916,7 +917,7 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
         </View>
 
         {/* 6. กิจกรรมเพิ่มเติม */}
-        <View style={styles.card}>
+        <View style={cardStyle}>
           <ReadAloudLabel
             text="กิจกรรมที่ทำเพิ่มเติม ใช้ระบุกิจกรรมอื่นที่ไม่ได้อยู่ในรายการกิจกรรมข้างต้น"
             color={themePrimary}
@@ -1057,6 +1058,8 @@ const styles = StyleSheet.create({
   headerTitle: { fontSize: 18, fontWeight: 'bold', color: '#1b5e20' },
 
   card: { boxShadow: '0 6px 18px rgba(34, 94, 52, 0.10)', borderColor: '#e3f1da', borderWidth: 1, backgroundColor: '#ffffff', borderRadius: 22, padding: 16,},
+  cardOfficer: { borderColor: '#dbeafa', boxShadow: '0 6px 18px rgba(30, 80, 140, 0.10)' },
+  headerTextBox: { flex: 1 },
   sectionTitle: { fontSize: 16, fontWeight: 'bold', color: '#1b5e20' },
   sectionTitleRow: { marginBottom: 10 },
   label: { fontSize: 14, fontWeight: 'bold', color: '#374151' },

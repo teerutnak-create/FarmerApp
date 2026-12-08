@@ -73,8 +73,8 @@ const AUDIT_MODULES = [
     icon: '📋',
     title: 'ประเมินมาตรฐาน GAP',
     subtitle: 'ตรวจเช็ก 5 หมวดมาตรฐาน & ออกรหัสล็อต QR',
-    badgeBg: '#dcfce7',
-    accent: '#15803d',
+    badgeBg: '#e0f2fe',
+    accent: '#0369a1',
   },
   {
     key: 'gis',
@@ -767,7 +767,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
 
   return (
     <SafeAreaView style={o.safeArea}>
-      <StatusBar barStyle="light-content" backgroundColor="#166534" />
+      <StatusBar barStyle="light-content" backgroundColor="#075985" />
 
       <View style={o.mainLayout}>
         {/* หน้าหลัก */}
@@ -834,7 +834,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
 
                 <View style={o.quickActionRow}>
                   {[
-                    { key: 'pdf', icon: '📄', label: 'ออก PDF', bg: '#dcfce7', onPress: handleExportPDF },
+                    { key: 'pdf', icon: '📄', label: 'ออก PDF', bg: '#cffafe', onPress: handleExportPDF },
                     { key: 'manage', icon: '⚙️', label: 'จัดการ', bg: '#e0f2fe', onPress: () => setShowManageModal(true) },
                     { key: 'sync', icon: '🔄', label: 'ซิงก์', bg: '#fef3c7', onPress: onRefresh },
                     { key: 'map', icon: '🗺️', label: homeTab === 'map' ? 'ทั้งหมด' : 'แผนที่', bg: '#ede9fe', onPress: () => setHomeTab(homeTab === 'map' ? 'all' : 'map') },
@@ -854,7 +854,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                 <View style={o.minimalCard}>
                   <View style={o.cardRowBetween}>
                     <View style={o.cardTitleGroup}>
-                      <View style={[o.miniIconBadge, { backgroundColor: '#dcfce7' }]}>
+                      <View style={[o.miniIconBadge, { backgroundColor: '#e0f2fe' }]}>
                         <Text style={{ fontSize: 14 }}>🗺️</Text>
                       </View>
                       <View>
@@ -924,7 +924,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                   </View>
 
                   <View style={o.mapLocationNotice}>
-                    <Text style={{ fontSize: 10, color: '#166534', fontWeight: 'bold', marginBottom: 5 }}>
+                    <Text style={{ fontSize: 10, color: '#075985', fontWeight: 'bold', marginBottom: 5 }}>
                       รายชื่อที่มีพิกัด (กดเพื่อโฟกัสหมุด):
                     </Text>
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
@@ -934,7 +934,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                           style={o.mapLocationTag}
                           onPress={() => handleSelectMapFarmer(farmer, location)}
                         >
-                          <Text style={{ fontSize: 10, color: farmer.isSample ? '#4d7c0f' : '#15803d', fontWeight: '600' }}>
+                          <Text style={{ fontSize: 10, color: farmer.isSample ? '#0e7490' : '#0369a1', fontWeight: '600' }}>
                             {farmer.name}: {location.lat.toFixed(4)}, {location.lng.toFixed(4)}
                             {farmer.isSample ? ' (ตัวอย่าง)' : ''}
                           </Text>
@@ -969,7 +969,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                 <View style={o.minimalCard}>
                   <View style={o.cardRowBetween}>
                     <View style={o.cardTitleGroup}>
-                      <View style={[o.miniIconBadge, { backgroundColor: '#dcfce7' }]}>
+                      <View style={[o.miniIconBadge, { backgroundColor: '#e0f2fe' }]}>
                         <Text style={{ fontSize: 14 }}>👨‍🌾</Text>
                       </View>
                       <View>
@@ -1089,7 +1089,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
           )
         ) : (
           /* 🟢 หน้าลงตรวจแปลง: เมนูแนวตั้ง 4 รายการ (GAP, GIS, AI สแกน, IoT) สไตล์มินิมอลธีมสีเขียว */
-          <View style={{ flex: 1, backgroundColor: '#f4f9f5' }}>
+          <View style={{ flex: 1, backgroundColor: '#eff7ff' }}>
             <View style={o.auditTopHeader}>
               <Gradient colors={GRADIENTS.officer} />
               <HeaderDecor small />
@@ -1190,7 +1190,8 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                           <Switch
                             value={item.checked}
                             onValueChange={() => toggleGap(item.id)}
-                            trackColor={{ true: '#16a34a', false: '#cbd5e1' }}
+                            trackColor={{ true: '#0284c7', false: '#cbd5e1' }}
+                            activeThumbColor="#ffffff"
                             thumbColor="#ffffff"
                           />
                           <Text style={{ fontSize: 12, color: '#1e293b', flex: 1, marginLeft: 10, fontWeight: '500' }}>
@@ -1239,7 +1240,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                         return (
                           <View style={{ marginTop: 14, gap: 12 }}>
                             <View style={o.qrBox}>
-                              <Text style={{ fontWeight: 'bold', color: '#15803d', fontSize: 13 }}>
+                              <Text style={{ fontWeight: 'bold', color: '#0369a1', fontSize: 13 }}>
                                 🏅 QR 1: ใบรับรองมาตรฐาน GAP
                               </Text>
                               <Text style={{ fontSize: 11, color: '#475569', marginTop: 2, marginBottom: 8 }}>
@@ -1294,7 +1295,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                         แตะบนแผนที่เพื่อปักหมุดและวาดขอบเขตแปลงเกษตรกร
                       </Text>
 
-                      <View style={{ height: 340, borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: '#dcfce7' }}>
+                      <View style={{ height: 340, borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: '#e0f2fe' }}>
                         {Platform.OS === 'web' ? (
                           <div style={{ height: '100%', width: '100%' }}>
                             <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -1316,7 +1317,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                               {polygonPoints.length >= 3 && (
                                 <PolygonWeb
                                   positions={polygonPoints.map((p) => [p.latitude, p.longitude])}
-                                  pathOptions={{ fillColor: 'rgba(22, 163, 74, 0.35)', color: '#15803d', weight: 3 }}
+                                  pathOptions={{ fillColor: 'rgba(2, 132, 199, 0.35)', color: '#0369a1', weight: 3 }}
                                 />
                               )}
                             </MapContainer>
@@ -1340,8 +1341,8 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                             {polygonPoints.length >= 3 && (
                               <Polygon
                                 coordinates={polygonPoints}
-                                fillColor="rgba(22, 163, 74, 0.35)"
-                                strokeColor="#15803d"
+                                fillColor="rgba(2, 132, 199, 0.35)"
+                                strokeColor="#0369a1"
                                 strokeWidth={3}
                               />
                             )}
@@ -1383,7 +1384,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                           style={o.verticalMenuCard}
                           onPress={() => setAiCrop('rice')}
                         >
-                          <View style={[o.verticalMenuIconBox, { backgroundColor: '#dcfce7' }]}>
+                          <View style={[o.verticalMenuIconBox, { backgroundColor: '#e0f2fe' }]}>
                             <Text style={{ fontSize: 24 }}>🌾</Text>
                           </View>
                           <View style={{ flex: 1, marginLeft: 12 }}>
@@ -1393,7 +1394,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                             </Text>
                           </View>
                           <View style={o.verticalChevronCircle}>
-                            <Text style={{ color: '#15803d', fontWeight: 'bold', fontSize: 15 }}>›</Text>
+                            <Text style={{ color: '#0369a1', fontWeight: 'bold', fontSize: 15 }}>›</Text>
                           </View>
                         </TouchableOpacity>
 
@@ -1437,7 +1438,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
 
                         <View style={o.scannerBox}>
                           <Text style={{ fontSize: 32, marginBottom: 6 }}>📷</Text>
-                          <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#166534' }}>
+                          <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#075985' }}>
                             {aiCrop === 'soybean'
                               ? 'ถ่ายหรือเลือกรูปภาพใบถั่วเหลือง'
                               : 'ถ่ายหรือเลือกรูปภาพใบข้าวแปลงผักไหม'}
@@ -1468,7 +1469,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                                 </View>
                               </View>
 
-                              <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#15803d' }}>
+                              <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#0369a1' }}>
                                 ✓ ผลการวิเคราะห์ AI (ความมั่นใจ {item.result.accuracy})
                               </Text>
                               <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#b91c1c', marginTop: 4 }}>
@@ -1509,7 +1510,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                         <View style={{ flexDirection: 'row', gap: 10, marginBottom: 10 }}>
                           <View style={o.sensorMetricMinimal}>
                             <Text style={o.sensorMetricLabel}>ความชื้นดิน</Text>
-                            <Text style={[o.sensorMetricVal, { color: '#bbf7d0' }]}>{sensorData.moisture} %</Text>
+                            <Text style={[o.sensorMetricVal, { color: '#bae6fd' }]}>{sensorData.moisture} %</Text>
                           </View>
                           <View style={o.sensorMetricMinimal}>
                             <Text style={o.sensorMetricLabel}>อุณหภูมิ</Text>
@@ -1550,8 +1551,8 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
         <Modal visible={showManageModal} animationType="slide" transparent>
           <View style={o.modalOverlay}>
             <View style={[o.modalCard, { maxHeight: '80%', padding: 0, overflow: 'hidden' }]}>
-              <View style={{ backgroundColor: '#f0fdf4', padding: 15, borderBottomWidth: 1, borderBottomColor: '#dcfce7' }}>
-                <Text style={[o.modalTitle, { fontSize: 14, color: '#166534' }]}>⚙️ จัดการข้อมูล (เลือกลบหรือแก้ไขประจำวัน)</Text>
+              <View style={{ backgroundColor: '#f0f9ff', padding: 15, borderBottomWidth: 1, borderBottomColor: '#e0f2fe' }}>
+                <Text style={[o.modalTitle, { fontSize: 14, color: '#075985' }]}>⚙️ จัดการข้อมูล (เลือกลบหรือแก้ไขประจำวัน)</Text>
               </View>
 
               <ScrollView style={{ padding: 10 }}>
@@ -1573,10 +1574,10 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                       </View>
                       <View style={{ flexDirection: 'row', gap: 6 }}>
                         <TouchableOpacity
-                          style={{ backgroundColor: '#dcfce7', paddingVertical: 6, paddingHorizontal: 10, borderRadius: 8 }}
+                          style={{ backgroundColor: '#e0f2fe', paddingVertical: 6, paddingHorizontal: 10, borderRadius: 8 }}
                           onPress={() => handleOpenEditLog(log)}
                         >
-                          <Text style={{ fontSize: 12, color: '#15803d', fontWeight: 'bold' }}>✏️ แก้ไข</Text>
+                          <Text style={{ fontSize: 12, color: '#0369a1', fontWeight: 'bold' }}>✏️ แก้ไข</Text>
                         </TouchableOpacity>
                         <TouchableOpacity
                           style={{ backgroundColor: '#fee2e2', paddingVertical: 6, paddingHorizontal: 10, borderRadius: 8 }}
@@ -1592,7 +1593,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                 )}
               </ScrollView>
 
-              <TouchableOpacity style={{ backgroundColor: '#15803d', padding: 14, alignItems: 'center' }} onPress={() => setShowManageModal(false)}>
+              <TouchableOpacity style={{ backgroundColor: '#0369a1', padding: 14, alignItems: 'center' }} onPress={() => setShowManageModal(false)}>
                 <Text style={{ color: '#fff', fontWeight: 'bold' }}>ปิดหน้าต่าง</Text>
               </TouchableOpacity>
             </View>
@@ -1609,10 +1610,10 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                 {selectedLog?.activityLog && (
                   <View style={{ flexDirection: 'row', gap: 6 }}>
                     <TouchableOpacity
-                      style={{ backgroundColor: '#dcfce7', paddingVertical: 4, paddingHorizontal: 8, borderRadius: 6 }}
+                      style={{ backgroundColor: '#e0f2fe', paddingVertical: 4, paddingHorizontal: 8, borderRadius: 6 }}
                       onPress={() => handleOpenEditLog(selectedLog.activityLog)}
                     >
-                      <Text style={{ fontSize: 11, color: '#15803d', fontWeight: 'bold' }}>✏️ แก้ไข</Text>
+                      <Text style={{ fontSize: 11, color: '#0369a1', fontWeight: 'bold' }}>✏️ แก้ไข</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       style={{ backgroundColor: '#fee2e2', paddingVertical: 4, paddingHorizontal: 8, borderRadius: 6 }}
@@ -1641,27 +1642,27 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
 
                         {selectedLog.activityLog ? (
                           <>
-                            <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#15803d', marginTop: 6, backgroundColor: '#dcfce7', padding: 4, borderRadius: 4 }}>ข้อมูลกิจกรรม</Text>
+                            <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#0369a1', marginTop: 6, backgroundColor: '#e0f2fe', padding: 4, borderRadius: 4 }}>ข้อมูลกิจกรรม</Text>
                             {renderReportRow('วันที่ปฏิบัติงาน', selectedLog.activityLog.date, () => confirmDeleteActivityField(selectedLog.activityLog.id, 'date', 'วันที่ปฏิบัติงาน'))}
                             {renderReportRow('แปลงที่ทำ', selectedLog.activityLog.plot, () => confirmDeleteActivityField(selectedLog.activityLog.id, 'plot', 'แปลงที่ทำ'))}
                             {renderReportRow('กิจกรรมหลัก', selectedLog.activityLog.activity, () => confirmDeleteActivityField(selectedLog.activityLog.id, 'activity', 'กิจกรรมหลัก'))}
                             {renderReportRow('รายละเอียดกิจกรรม', selectedLog.activityLog.activityNote, () => confirmDeleteActivityField(selectedLog.activityLog.id, 'activityNote', 'รายละเอียดกิจกรรม'))}
 
-                            <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#15803d', marginTop: 10, backgroundColor: '#dcfce7', padding: 4, borderRadius: 4 }}>ปัจจัยที่ใช้ & แหล่งน้ำ</Text>
+                            <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#0369a1', marginTop: 10, backgroundColor: '#e0f2fe', padding: 4, borderRadius: 4 }}>ปัจจัยที่ใช้ & แหล่งน้ำ</Text>
                             {renderReportRow('ปุ๋ย/ปัจจัยที่ใช้', selectedLog.activityLog.input?.notDone ? 'ไม่ได้ทำ' : selectedLog.activityLog.input?.type ? `${selectedLog.activityLog.input.type} (${selectedLog.activityLog.input.quantity})` : null, () => confirmDeleteActivityField(selectedLog.activityLog.id, 'input', 'ปุ๋ย/ปัจจัยที่ใช้'))}
                             {renderReportRow('น้ำหมัก/สารทำเอง', selectedLog.activityLog.selfMade?.notDone ? 'ไม่ได้ทำ' : selectedLog.activityLog.selfMade?.formula, () => confirmDeleteActivityField(selectedLog.activityLog.id, 'selfMade', 'น้ำหมัก/สารทำเอง'))}
                             {renderReportRow('แหล่งน้ำ', selectedLog.activityLog.water?.notDone ? 'ไม่ได้ทำ' : selectedLog.activityLog.water?.source, () => confirmDeleteActivityField(selectedLog.activityLog.id, 'water', 'แหล่งน้ำ'))}
 
-                            <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#15803d', marginTop: 10, backgroundColor: '#dcfce7', padding: 4, borderRadius: 4 }}>แรงงาน</Text>
+                            <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#0369a1', marginTop: 10, backgroundColor: '#e0f2fe', padding: 4, borderRadius: 4 }}>แรงงาน</Text>
                             {renderReportRow('ประเภทแรงงาน', selectedLog.activityLog.workerNotDone ? 'ไม่ได้ทำ' : selectedLog.activityLog.worker, () => confirmDeleteActivityField(selectedLog.activityLog.id, 'worker', 'ประเภทแรงงาน'))}
-                            <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#15803d', marginTop: 10, backgroundColor: '#dcfce7', padding: 4, borderRadius: 4 }}>กิจกรรมเพิ่มเติม</Text>
+                            <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#0369a1', marginTop: 10, backgroundColor: '#e0f2fe', padding: 4, borderRadius: 4 }}>กิจกรรมเพิ่มเติม</Text>
                             {renderReportRow('กิจกรรมเพิ่มเติม', selectedLog.activityLog.additionalActivity, () => confirmDeleteActivityField(selectedLog.activityLog.id, 'additionalActivity', 'กิจกรรมเพิ่มเติม'))}
                           </>
                         ) : (
                           <Text style={{ fontSize: 12, color: '#94a3b8', fontStyle: 'italic', marginVertical: 8 }}>ยังไม่มีบันทึกกิจกรรมประจำวัน</Text>
                         )}
 
-                        <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#166534', marginTop: 12, backgroundColor: '#dcfce7', padding: 4, borderRadius: 4 }}>ข้อมูลความชื้น (IoT / Manual)</Text>
+                        <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#075985', marginTop: 12, backgroundColor: '#e0f2fe', padding: 4, borderRadius: 4 }}>ข้อมูลความชื้น (IoT / Manual)</Text>
                         {selectedLog.moistureLog ? (
                           renderReportRow('ค่าความชื้นที่วัดได้', `${selectedLog.moistureLog.moisture} %`, () => confirmDeleteActivityField(selectedLog.moistureLog.id, 'moisture', 'ค่าความชื้น'))
                         ) : selectedLog.activityLog && selectedLog.activityLog.moisture !== undefined ? (
@@ -1681,25 +1682,25 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
 
                         {selectedLog.type === 'บันทึกกิจกรรมประจำวัน' || selectedLog.type === 'เจ้าหน้าที่ลงบันทึกแทน' ? (
                           <>
-                            <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#15803d', marginTop: 10, backgroundColor: '#dcfce7', padding: 4, borderRadius: 4 }}>ข้อมูลกิจกรรม</Text>
+                            <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#0369a1', marginTop: 10, backgroundColor: '#e0f2fe', padding: 4, borderRadius: 4 }}>ข้อมูลกิจกรรม</Text>
                             {renderReportRow('วันที่ปฏิบัติงาน', selectedLog.date, () => confirmDeleteActivityField(selectedLog.id, 'date', 'วันที่ปฏิบัติงาน'))}
                             {renderReportRow('แปลงที่ทำ', selectedLog.plot, () => confirmDeleteActivityField(selectedLog.id, 'plot', 'แปลงที่ทำ'))}
                             {renderReportRow('กิจกรรมหลัก', selectedLog.activity, () => confirmDeleteActivityField(selectedLog.id, 'activity', 'กิจกรรมหลัก'))}
                             {renderReportRow('รายละเอียดกิจกรรม', selectedLog.activityNote, () => confirmDeleteActivityField(selectedLog.id, 'activityNote', 'รายละเอียดกิจกรรม'))}
 
-                            <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#15803d', marginTop: 10, backgroundColor: '#dcfce7', padding: 4, borderRadius: 4 }}>ปัจจัยที่ใช้ & แหล่งน้ำ</Text>
+                            <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#0369a1', marginTop: 10, backgroundColor: '#e0f2fe', padding: 4, borderRadius: 4 }}>ปัจจัยที่ใช้ & แหล่งน้ำ</Text>
                             {renderReportRow('ปุ๋ย/ปัจจัยที่ใช้', selectedLog.input?.notDone ? 'ไม่ได้ทำ' : selectedLog.input?.type ? `${selectedLog.input.type} (${selectedLog.input.quantity})` : null, () => confirmDeleteActivityField(selectedLog.id, 'input', 'ปุ๋ย/ปัจจัยที่ใช้'))}
                             {renderReportRow('น้ำหมัก/สารทำเอง', selectedLog.selfMade?.notDone ? 'ไม่ได้ทำ' : selectedLog.selfMade?.formula, () => confirmDeleteActivityField(selectedLog.id, 'selfMade', 'น้ำหมัก/สารทำเอง'))}
                             {renderReportRow('แหล่งน้ำ', selectedLog.water?.notDone ? 'ไม่ได้ทำ' : selectedLog.water?.source, () => confirmDeleteActivityField(selectedLog.id, 'water', 'แหล่งน้ำ'))}
 
-                            <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#15803d', marginTop: 10, backgroundColor: '#dcfce7', padding: 4, borderRadius: 4 }}>แรงงาน</Text>
+                            <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#0369a1', marginTop: 10, backgroundColor: '#e0f2fe', padding: 4, borderRadius: 4 }}>แรงงาน</Text>
                             {renderReportRow('ประเภทแรงงาน', selectedLog.workerNotDone ? 'ไม่ได้ทำ' : selectedLog.worker, () => confirmDeleteActivityField(selectedLog.id, 'worker', 'ประเภทแรงงาน'))}
-                            <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#15803d', marginTop: 10, backgroundColor: '#dcfce7', padding: 4, borderRadius: 4 }}>กิจกรรมเพิ่มเติม</Text>
+                            <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#0369a1', marginTop: 10, backgroundColor: '#e0f2fe', padding: 4, borderRadius: 4 }}>กิจกรรมเพิ่มเติม</Text>
                             {renderReportRow('กิจกรรมเพิ่มเติม', selectedLog.additionalActivity, () => confirmDeleteActivityField(selectedLog.id, 'additionalActivity', 'กิจกรรมเพิ่มเติม'))}
 
                             {selectedLog.moisture !== undefined && (
                               <>
-                                <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#166534', marginTop: 10, backgroundColor: '#dcfce7', padding: 4, borderRadius: 4 }}>ข้อมูลความชื้น</Text>
+                                <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#075985', marginTop: 10, backgroundColor: '#e0f2fe', padding: 4, borderRadius: 4 }}>ข้อมูลความชื้น</Text>
                                 {renderReportRow('ความชื้นที่ระบุ', `${selectedLog.moisture} %`, () => confirmDeleteActivityField(selectedLog.id, 'moisture', 'ความชื้น'))}
                               </>
                             )}
@@ -1746,7 +1747,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
 
               {selectedMapFarmer && (
                 <ScrollView style={{ marginTop: 10 }}>
-                  <Text style={{ fontSize: 14, fontWeight: 'bold', color: '#15803d' }}>
+                  <Text style={{ fontSize: 14, fontWeight: 'bold', color: '#0369a1' }}>
                     คุณ{selectedMapFarmer.name}
                   </Text>
                   {selectedMapFarmer.isSample ? (
@@ -1832,7 +1833,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
         </Modal>
 
         {currentPage === 'home' && (
-          <SharedBottomNav activeTab={bottomTab} onSelectTab={setBottomTab} unreadCount={2} />
+          <SharedBottomNav role="officer" activeTab={bottomTab} onSelectTab={setBottomTab} unreadCount={2} />
         )}
       </View>
     </SafeAreaView>
@@ -1841,13 +1842,13 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
 
 const o = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: '#ffffff' },
-  mainLayout: { flex: 1, backgroundColor: '#f1faf4' },
+  mainLayout: { flex: 1, backgroundColor: '#eff7ff' },
   minimalScrollContent: { paddingBottom: 32, gap: 14 },
 
   // ส่วนหัวสีเขียวโค้งมนด้านล่าง (สไตล์รูป 4)
   heroCurveHeader: {
     overflow: 'hidden',
-    backgroundColor: '#0f7c6c',
+    backgroundColor: '#1565c0',
     paddingHorizontal: 18,
     paddingTop: 16,
     paddingBottom: 42,
@@ -1861,7 +1862,7 @@ const o = StyleSheet.create({
     marginBottom: 12,
   },
   heroBadgeRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  heroBadgeText: { color: '#dcfce7', fontSize: 11, fontWeight: '800', letterSpacing: 0.5 },
+  heroBadgeText: { color: '#e0f2fe', fontSize: 11, fontWeight: '800', letterSpacing: 0.5 },
   onlinePill: {
     backgroundColor: 'rgba(255,255,255,0.18)',
     paddingHorizontal: 8,
@@ -1877,7 +1878,7 @@ const o = StyleSheet.create({
   },
   logoutPillText: { color: '#ffffff', fontSize: 11, fontWeight: '600' },
   heroTitle: { color: '#ffffff', fontSize: 20, fontWeight: '800' },
-  heroSubtitle: { color: '#bbf7d0', fontSize: 12, marginTop: 2, marginBottom: 14 },
+  heroSubtitle: { color: '#bae6fd', fontSize: 12, marginTop: 2, marginBottom: 14 },
 
   searchBoxMinimal: {
     boxShadow: '0 8px 20px rgba(30, 110, 60, 0.22)',
@@ -1897,14 +1898,14 @@ const o = StyleSheet.create({
 
   // การ์ดสรุปและเมนูลัดมินิมอลซ้อนทับด้านล่างส่วนหัว (สไตล์รูป 2 & 4)
   floatingSummaryCard: {
-    boxShadow: '0 6px 18px rgba(34, 94, 52, 0.10)',
+    boxShadow: '0 6px 18px rgba(30, 80, 140, 0.10)',
     marginHorizontal: 14,
     marginTop: -28,
     backgroundColor: '#ffffff',
     borderRadius: 24,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#e3f1da',
+    borderColor: '#dbeafa',
   },
   summaryStatsRow: {
     flexDirection: 'row',
@@ -1914,7 +1915,7 @@ const o = StyleSheet.create({
     borderBottomColor: '#f1f5f9',
   },
   summaryStatCol: { flex: 1, alignItems: 'center' },
-  summaryStatNum: { fontSize: 20, fontWeight: '800', color: '#15803d' },
+  summaryStatNum: { fontSize: 20, fontWeight: '800', color: '#0369a1' },
   summaryStatLabel: { fontSize: 11, color: '#64748b', marginTop: 2, fontWeight: '600' },
   summaryDividerVert: { width: 1, height: 28, backgroundColor: '#e2e8f0' },
 
@@ -1926,7 +1927,7 @@ const o = StyleSheet.create({
   },
   quickActionItem: { flex: 1, alignItems: 'center' },
   quickActionIconBox: {
-    boxShadow: '0 4px 10px rgba(34, 94, 52, 0.16)',
+    boxShadow: '0 4px 10px rgba(30, 80, 140, 0.16)',
     borderColor: '#ffffff',
     borderWidth: 2,
     width: 54,
@@ -1940,13 +1941,13 @@ const o = StyleSheet.create({
 
   // การ์ดมินิมอลทั่วไป
   minimalCard: {
-    boxShadow: '0 6px 18px rgba(34, 94, 52, 0.10)',
+    boxShadow: '0 6px 18px rgba(30, 80, 140, 0.10)',
     marginHorizontal: 14,
     backgroundColor: '#ffffff',
     borderRadius: 24,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#e3f1da',
+    borderColor: '#dbeafa',
   },
   cardRowBetween: {
     flexDirection: 'row',
@@ -1961,20 +1962,20 @@ const o = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  minimalCardTitle: { fontSize: 14, fontWeight: '800', color: '#14532d' },
+  minimalCardTitle: { fontSize: 14, fontWeight: '800', color: '#0c4a6e' },
   minimalCardSub: { fontSize: 11, color: '#64748b', marginTop: 1 },
   softGreenPill: {
-    backgroundColor: '#dcfce7',
+    backgroundColor: '#e0f2fe',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
   },
-  softGreenPillText: { color: '#15803d', fontSize: 11, fontWeight: '700' },
+  softGreenPillText: { color: '#0369a1', fontSize: 11, fontWeight: '700' },
 
   // แผนที่และหมุด
   mapSimContainer: {
     height: 150,
-    backgroundColor: '#166534',
+    backgroundColor: '#075985',
     borderRadius: 18,
     position: 'relative',
     justifyContent: 'center',
@@ -1984,24 +1985,24 @@ const o = StyleSheet.create({
   mapLocationNotice: {
     marginTop: 8,
     padding: 9,
-    backgroundColor: '#f0fdf4',
+    backgroundColor: '#f0f9ff',
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#dcfce7',
+    borderColor: '#e0f2fe',
   },
   mapLocationTag: {
     paddingHorizontal: 8,
     paddingVertical: 4,
-    backgroundColor: '#dcfce7',
+    backgroundColor: '#e0f2fe',
     borderRadius: 8,
   },
   mapDetailBox: {
     marginTop: 10,
     padding: 10,
-    backgroundColor: '#f0fdf4',
+    backgroundColor: '#f0f9ff',
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: '#bbf7d0',
+    borderColor: '#bae6fd',
   },
   mapDetailText: { fontSize: 12, color: '#334155', marginTop: 3 },
   mapNoLocationText: {
@@ -2015,42 +2016,42 @@ const o = StyleSheet.create({
 
   // รายการเกษตรกรแบบมินิมอล
   farmerMinimalItem: {
-    boxShadow: '0 3px 10px rgba(34, 94, 52, 0.07)',
-    backgroundColor: '#fafffb',
+    boxShadow: '0 3px 10px rgba(30, 80, 140, 0.07)',
+    backgroundColor: '#fbfdff',
     borderRadius: 20,
     padding: 12,
     marginTop: 10,
     borderWidth: 1,
-    borderColor: '#dcfce7',
+    borderColor: '#e0f2fe',
   },
   queueCode: { fontSize: 10, fontWeight: '700', color: '#64748b' },
   statusChip: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
-  queueName: { fontSize: 14, fontWeight: '800', color: '#14532d', marginTop: 4 },
+  queueName: { fontSize: 14, fontWeight: '800', color: '#0c4a6e', marginTop: 4 },
   queueDesc: { fontSize: 11, color: '#64748b', marginTop: 2 },
 
   checkStatusGroup: { flexDirection: 'row', gap: 6, marginTop: 8 },
   checkBadge: { fontSize: 10, fontWeight: '700', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999 },
 
   lastLogBox: {
-    backgroundColor: '#f0fdf4',
+    backgroundColor: '#f0f9ff',
     padding: 8,
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: '#dcfce7',
+    borderColor: '#e0f2fe',
   },
-  lastLogTitle: { fontSize: 10, fontWeight: '700', color: '#15803d' },
+  lastLogTitle: { fontSize: 10, fontWeight: '700', color: '#0369a1' },
   lastLogText: { fontSize: 11, color: '#1e293b', marginTop: 2 },
   eyeIconBtn: {
-    backgroundColor: '#dcfce7',
+    backgroundColor: '#e0f2fe',
     padding: 7,
     borderRadius: 10,
   },
 
   // ปุ่มมินิมอลขอบมน
   pillBtnPrimary: {
-    borderBottomColor: '#17743f',
+    borderBottomColor: '#1565a8',
     borderBottomWidth: 4,
-    backgroundColor: '#24a15c',
+    backgroundColor: '#1d8fe0',
     borderRadius: 999,
     paddingVertical: 9,
     paddingHorizontal: 14,
@@ -2067,9 +2068,9 @@ const o = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#86efac',
+    borderColor: '#7dd3fc',
   },
-  pillBtnOutlineText: { color: '#15803d', fontWeight: '700', fontSize: 12 },
+  pillBtnOutlineText: { color: '#0369a1', fontWeight: '700', fontSize: 12 },
 
   pillBtnDangerSoft: {
     backgroundColor: '#fee2e2',
@@ -2091,7 +2092,7 @@ const o = StyleSheet.create({
   // หน้าตรวจประเมิน: หัว + เมนูแนวตั้ง 4 รายการ
   auditTopHeader: {
     overflow: 'hidden',
-    backgroundColor: '#0f7c6c',
+    backgroundColor: '#1565c0',
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 14,
@@ -2107,27 +2108,27 @@ const o = StyleSheet.create({
   },
   auditBackPillText: { color: '#ffffff', fontWeight: '700', fontSize: 11 },
   auditHeaderTitle: { color: '#ffffff', fontWeight: '800', fontSize: 14 },
-  auditHeaderSub: { color: '#dcfce7', fontSize: 11, marginTop: 1 },
+  auditHeaderSub: { color: '#e0f2fe', fontSize: 11, marginTop: 1 },
 
   verticalMenuWrapper: { paddingHorizontal: 14, paddingTop: 4, gap: 10 },
   verticalMenuBanner: {
-    backgroundColor: '#dcfce7',
+    backgroundColor: '#e0f2fe',
     borderRadius: 18,
     padding: 12,
     marginBottom: 2,
   },
-  verticalMenuBannerTitle: { fontSize: 13, fontWeight: '800', color: '#14532d' },
-  verticalMenuBannerSub: { fontSize: 11, color: '#166534', marginTop: 2 },
+  verticalMenuBannerTitle: { fontSize: 13, fontWeight: '800', color: '#0c4a6e' },
+  verticalMenuBannerSub: { fontSize: 11, color: '#075985', marginTop: 2 },
 
   verticalMenuCard: {
-    boxShadow: '0 6px 18px rgba(34, 94, 52, 0.10)',
+    boxShadow: '0 6px 18px rgba(30, 80, 140, 0.10)',
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#ffffff',
     borderRadius: 22,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#e3f1da',
+    borderColor: '#dbeafa',
   },
   verticalMenuIconBox: {
     width: 56,
@@ -2150,7 +2151,7 @@ const o = StyleSheet.create({
   activeModuleStrip: {
     marginHorizontal: 14,
     marginTop: 4,
-    backgroundColor: '#dcfce7',
+    backgroundColor: '#e0f2fe',
     borderRadius: 999,
     paddingHorizontal: 14,
     paddingVertical: 8,
@@ -2158,8 +2159,8 @@ const o = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  activeModuleStripText: { fontSize: 12, fontWeight: '700', color: '#14532d' },
-  changeModuleLink: { fontSize: 12, fontWeight: '800', color: '#15803d', textDecorationLine: 'underline' },
+  activeModuleStripText: { fontSize: 12, fontWeight: '700', color: '#0c4a6e' },
+  changeModuleLink: { fontSize: 12, fontWeight: '800', color: '#0369a1', textDecorationLine: 'underline' },
 
   // GAP, AI, IoT
   checkRow: {
@@ -2173,19 +2174,19 @@ const o = StyleSheet.create({
     borderColor: '#e2e8f0',
   },
   qrBox: {
-    backgroundColor: '#f0fdf4',
+    backgroundColor: '#f0f9ff',
     padding: 14,
     borderRadius: 18,
     alignItems: 'center',
     marginTop: 12,
     borderWidth: 1,
-    borderColor: '#bbf7d0',
+    borderColor: '#bae6fd',
   },
   scannerBox: {
-    backgroundColor: '#f0fdf4',
+    backgroundColor: '#f0f9ff',
     borderWidth: 1.5,
     borderStyle: 'dashed',
-    borderColor: '#86efac',
+    borderColor: '#7dd3fc',
     borderRadius: 18,
     padding: 18,
     alignItems: 'center',
@@ -2193,14 +2194,14 @@ const o = StyleSheet.create({
   aiResultBox: {
     backgroundColor: '#f8fafc',
     borderWidth: 1,
-    borderColor: '#dcfce7',
+    borderColor: '#e0f2fe',
     borderRadius: 18,
     padding: 12,
   },
 
   sensorPanelGreen: {
     overflow: 'hidden',
-    backgroundColor: '#0f7c6c',
+    backgroundColor: '#1565c0',
     borderRadius: 22,
     padding: 12,
   },
@@ -2211,7 +2212,7 @@ const o = StyleSheet.create({
     borderRadius: 14,
     alignItems: 'center',
   },
-  sensorMetricLabel: { color: '#dcfce7', fontSize: 11, fontWeight: '600' },
+  sensorMetricLabel: { color: '#e0f2fe', fontSize: 11, fontWeight: '600' },
   sensorMetricVal: { fontSize: 19, fontWeight: '800', marginTop: 3 },
   pillBtnLightOnGreen: {
     backgroundColor: '#ffffff',
@@ -2219,7 +2220,7 @@ const o = StyleSheet.create({
     paddingVertical: 10,
     alignItems: 'center',
   },
-  pillBtnLightOnGreenText: { color: '#15803d', fontWeight: '800', fontSize: 12 },
+  pillBtnLightOnGreenText: { color: '#0369a1', fontWeight: '800', fontSize: 12 },
 
   // Modal
   modalOverlay: {
@@ -2236,5 +2237,5 @@ const o = StyleSheet.create({
     borderRadius: 28,
     padding: 16,
   },
-  modalTitle: { fontSize: 15, fontWeight: '800', color: '#14532d' },
+  modalTitle: { fontSize: 15, fontWeight: '800', color: '#0c4a6e' },
 });
