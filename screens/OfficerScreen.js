@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
   View,
-  Text,
   TouchableOpacity,
   ScrollView,
   Alert,
@@ -11,10 +10,11 @@ import {
   StatusBar,
   Switch,
   Modal,
-  TextInput,
   Platform,
   Linking,
 } from 'react-native';
+import { Text, TextInput } from '../components/ui/Typography';
+import { GRADIENTS, Gradient, HeaderDecor } from '../components/ui/Decor';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { USERS } from '../data/users';
 import * as ImagePicker from 'expo-image-picker';
@@ -784,6 +784,8 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
             <ScrollView contentContainerStyle={o.minimalScrollContent} showsVerticalScrollIndicator={false}>
               {/* 🟢 ส่วนหัวสีเขียวโค้งมนด้านล่าง (สไตล์รูป 4) + ค้นหา */}
               <View style={o.heroCurveHeader}>
+                <Gradient colors={GRADIENTS.officer} />
+                <HeaderDecor />
                 <View style={o.heroTopBar}>
                   <View style={o.heroBadgeRow}>
                     <Text style={o.heroBadgeText}>🌿 FIELD OFFICER</Text>
@@ -839,7 +841,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                   ].map((item) => (
                     <TouchableOpacity key={item.key} style={o.quickActionItem} onPress={item.onPress}>
                       <View style={[o.quickActionIconBox, { backgroundColor: item.bg }]}>
-                        <Text style={{ fontSize: 18 }}>{item.icon}</Text>
+                        <Text style={{ fontSize: 22 }}>{item.icon}</Text>
                       </View>
                       <Text style={o.quickActionLabel} numberOfLines={1}>{item.label}</Text>
                     </TouchableOpacity>
@@ -1089,6 +1091,8 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
           /* 🟢 หน้าลงตรวจแปลง: เมนูแนวตั้ง 4 รายการ (GAP, GIS, AI สแกน, IoT) สไตล์มินิมอลธีมสีเขียว */
           <View style={{ flex: 1, backgroundColor: '#f4f9f5' }}>
             <View style={o.auditTopHeader}>
+              <Gradient colors={GRADIENTS.officer} />
+              <HeaderDecor small />
               <TouchableOpacity
                 onPress={() => {
                   if (auditTab === 'ai' && aiCrop) {
@@ -1500,6 +1504,8 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                       </Text>
 
                       <View style={o.sensorPanelGreen}>
+
+                        <Gradient colors={GRADIENTS.officer} />
                         <View style={{ flexDirection: 'row', gap: 10, marginBottom: 10 }}>
                           <View style={o.sensorMetricMinimal}>
                             <Text style={o.sensorMetricLabel}>ความชื้นดิน</Text>
@@ -1835,17 +1841,18 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
 
 const o = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: '#ffffff' },
-  mainLayout: { flex: 1, backgroundColor: '#f4f9f5' },
+  mainLayout: { flex: 1, backgroundColor: '#f1faf4' },
   minimalScrollContent: { paddingBottom: 32, gap: 14 },
 
   // ส่วนหัวสีเขียวโค้งมนด้านล่าง (สไตล์รูป 4)
   heroCurveHeader: {
-    backgroundColor: '#15803d',
+    overflow: 'hidden',
+    backgroundColor: '#0f7c6c',
     paddingHorizontal: 18,
     paddingTop: 16,
     paddingBottom: 42,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
+    borderBottomLeftRadius: 34,
+    borderBottomRightRadius: 34,
   },
   heroTopBar: {
     flexDirection: 'row',
@@ -1873,12 +1880,13 @@ const o = StyleSheet.create({
   heroSubtitle: { color: '#bbf7d0', fontSize: 12, marginTop: 2, marginBottom: 14 },
 
   searchBoxMinimal: {
+    boxShadow: '0 8px 20px rgba(30, 110, 60, 0.22)',
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#ffffff',
     borderRadius: 999,
     paddingHorizontal: 14,
-    height: 40,
+    height: 44,
   },
   searchInputMinimal: {
     flex: 1,
@@ -1889,18 +1897,14 @@ const o = StyleSheet.create({
 
   // การ์ดสรุปและเมนูลัดมินิมอลซ้อนทับด้านล่างส่วนหัว (สไตล์รูป 2 & 4)
   floatingSummaryCard: {
+    boxShadow: '0 6px 18px rgba(34, 94, 52, 0.10)',
     marginHorizontal: 14,
     marginTop: -28,
     backgroundColor: '#ffffff',
-    borderRadius: 20,
-    padding: 14,
+    borderRadius: 24,
+    padding: 16,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
-    shadowColor: '#14532d',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    elevation: 3,
+    borderColor: '#e3f1da',
   },
   summaryStatsRow: {
     flexDirection: 'row',
@@ -1910,7 +1914,7 @@ const o = StyleSheet.create({
     borderBottomColor: '#f1f5f9',
   },
   summaryStatCol: { flex: 1, alignItems: 'center' },
-  summaryStatNum: { fontSize: 17, fontWeight: '800', color: '#15803d' },
+  summaryStatNum: { fontSize: 20, fontWeight: '800', color: '#15803d' },
   summaryStatLabel: { fontSize: 11, color: '#64748b', marginTop: 2, fontWeight: '600' },
   summaryDividerVert: { width: 1, height: 28, backgroundColor: '#e2e8f0' },
 
@@ -1922,9 +1926,12 @@ const o = StyleSheet.create({
   },
   quickActionItem: { flex: 1, alignItems: 'center' },
   quickActionIconBox: {
-    width: 46,
-    height: 46,
-    borderRadius: 14,
+    boxShadow: '0 4px 10px rgba(34, 94, 52, 0.16)',
+    borderColor: '#ffffff',
+    borderWidth: 2,
+    width: 54,
+    height: 54,
+    borderRadius: 20,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 5,
@@ -1933,17 +1940,13 @@ const o = StyleSheet.create({
 
   // การ์ดมินิมอลทั่วไป
   minimalCard: {
+    boxShadow: '0 6px 18px rgba(34, 94, 52, 0.10)',
     marginHorizontal: 14,
     backgroundColor: '#ffffff',
-    borderRadius: 20,
-    padding: 14,
+    borderRadius: 24,
+    padding: 16,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
-    shadowColor: '#14532d',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.04,
-    shadowRadius: 10,
-    elevation: 2,
+    borderColor: '#e3f1da',
   },
   cardRowBetween: {
     flexDirection: 'row',
@@ -1952,9 +1955,9 @@ const o = StyleSheet.create({
   },
   cardTitleGroup: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
   miniIconBadge: {
-    width: 34,
-    height: 34,
-    borderRadius: 11,
+    width: 40,
+    height: 40,
+    borderRadius: 15,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -1972,7 +1975,7 @@ const o = StyleSheet.create({
   mapSimContainer: {
     height: 150,
     backgroundColor: '#166534',
-    borderRadius: 14,
+    borderRadius: 18,
     position: 'relative',
     justifyContent: 'center',
     alignItems: 'center',
@@ -1996,7 +1999,7 @@ const o = StyleSheet.create({
     marginTop: 10,
     padding: 10,
     backgroundColor: '#f0fdf4',
-    borderRadius: 12,
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: '#bbf7d0',
   },
@@ -2012,8 +2015,9 @@ const o = StyleSheet.create({
 
   // รายการเกษตรกรแบบมินิมอล
   farmerMinimalItem: {
+    boxShadow: '0 3px 10px rgba(34, 94, 52, 0.07)',
     backgroundColor: '#fafffb',
-    borderRadius: 16,
+    borderRadius: 20,
     padding: 12,
     marginTop: 10,
     borderWidth: 1,
@@ -2030,7 +2034,7 @@ const o = StyleSheet.create({
   lastLogBox: {
     backgroundColor: '#f0fdf4',
     padding: 8,
-    borderRadius: 10,
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: '#dcfce7',
   },
@@ -2044,7 +2048,9 @@ const o = StyleSheet.create({
 
   // ปุ่มมินิมอลขอบมน
   pillBtnPrimary: {
-    backgroundColor: '#16a34a',
+    borderBottomColor: '#17743f',
+    borderBottomWidth: 4,
+    backgroundColor: '#24a15c',
     borderRadius: 999,
     paddingVertical: 9,
     paddingHorizontal: 14,
@@ -2084,13 +2090,14 @@ const o = StyleSheet.create({
 
   // หน้าตรวจประเมิน: หัว + เมนูแนวตั้ง 4 รายการ
   auditTopHeader: {
-    backgroundColor: '#15803d',
+    overflow: 'hidden',
+    backgroundColor: '#0f7c6c',
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderBottomLeftRadius: 20,
-    borderBottomRightRadius: 20,
+    paddingVertical: 14,
+    borderBottomLeftRadius: 26,
+    borderBottomRightRadius: 26,
   },
   auditBackPill: {
     backgroundColor: 'rgba(255,255,255,0.2)',
@@ -2105,7 +2112,7 @@ const o = StyleSheet.create({
   verticalMenuWrapper: { paddingHorizontal: 14, paddingTop: 4, gap: 10 },
   verticalMenuBanner: {
     backgroundColor: '#dcfce7',
-    borderRadius: 16,
+    borderRadius: 18,
     padding: 12,
     marginBottom: 2,
   },
@@ -2113,23 +2120,19 @@ const o = StyleSheet.create({
   verticalMenuBannerSub: { fontSize: 11, color: '#166534', marginTop: 2 },
 
   verticalMenuCard: {
+    boxShadow: '0 6px 18px rgba(34, 94, 52, 0.10)',
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#ffffff',
-    borderRadius: 18,
+    borderRadius: 22,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
-    shadowColor: '#14532d',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
+    borderColor: '#e3f1da',
   },
   verticalMenuIconBox: {
-    width: 48,
-    height: 48,
-    borderRadius: 15,
+    width: 56,
+    height: 56,
+    borderRadius: 20,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -2164,7 +2167,7 @@ const o = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#f8fafc',
     padding: 10,
-    borderRadius: 12,
+    borderRadius: 18,
     marginBottom: 8,
     borderWidth: 1,
     borderColor: '#e2e8f0',
@@ -2172,7 +2175,7 @@ const o = StyleSheet.create({
   qrBox: {
     backgroundColor: '#f0fdf4',
     padding: 14,
-    borderRadius: 16,
+    borderRadius: 18,
     alignItems: 'center',
     marginTop: 12,
     borderWidth: 1,
@@ -2183,7 +2186,7 @@ const o = StyleSheet.create({
     borderWidth: 1.5,
     borderStyle: 'dashed',
     borderColor: '#86efac',
-    borderRadius: 16,
+    borderRadius: 18,
     padding: 18,
     alignItems: 'center',
   },
@@ -2191,13 +2194,14 @@ const o = StyleSheet.create({
     backgroundColor: '#f8fafc',
     borderWidth: 1,
     borderColor: '#dcfce7',
-    borderRadius: 14,
+    borderRadius: 18,
     padding: 12,
   },
 
   sensorPanelGreen: {
-    backgroundColor: '#15803d',
-    borderRadius: 16,
+    overflow: 'hidden',
+    backgroundColor: '#0f7c6c',
+    borderRadius: 22,
     padding: 12,
   },
   sensorMetricMinimal: {
@@ -2226,11 +2230,11 @@ const o = StyleSheet.create({
     padding: 20,
   },
   modalCard: {
+    boxShadow: '0 18px 44px rgba(10, 50, 25, 0.28)',
     width: '100%',
     backgroundColor: '#ffffff',
-    borderRadius: 20,
+    borderRadius: 28,
     padding: 16,
-    elevation: 5,
   },
   modalTitle: { fontSize: 15, fontWeight: '800', color: '#14532d' },
 });

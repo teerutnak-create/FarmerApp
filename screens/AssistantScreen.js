@@ -1,8 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
-  Text,
-  TextInput,
   TouchableOpacity,
   ScrollView,
   StyleSheet,
@@ -12,6 +10,7 @@ import {
   SafeAreaView,
   KeyboardAvoidingView,
 } from 'react-native';
+import { Text, TextInput } from '../components/ui/Typography';
 import * as Speech from 'expo-speech';
 import { requestAssistant } from '../lib/assistantApi';
 
@@ -488,13 +487,16 @@ export default function AssistantScreen(props) {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#f0f4f0',
+    backgroundColor: '#f3faec',
   },
   container: {
     flex: 1,
-    backgroundColor: '#f0f4f0',
+    backgroundColor: '#f3faec',
   },
   header: {
+    boxShadow: '0 6px 18px rgba(34, 94, 52, 0.10)',
+    borderBottomRightRadius: 24,
+    borderBottomLeftRadius: 24,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 14,
@@ -507,7 +509,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#e8f5e9',
     paddingVertical: 7,
     paddingHorizontal: 12,
-    borderRadius: 8,
+    borderRadius: 999,
     marginRight: 10,
     borderWidth: 1,
     borderColor: '#2e7d32',
@@ -526,7 +528,7 @@ const styles = StyleSheet.create({
   clearButton: {
     paddingVertical: 6,
     paddingHorizontal: 10,
-    borderRadius: 8,
+    borderRadius: 999,
     backgroundColor: '#f5f5f5',
     borderWidth: 1,
     borderColor: '#ccc',
@@ -565,17 +567,18 @@ const styles = StyleSheet.create({
   bubble: {
     paddingVertical: 10,
     paddingHorizontal: 14,
-    borderRadius: 16,
+    borderRadius: 22,
   },
   userBubble: {
-    backgroundColor: '#2e7d32',
+    backgroundColor: '#2f9e58',
     borderBottomRightRadius: 4,
   },
   aiBubble: {
+    boxShadow: '0 6px 18px rgba(34, 94, 52, 0.10)',
     backgroundColor: '#ffffff',
     borderBottomLeftRadius: 4,
     borderWidth: 1,
-    borderColor: '#dce5dc',
+    borderColor: '#e3f1da',
   },
   errorBubble: {
     backgroundColor: '#ffebee',
@@ -599,7 +602,7 @@ const styles = StyleSheet.create({
   growthChart: {
     marginTop: 12,
     padding: 10,
-    borderRadius: 12,
+    borderRadius: 18,
     backgroundColor: '#f1f8f1',
     borderWidth: 1,
     borderColor: '#c8e6c9',
@@ -654,7 +657,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
     paddingVertical: 5,
     paddingHorizontal: 8,
-    borderRadius: 8,
+    borderRadius: 999,
     backgroundColor: '#e8f5e9',
   },
   speakButtonText: {

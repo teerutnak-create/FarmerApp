@@ -4,8 +4,6 @@ import {
   Animated,
   Easing,
   View,
-  Text,
-  TextInput,
   TouchableOpacity,
   StyleSheet,
   ScrollView,
@@ -14,6 +12,7 @@ import {
   Platform,
   useWindowDimensions,
 } from 'react-native';
+import { FONT, Text, TextInput } from '../components/ui/Typography';
 import DateTimePickerModal from 'react-native-modal-datetime-picker';
 import { signIn, signUp } from '../services/localAuthService';
 import {
@@ -364,6 +363,7 @@ export default function LoginScreen({ onLogin }) {
                         backgroundColor: '#ffffff',
                         borderRadius: 26,
                         padding: '0 20px',
+                        fontFamily: FONT.semiBold,
                         fontSize: 17,
                         color: '#12301f',
                         marginBottom: 14,

@@ -1,7 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  Text,
-  TextInput,
   TouchableOpacity,
   ScrollView,
   View,
@@ -12,6 +10,8 @@ import {
   Modal,
   Platform,
 } from 'react-native';
+import { Text, TextInput } from '../components/ui/Typography';
+import { GRADIENTS, Gradient, HeaderDecor } from '../components/ui/Decor';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fetchLiveMoisture } from '../utils/notify';
 import { s } from '../styles';
@@ -158,8 +158,10 @@ export default function FarmerScreen({ user, logs, onLog, onLogout }) {
   // 🟢 แถบปุ่มย้อนกลับด้านบนสำหรับ 5 หน้าย่อย (บันทึกวันนี้, ถ่ายรูป GPS, ผู้ช่วย AI, ข้อมูลแปลง, สรุปผลผลิต)
   const renderSubPageWithBack = (title, content) => (
     <SafeAreaView style={f.safeArea}>
-      <StatusBar barStyle="light-content" backgroundColor="#2e7d32" />
+      <StatusBar barStyle="light-content" backgroundColor="#2f9e58" />
       <View style={f.subPageBackBar}>
+        <Gradient colors={GRADIENTS.farmer} />
+        <HeaderDecor small />
         <TouchableOpacity style={f.subPageBackBtn} onPress={goHomeDaily}>
           <Text style={f.subPageBackBtnText}>❮ ย้อนกลับหน้าหลัก</Text>
         </TouchableOpacity>
@@ -337,10 +339,11 @@ export default function FarmerScreen({ user, logs, onLog, onLogout }) {
 
   return (
     <SafeAreaView style={f.safeArea}>
-      <StatusBar barStyle="light-content" backgroundColor="#2e7d32" />
+      <StatusBar barStyle="light-content" backgroundColor="#2f9e58" />
 
       {/* 🟢 Top Header Bar */}
       <View style={f.topHeader}>
+        <Gradient colors={GRADIENTS.farmer} />
         <TouchableOpacity style={f.logoBadge} onPress={goHomeDaily}>
           <Text style={f.logoEmoji}>🌾</Text>
         </TouchableOpacity>
@@ -373,6 +376,8 @@ export default function FarmerScreen({ user, logs, onLog, onLogout }) {
         <ScrollView contentContainerStyle={f.scrollContent} showsVerticalScrollIndicator={false}>
           {/* 🟢 Hero Banner Card */}
           <View style={f.heroBanner}>
+            <Gradient colors={GRADIENTS.farmer} />
+            <HeaderDecor />
             <View style={f.heroTopRow}>
               <View style={f.heroTag}>
                 <Text style={f.heroTagText}>PlangJai เกษตรกร</Text>
@@ -512,6 +517,8 @@ export default function FarmerScreen({ user, logs, onLog, onLogout }) {
                 <Text style={f.cardTitle}>🎥 การสอนบันทึกกิจกรรมประจำวัน</Text>
 
                 <View style={f.videoPlayerBox}>
+
+                  <Gradient colors={GRADIENTS.farmer} />
                   <Text style={{ fontSize: 32 }}>🎬</Text>
                   <Text style={f.videoPlayingTitle}>{activeVideo.title}</Text>
                   <Text style={f.videoPlayingSub}>⏱️ {activeVideo.duration} • {activeVideo.desc}</Text>
@@ -825,15 +832,16 @@ export default function FarmerScreen({ user, logs, onLog, onLogout }) {
 }
 
 const f = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: '#f4f7f2' },
+  safeArea: { flex: 1, backgroundColor: '#f3faec' },
 
   // แถบปุ่มย้อนกลับสำหรับหน้าย่อยทั้ง 5 หน้า
   subPageBackBar: {
+    overflow: 'hidden',
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#2e7d32',
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingVertical: 12,
     gap: 10,
   },
   subPageBackBtn: {
@@ -872,30 +880,33 @@ const f = StyleSheet.create({
 
   // Top Header Bar
   topHeader: {
+    overflow: 'hidden',
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#2e7d32',
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingVertical: 12,
     gap: 10,
   },
   logoBadge: {
+    boxShadow: '0 8px 20px rgba(30, 110, 60, 0.22)',
     width: 38,
     height: 38,
-    borderRadius: 12,
+    borderRadius: 19,
     backgroundColor: '#ffffff',
     justifyContent: 'center',
     alignItems: 'center',
   },
   logoEmoji: { fontSize: 20 },
   searchPill: {
+    boxShadow: '0 6px 18px rgba(34, 94, 52, 0.10)',
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#ffffff',
     borderRadius: 22,
     paddingHorizontal: 12,
-    height: 38,
+    height: 40,
   },
   searchIcon: { fontSize: 14, marginRight: 6 },
   searchInput: { flex: 1, fontSize: 13, color: '#1f2937', outlineStyle: 'none' },
@@ -903,7 +914,7 @@ const f = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: 'rgba(255,255,255,0.2)',
+    backgroundColor: 'rgba(255,255,255,0.92)',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -913,23 +924,22 @@ const f = StyleSheet.create({
 
   // Hero Banner
   heroBanner: {
+    boxShadow: '0 8px 20px rgba(30, 110, 60, 0.22)',
+    overflow: 'hidden',
     backgroundColor: '#388e3c',
-    borderRadius: 18,
-    padding: 16,
-    elevation: 3,
-    shadowColor: '#1b5e20',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.18,
-    shadowRadius: 6,
+    borderRadius: 26,
+    padding: 18,
   },
   heroTopRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 10 },
   heroTag: { backgroundColor: 'rgba(255,255,255,0.22)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
-  heroTagRight: { backgroundColor: '#1b5e20', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
+  heroTagRight: { backgroundColor: 'rgba(15,75,40,0.45)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
   heroTagText: { color: '#ffffff', fontSize: 11, fontWeight: 'bold' },
   heroBody: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
   heroGreeting: { color: '#ffffff', fontSize: 18, fontWeight: 'bold' },
   heroSub: { color: '#e8f5e9', fontSize: 12, marginTop: 3 },
   heroAvatar: {
+    borderColor: '#d9f5c4',
+    borderWidth: 3,
     width: 46,
     height: 46,
     borderRadius: 23,
@@ -940,33 +950,36 @@ const f = StyleSheet.create({
   heroAvatarText: { color: '#2e7d32', fontSize: 20, fontWeight: 'bold' },
   heroStatsRow: { flexDirection: 'row', gap: 8 },
   heroStatPill: {
-    flex: 1,
-    backgroundColor: 'rgba(255,255,255,0.16)',
-    borderRadius: 12,
+    borderColor: 'rgba(255,255,255,0.35)',
+    borderWidth: 1,
+    flexGrow: 1,
+    backgroundColor: 'rgba(255,255,255,0.24)',
+    borderRadius: 16,
     paddingVertical: 8,
     paddingHorizontal: 10,
   },
   heroStatLabel: { color: '#e8f5e9', fontSize: 10 },
-  heroStatVal: { color: '#ffffff', fontSize: 13, fontWeight: 'bold', marginTop: 2 },
+  heroStatVal: { color: '#ffffff', fontSize: 12, fontWeight: 'bold', marginTop: 2 },
 
   // 4-Column Icon Grid
   gridCard: {
+    boxShadow: '0 6px 18px rgba(34, 94, 52, 0.10)',
+    borderColor: '#e3f1da',
+    borderWidth: 1,
     backgroundColor: '#ffffff',
-    borderRadius: 18,
+    borderRadius: 26,
     paddingVertical: 14,
     paddingHorizontal: 8,
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
   },
   iconGrid: { flexDirection: 'row', flexWrap: 'wrap' },
   iconGridItem: { width: '25%', alignItems: 'center', paddingVertical: 10, paddingHorizontal: 4 },
   iconCircle: {
-    width: 52,
-    height: 52,
-    borderRadius: 16,
+    boxShadow: '0 4px 10px rgba(34, 94, 52, 0.16)',
+    borderColor: '#ffffff',
+    borderWidth: 2,
+    width: 60,
+    height: 60,
+    borderRadius: 22,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 6,
@@ -975,27 +988,25 @@ const f = StyleSheet.create({
     borderWidth: 2,
     borderColor: '#2e7d32',
   },
-  iconEmoji: { fontSize: 24 },
+  iconEmoji: { fontSize: 28},
   iconLabel: { fontSize: 11, color: '#374151', fontWeight: '600', textAlign: 'center' },
 
   // Section Divider
   sectionDividerRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 2 },
-  dividerLine: { flex: 1, height: 1, backgroundColor: '#c8e6c9' },
-  sectionDividerText: { fontSize: 13, fontWeight: 'bold', color: '#2e7d32' },
+  dividerLine: { borderRadius: 1, flex: 1, height: 2, backgroundColor: '#d5ebc6' },
+  sectionDividerText: { overflow: 'hidden', borderRadius: 999, paddingVertical: 5, paddingHorizontal: 14, backgroundColor: '#e2f4d3', fontSize: 13, fontWeight: 'bold', color: '#2e7d32' },
 
   // Cards
   card: {
+    boxShadow: '0 6px 18px rgba(34, 94, 52, 0.10)',
+    borderColor: '#e3f1da',
+    borderWidth: 1,
     backgroundColor: '#ffffff',
-    borderRadius: 16,
-    padding: 14,
-    elevation: 1,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 3,
+    borderRadius: 22,
+    padding: 16,
   },
   cardHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
-  cardTitle: { fontSize: 14, fontWeight: 'bold', color: '#1b5e20', marginBottom: 8 },
+  cardTitle: { fontSize: 15, fontWeight: 'bold', color: '#1b5e20', marginBottom: 8 },
   inputCaption: { fontSize: 12, color: '#4b5563', fontWeight: '600', marginBottom: 6 },
 
   liveBadge: {
@@ -1013,19 +1024,22 @@ const f = StyleSheet.create({
 
   moistureRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   customInput: {
+    minWidth: 0,
     borderColor: '#c8e6c9',
     borderWidth: 1,
-    borderRadius: 12,
+    borderRadius: 16,
     paddingHorizontal: 12,
     height: 44,
-    backgroundColor: '#f9fafb',
+    backgroundColor: '#fbfef8',
     fontSize: 13,
   },
   saveMoistureBtn: {
-    backgroundColor: '#2e7d32',
+    borderBottomColor: '#1f7a41',
+    borderBottomWidth: 4,
+    backgroundColor: '#2f9e58',
     height: 44,
     paddingHorizontal: 18,
-    borderRadius: 12,
+    borderRadius: 16,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -1033,8 +1047,9 @@ const f = StyleSheet.create({
 
   // Videos
   videoPlayerBox: {
+    overflow: 'hidden',
     backgroundColor: '#2e7d32',
-    borderRadius: 14,
+    borderRadius: 20,
     padding: 16,
     alignItems: 'center',
     marginBottom: 12,
@@ -1048,11 +1063,11 @@ const f = StyleSheet.create({
   videoGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   videoMiniCard: {
     width: '48.5%',
-    backgroundColor: '#f9fafb',
-    borderRadius: 12,
+    backgroundColor: '#fbfef8',
+    borderRadius: 18,
     padding: 10,
     borderWidth: 1,
-    borderColor: '#e5e7eb',
+    borderColor: '#e3f1da',
   },
   videoMiniCardActive: { backgroundColor: '#e8f5e9', borderColor: '#4caf50', borderWidth: 1.5 },
   videoMiniTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
@@ -1064,11 +1079,11 @@ const f = StyleSheet.create({
   monthChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, backgroundColor: '#e8f5e9', borderWidth: 1, borderColor: '#c8e6c9' },
   monthChipActive: { backgroundColor: '#2e7d32', borderColor: '#2e7d32' },
   monthChipText: { fontSize: 12, color: '#2e7d32', fontWeight: '600' },
-  voiceBtn: { backgroundColor: '#15803d', paddingHorizontal: 14, height: 44, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
+  voiceBtn: { borderBottomColor: '#1f7a41', borderBottomWidth: 4, backgroundColor: '#2f9e58', paddingHorizontal: 14, height: 44, borderRadius: 16, justifyContent: 'center', alignItems: 'center' },
   voiceBtnText: { color: '#ffffff', fontSize: 12, fontWeight: 'bold' },
-  primaryFullBtn: { backgroundColor: '#2e7d32', paddingVertical: 12, borderRadius: 12, alignItems: 'center', marginTop: 12 },
+  primaryFullBtn: { borderBottomColor: '#1f7a41', borderBottomWidth: 4, backgroundColor: '#2f9e58', paddingVertical: 12, borderRadius: 999, alignItems: 'center', marginTop: 12 },
   primaryFullBtnText: { color: '#ffffff', fontWeight: 'bold', fontSize: 14 },
-  planCardItem: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#f9fbe7', padding: 10, borderRadius: 12, borderWidth: 1, borderColor: '#dce775' },
+  planCardItem: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#f9fbe7', padding: 10, borderRadius: 18, borderWidth: 1, borderColor: '#dce775' },
   planMonthBadge: { backgroundColor: '#2e7d32', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 },
   planMonthText: { color: '#ffffff', fontSize: 11, fontWeight: 'bold' },
   planCropName: { fontSize: 13, fontWeight: 'bold', color: '#1b5e20' },
@@ -1077,35 +1092,35 @@ const f = StyleSheet.create({
 
   // Community
   communityGrid: { flexDirection: 'row', gap: 8 },
-  communityStatBox: { flex: 1, backgroundColor: '#f1f8e9', padding: 10, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: '#c8e6c9' },
+  communityStatBox: { flex: 1, backgroundColor: '#f1f8e9', padding: 10, borderRadius: 18, alignItems: 'center', borderWidth: 1, borderColor: '#c8e6c9' },
   communityStatIcon: { fontSize: 22, marginBottom: 4 },
   communityStatNum: { fontSize: 14, fontWeight: 'bold', color: '#1b5e20' },
   communityStatLabel: { fontSize: 10, color: '#4b5563', marginTop: 2, textAlign: 'center' },
   priceRow: { gap: 8 },
-  priceCard: { backgroundColor: '#f9fbe7', padding: 12, borderRadius: 10, borderLeftWidth: 4, borderLeftColor: '#2e7d32' },
+  priceCard: { backgroundColor: '#f9fbe7', padding: 12, borderRadius: 16, borderLeftWidth: 4, borderLeftColor: '#2e7d32' },
   priceLabel: { fontSize: 12, color: '#4b5563' },
   priceValue: { fontSize: 18, fontWeight: 'bold', color: '#1b5e20', marginTop: 2 },
   priceUnit: { fontSize: 12, fontWeight: 'normal', color: '#6b7280' },
   aiPriceButton: { backgroundColor: '#e8f5e9', borderColor: '#a5d6a7', borderWidth: 1, borderRadius: 10, paddingVertical: 10, alignItems: 'center', marginTop: 10 },
   aiPriceButtonText: { color: '#1b5e20', fontSize: 12, fontWeight: 'bold' },
-  weatherSummary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#f9fbe7', borderRadius: 12, padding: 12 },
+  weatherSummary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#f9fbe7', borderRadius: 18, padding: 12 },
   weatherCaption: { fontSize: 11, color: '#6b7280' },
   weatherTemperature: { fontSize: 22, fontWeight: 'bold', color: '#1b5e20', marginTop: 2 },
   weatherAdvice: { backgroundColor: '#e8f5e9', borderRadius: 10, padding: 10 },
   weatherAdviceTitle: { fontSize: 10, color: '#2e7d32', fontWeight: 'bold' },
   weatherAdviceText: { fontSize: 12, color: '#1b5e20', fontWeight: 'bold', marginTop: 2 },
   forecastRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
-  forecastDay: { flex: 1, alignItems: 'center', backgroundColor: '#f9fafb', borderRadius: 10, paddingVertical: 8, borderWidth: 1, borderColor: '#e5e7eb' },
+  forecastDay: { flex: 1, alignItems: 'center', backgroundColor: '#f9fafb', borderRadius: 18, paddingVertical: 8, borderWidth: 1, borderColor: '#e5e7eb' },
   forecastDayTitle: { fontSize: 10, color: '#374151', fontWeight: 'bold' },
   forecastTemperature: { fontSize: 11, color: '#1b5e20', fontWeight: 'bold', marginTop: 4 },
   forecastRain: { fontSize: 10, color: '#0284c7', marginTop: 2 },
-  announcementCard: { backgroundColor: '#f9fbe7', borderRadius: 12, padding: 12, borderLeftWidth: 4, borderLeftColor: '#7cb342' },
+  announcementCard: { backgroundColor: '#f9fbe7', borderRadius: 16, padding: 12, borderLeftWidth: 4, borderLeftColor: '#7cb342' },
   announcementMeta: { fontSize: 10, color: '#6b7280' },
   announcementTitle: { fontSize: 13, color: '#1b5e20', fontWeight: 'bold', marginTop: 4 },
   announcementText: { fontSize: 12, color: '#4b5563', marginTop: 3, lineHeight: 18 },
 
   // Timer
-  timerBox: { padding: 12, borderRadius: 14, borderWidth: 1, alignItems: 'center' },
+  timerBox: { padding: 12, borderRadius: 18, borderWidth: 1, alignItems: 'center' },
   timerLabel: { fontSize: 12, fontWeight: 'bold', color: '#854d0e' },
   timerNum: { fontSize: 18, fontWeight: 'bold', color: '#a16207', marginTop: 2 },
   timerHint: { fontSize: 11, color: '#991b1b', marginTop: 2 },
@@ -1127,8 +1142,8 @@ const f = StyleSheet.create({
 
   // Modal
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: 20 },
-  modalCard: { width: '90%', maxWidth: 420, backgroundColor: '#ffffff', borderRadius: 18, padding: 20, alignItems: 'center', elevation: 5 },
-  modalAvatarCircle: { width: 64, height: 64, borderRadius: 32, backgroundColor: '#2e7d32', justifyContent: 'center', alignItems: 'center', marginBottom: 8 },
+  modalCard: { boxShadow: '0 18px 44px rgba(10, 50, 25, 0.28)', width: '90%', maxWidth: 420, backgroundColor: '#ffffff', borderRadius: 28, padding: 20, alignItems: 'center',},
+  modalAvatarCircle: { borderColor: '#d9f5c4', borderWidth: 4, width: 64, height: 64, borderRadius: 32, backgroundColor: '#2e7d32', justifyContent: 'center', alignItems: 'center', marginBottom: 8 },
   modalAvatarText: { color: '#ffffff', fontSize: 28, fontWeight: 'bold' },
   modalFarmerName: { fontSize: 18, fontWeight: 'bold', color: '#1b5e20' },
   modalFarmerId: { fontSize: 12, color: '#6b7280', marginTop: 2 },
@@ -1136,6 +1151,6 @@ const f = StyleSheet.create({
   infoRow: { flexDirection: 'row', justifyContent: 'space-between', width: '100%', paddingVertical: 6 },
   infoLabel: { fontSize: 13, color: '#4b5563' },
   infoValue: { fontSize: 13, color: '#111827', fontWeight: 'bold' },
-  closeModalBtn: { backgroundColor: '#2e7d32', width: '100%', paddingVertical: 11, borderRadius: 12, alignItems: 'center', marginTop: 18 },
+  closeModalBtn: { borderBottomColor: '#1f7a41', borderBottomWidth: 4, backgroundColor: '#2f9e58', width: '100%', paddingVertical: 11, borderRadius: 999, alignItems: 'center', marginTop: 18 },
   closeModalText: { color: '#ffffff', fontWeight: 'bold', fontSize: 14 },
 });

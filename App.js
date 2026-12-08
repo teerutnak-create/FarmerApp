@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { ActivityIndicator, Alert, SafeAreaView, StatusBar, StyleSheet, Text, View, Platform } from 'react-native';
+import { ActivityIndicator, Alert, SafeAreaView, StatusBar, StyleSheet, View, Platform } from 'react-native';
+import { useFonts } from 'expo-font';
+import { FONT_FILES, Text } from './components/ui/Typography';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Network from 'expo-network';
 import LoginScreen from './screens/LoginScreen';
@@ -48,6 +50,7 @@ export default function App() {
   const [authReady, setAuthReady] = useState(false);
   const [syncStatus, setSyncStatus] = useState('synced');
   const isDemoUser = currentUser?.isDemo === true;
+  const [fontsLoaded, fontError] = useFonts(FONT_FILES);
 
   useEffect(() => {
     initLargeTextMode();
@@ -425,7 +428,8 @@ export default function App() {
     );
   };
 
-  if (!authReady) {
+  // ถ้าโหลดฟอนต์ไม่สำเร็จ ให้เปิดแอปต่อด้วยฟอนต์ของเครื่อง
+  if (!authReady || (!fontsLoaded && !fontError)) {
     return (
       <SafeAreaView style={[styles.container, styles.loadingContainer]}>
         <StatusBar barStyle="dark-content" />

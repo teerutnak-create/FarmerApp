@@ -1,9 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   View,
-  Text,
   TouchableOpacity,
-  TextInput,
   Image,
   ScrollView,
   SafeAreaView,
@@ -13,6 +11,7 @@ import {
   Switch,
   Modal,
 } from 'react-native';
+import { FONT, Text, TextInput } from '../components/ui/Typography';
 import * as ImagePicker from 'expo-image-picker';
 import ReadAloudLabel from '../components/ReadAloudLabel';
 import { hasSelectionOrVoice } from '../utils/hasSelectionOrVoice';
@@ -398,6 +397,7 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
   };
 
   const webSelectStyle = {
+    fontFamily: FONT.semiBold,
     width: '100%', padding: '10px', borderRadius: '8px', border: `2px solid ${themePrimary}`,
     fontSize: '15px', fontWeight: 'bold', backgroundColor: '#ffffff', color: themePrimary,
     boxSizing: 'border-box', outline: 'none', cursor: 'pointer',
@@ -1049,14 +1049,14 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f1f8e9' },
+  container: { flex: 1, backgroundColor: '#f3faec' },
   content: { padding: 14, gap: 14, paddingBottom: 40 },
   header: { flexDirection: 'row', alignItems: 'center', marginBottom: 4 },
-  backBtn: { backgroundColor: '#e8f5e9', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, marginRight: 10 },
+  backBtn: { backgroundColor: '#e8f5e9', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, marginRight: 10 },
   backText: { color: '#2e7d32', fontWeight: 'bold', fontSize: 14 },
   headerTitle: { fontSize: 18, fontWeight: 'bold', color: '#1b5e20' },
 
-  card: { backgroundColor: '#ffffff', borderRadius: 16, padding: 16, elevation: 2 },
+  card: { boxShadow: '0 6px 18px rgba(34, 94, 52, 0.10)', borderColor: '#e3f1da', borderWidth: 1, backgroundColor: '#ffffff', borderRadius: 22, padding: 16,},
   sectionTitle: { fontSize: 16, fontWeight: 'bold', color: '#1b5e20' },
   sectionTitleRow: { marginBottom: 10 },
   label: { fontSize: 14, fontWeight: 'bold', color: '#374151' },
@@ -1070,7 +1070,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
     borderWidth: 2,
     borderColor: '#2e7d32',
-    borderRadius: 8,
+    borderRadius: 14,
     padding: 10,
     alignItems: 'center',
   },
@@ -1080,7 +1080,7 @@ const styles = StyleSheet.create({
   bigChip: {
     paddingHorizontal: 14,
     paddingVertical: 10,
-    borderRadius: 12,
+    borderRadius: 999,
     backgroundColor: '#f3f4f6',
     borderWidth: 1.5,
     borderColor: '#d1d5db',
@@ -1106,7 +1106,7 @@ const styles = StyleSheet.create({
     gap: 6,
     backgroundColor: '#fafafa',
     padding: 8,
-    borderRadius: 10,
+    borderRadius: 16,
     borderWidth: 1,
   },
   plotVoiceInput: {
@@ -1118,7 +1118,7 @@ const styles = StyleSheet.create({
     gap: 6,
     backgroundColor: '#fafafa',
     padding: 8,
-    borderRadius: 10,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: '#e5e7eb',
   },
@@ -1144,7 +1144,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     paddingHorizontal: 12,
     paddingVertical: 9,
-    borderRadius: 8,
+    borderRadius: 999,
   },
   photoButtonText: {
     color: '#ffffff',
@@ -1159,7 +1159,7 @@ const styles = StyleSheet.create({
   photoPreview: {
     width: 140,
     height: 105,
-    borderRadius: 8,
+    borderRadius: 16,
     backgroundColor: '#f1f5f9',
   },
   removePhotoText: {
@@ -1171,7 +1171,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#15803d',
     paddingVertical: 8,
     paddingHorizontal: 12,
-    borderRadius: 8,
+    borderRadius: 999,
     alignSelf: 'flex-start',
   },
   micBtnText: {
@@ -1181,21 +1181,23 @@ const styles = StyleSheet.create({
   },
 
   saveBtnLarge: {
+    borderBottomColor: 'rgba(0,0,0,0.22)',
+    borderBottomWidth: 5,
     backgroundColor: '#16a34a',
     paddingVertical: 18,
-    borderRadius: 16,
+    borderRadius: 999,
     alignItems: 'center',
     marginTop: 8,
   },
   saveBtnTextLarge: { color: '#ffffff', fontWeight: 'bold', fontSize: 18 },
 
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: 20 },
-  modalCard: { width: '85%', backgroundColor: '#ffffff', borderRadius: 16, padding: 16 },
+  modalCard: { width: '85%', backgroundColor: '#ffffff', borderRadius: 26, padding: 16 },
   modalTitle: { fontSize: 16, fontWeight: 'bold', color: '#1b5e20', textAlign: 'center' },
   pickerItem: { paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#f1f5f9', alignItems: 'center' },
   pickerItemActive: { backgroundColor: '#dcfce7', borderRadius: 8 },
   pickerItemText: { fontSize: 14, color: '#334155' },
   pickerItemTextActive: { color: '#15803d', fontWeight: 'bold' },
-  modalCloseBtn: { marginTop: 10, backgroundColor: '#94a3b8', paddingVertical: 10, borderRadius: 8, alignItems: 'center' },
+  modalCloseBtn: { marginTop: 10, backgroundColor: '#94a3b8', paddingVertical: 10, borderRadius: 999, alignItems: 'center' },
   modalCloseText: { color: '#ffffff', fontWeight: 'bold', fontSize: 13 },
 });

@@ -3,7 +3,8 @@
 // - SceneBackground: พื้นหลังเขียวอ่อน แสง ดาว และหิ่งห้อย
 // - IntroTitle / GlowCard / ShineButton: ชื่อแอป การ์ดฟอร์ม และปุ่ม
 import { useEffect, useState } from 'react';
-import { Animated, Easing, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Animated, Easing, Platform, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { FONT, Text } from './ui/Typography';
 import Svg, {
   Circle,
   Defs,
@@ -618,7 +619,7 @@ const styles = StyleSheet.create({
 
   titleBlock: { alignItems: 'center', alignSelf: 'stretch' },
   titleRow: { flexDirection: 'row', gap: 3 },
-  title: { fontSize: 52, lineHeight: 70, fontWeight: '700', color: '#1d6630' },
+  title: { fontFamily: FONT.bold, fontSize: 52, lineHeight: 70, fontWeight: 'normal', color: '#1d6630' },
   titleAccent: { color: '#a66d00' },
   subtitle: { fontSize: 14, fontWeight: '500', color: '#1f4d33', textAlign: 'center' },
   steps: { flexDirection: 'row', alignSelf: 'stretch', marginTop: 14, marginBottom: 14 },

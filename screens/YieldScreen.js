@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import {
   View,
-  Text,
   TouchableOpacity,
   ScrollView,
   Alert,
@@ -9,6 +8,7 @@ import {
   SafeAreaView,
   StatusBar,
 } from 'react-native';
+import { Text } from '../components/ui/Typography';
 import VoiceTextInput from './VoiceTextInput';
 import ReadAloudLabel from '../components/ReadAloudLabel';
 import { notify } from '../utils/notify';
@@ -241,9 +241,12 @@ export default function YieldScreen({ user, onSave, onClose }) {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#f0fdf4', // สีเขียวอ่อนมินิมอลสบายตา
+    backgroundColor: '#f3faec', // สีเขียวอ่อนมินิมอลสบายตา
   },
   topBar: {
+    boxShadow: '0 6px 18px rgba(34, 94, 52, 0.10)',
+    borderBottomRightRadius: 24,
+    borderBottomLeftRadius: 24,
     height: 56,
     backgroundColor: '#ffffff',
     flexDirection: 'row',
@@ -273,16 +276,12 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   card: {
+    boxShadow: '0 6px 18px rgba(34, 94, 52, 0.10)',
     backgroundColor: '#ffffff',
-    borderRadius: 16,
+    borderRadius: 22,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#dcfce7',
-    shadowColor: '#166534',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 2,
+    borderColor: '#e3f1da',
   },
   cardTitle: {
     fontSize: 16,
@@ -301,7 +300,7 @@ const styles = StyleSheet.create({
   chip: {
     paddingVertical: 10,
     paddingHorizontal: 16,
-    borderRadius: 12,
+    borderRadius: 999,
     backgroundColor: '#f0fdf4',
     borderWidth: 1,
     borderColor: '#bbf7d0',
@@ -325,17 +324,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#f8fafc',
+    backgroundColor: '#f6fcf1',
     padding: 12,
-    borderRadius: 14,
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: '#e3f1da',
   },
   stepBtn: {
+    borderBottomColor: '#1f7a41',
+    borderBottomWidth: 4,
     paddingHorizontal: 18,
     paddingVertical: 10,
-    borderRadius: 10,
-    backgroundColor: '#15803d',
+    borderRadius: 999,
+    backgroundColor: '#2f9e58',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -372,9 +373,11 @@ const styles = StyleSheet.create({
 
   // ปุ่มบันทึกใหญ่
   saveBigBtn: {
+    borderBottomColor: 'rgba(0,0,0,0.2)',
+    borderBottomWidth: 5,
     backgroundColor: '#16a34a',
     paddingVertical: 16,
-    borderRadius: 14,
+    borderRadius: 999,
     alignItems: 'center',
     shadowColor: '#16a34a',
     shadowOffset: { width: 0, height: 4 },
