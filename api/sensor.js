@@ -83,17 +83,12 @@ export default async function handler(req, res) {
   }
 
   const supabaseUrl = process.env.SUPABASE_URL || 'https://rymgsrvsziaijrnafvyx.supabase.co';
-  const databaseKey =
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.SUPABASE_ANON_KEY ||
-    process.env.SUPABASE_PUBLISHABLE_KEY ||
-    'sb_publishable_R1mQbFjN9ZTyFQ7zfhGLVA_QYt7UEuK';
-  if (!supabaseUrl || !databaseKey) {
-    return sendJson(res, 503, { error: 'Sensor API is not configured' });
-  }
-
+  const databaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const sensorToken = process.env.ESP32_SENSOR_TOKEN;
-  if (sensorToken && req.headers.authorization !== `Bearer ${sensorToken}`) {
+  if (!supabaseUrl || !databaseKey || !sensorToken) {
+    return sendJson(res, 503, { error: 'Sensor write API is not configured' });
+  }
+  if (req.headers.authorization !== `Bearer ${sensorToken}`) {
     return sendJson(res, 401, { error: 'Unauthorized sensor' });
   }
 

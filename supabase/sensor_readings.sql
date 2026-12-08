@@ -25,9 +25,13 @@ create index if not exists sensor_readings_plot_recorded_at_idx
 alter table public.sensor_readings enable row level security;
 
 grant select, insert on public.sensor_readings to service_role;
-grant select, insert on public.sensor_readings to anon, authenticated;
+grant select on public.sensor_readings to anon, authenticated;
 grant usage, select on sequence public.sensor_readings_id_seq to service_role;
 grant select on public.sensor_readings to anon, authenticated;
+revoke insert on public.sensor_readings from public, anon, authenticated;
+
+drop policy if exists "Allow public insert of sensor readings"
+  on public.sensor_readings;
 
 do $$
 begin
@@ -53,12 +57,12 @@ begin
     from pg_policies
     where schemaname = 'public'
       and tablename = 'sensor_readings'
-      and policyname = 'Allow public insert of sensor readings'
+      and policyname = 'Allow service role insert of sensor readings'
   ) then
-    create policy "Allow public insert of sensor readings"
+    create policy "Allow service role insert of sensor readings"
       on public.sensor_readings
       for insert
-      to anon, authenticated
+      to service_role
       with check (true);
   end;
 end $$;

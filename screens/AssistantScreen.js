@@ -11,8 +11,8 @@ import {
   KeyboardAvoidingView,
 } from 'react-native';
 import { Text, TextInput } from '../components/ui/Typography';
-import * as Speech from 'expo-speech';
 import { requestAssistant } from '../lib/assistantApi';
+import { playSpeech, stopSpeechPlayback } from '../lib/speechPlayback';
 
 const WELCOME_MESSAGE = {
   id: 'welcome',
@@ -101,6 +101,7 @@ export default function AssistantScreen(props) {
   const [messages, setMessages] = useState([WELCOME_MESSAGE]);
   const [loading, setLoading] = useState(false);
   const [isListening, setIsListening] = useState(false);
+  const [speechNotices, setSpeechNotices] = useState({});
   const scrollViewRef = useRef(null);
   const assistantRequestRef = useRef(null);
   const speechRecognitionRef = useRef(null);
@@ -124,7 +125,7 @@ export default function AssistantScreen(props) {
     return () => {
       assistantRequestRef.current?.abort();
       assistantRequestRef.current = null;
-      Speech.stop().catch((error) => console.error('Stopping assistant speech failed:', error));
+      stopSpeechPlayback();
 
       if (speechRecognitionRef.current) {
         const recognition = speechRecognitionRef.current;
@@ -170,14 +171,18 @@ export default function AssistantScreen(props) {
     setMessages([WELCOME_MESSAGE]);
   };
 
-  const speakAnswer = (content) => {
-    Speech.stop().catch((error) => console.error('Stopping previous assistant speech failed:', error));
-    Speech.speak(content, {
-      language: 'th-TH',
-      rate: 0.9,
-      volume: 1,
-      onError: (error) => console.error('Reading assistant answer failed:', error),
-    });
+  const speakAnswer = async (content, messageId) => {
+    const setNotice = (notice) => {
+      setSpeechNotices((current) => ({ ...current, [messageId]: notice }));
+    };
+    setNotice('');
+    try {
+      await playSpeech(content, (error) => {
+        setNotice(`เล่นเสียงไม่ได้: ${error.message || 'กรุณาลองอีกครั้ง'}`);
+      }, messageId);
+    } catch (error) {
+      setNotice(`เล่นเสียงไม่ได้: ${error.message || 'กรุณาลองอีกครั้ง'}`);
+    }
   };
 
   const handleVoiceInput = async () => {
@@ -410,7 +415,7 @@ export default function AssistantScreen(props) {
                   {!isUser && !msg.isError && (
                     <TouchableOpacity
                       style={styles.speakButton}
-                      onPress={() => speakAnswer(msg.content)}
+                      onPress={() => speakAnswer(msg.content, msg.id)}
                       activeOpacity={0.75}
                       accessibilityRole="button"
                       accessibilityLabel="ฟังคำตอบของผู้ช่วย AI"
@@ -418,6 +423,9 @@ export default function AssistantScreen(props) {
                       <Text style={styles.speakButtonText}>🔊 ฟังคำตอบ</Text>
                     </TouchableOpacity>
                   )}
+                  {speechNotices[msg.id] ? (
+                    <Text style={styles.speechNotice}>{speechNotices[msg.id]}</Text>
+                  ) : null}
                 </View>
               </View>
             );
@@ -664,6 +672,11 @@ const styles = StyleSheet.create({
     color: '#1b5e20',
     fontSize: 13,
     fontWeight: '600',
+  },
+  speechNotice: {
+    color: '#8a4b08',
+    fontSize: 12,
+    marginTop: 4,
   },
   errorText: {
     color: '#c62828',

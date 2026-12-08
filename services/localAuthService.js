@@ -79,8 +79,8 @@ const toPublicUser = (user) => ({
   isLocal: !user.isDemo,
 });
 
-const saveSession = async () => {
-  await getStorage().removeItem(SESSION_STORAGE_KEY);
+const saveSession = async (user) => {
+  await writeJson(SESSION_STORAGE_KEY, toPublicUser(user));
 };
 
 const hashPassword = (salt, password) =>
@@ -164,8 +164,18 @@ export const signUp = async ({ name, phone, dob, password, role }) => {
 };
 
 export const restoreLocalSession = async () => {
-  await getStorage().removeItem(SESSION_STORAGE_KEY);
-  return null;
+  const session = await readJson(SESSION_STORAGE_KEY, null);
+  if (session === null) return null;
+  if (
+    !session ||
+    typeof session !== 'object' ||
+    typeof session.id !== 'string' ||
+    typeof session.name !== 'string' ||
+    !['farmer', 'officer'].includes(session.role)
+  ) {
+    throw new Error('ข้อมูลเซสชันในเครื่องไม่ถูกต้อง');
+  }
+  return toPublicUser(session);
 };
 
 export const signOutLocal = async () => {
