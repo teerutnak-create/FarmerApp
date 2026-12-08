@@ -3,11 +3,10 @@ import {
   Alert,
   Platform,
   StyleSheet,
-  Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Text, TextInput } from '../components/ui/Typography';
 
 export default function VoiceTextInput({
   value,
@@ -202,7 +201,7 @@ const styles = StyleSheet.create({
     padding: 10,
     borderWidth: 1,
     borderColor: '#bbf7d0',
-    borderRadius: 10,
+    borderRadius: 16,
     backgroundColor: '#f0fdf4',
     color: '#14532d',
     fontSize: 14,
@@ -212,7 +211,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
     paddingVertical: 8,
     paddingHorizontal: 12,
-    borderRadius: 10,
+    borderRadius: 999,
     backgroundColor: '#15803d',
   },
   voiceButtonActive: {

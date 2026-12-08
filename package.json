@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "main": "index.js",
   "dependencies": {
+    "@expo-google-fonts/mali": "^0.4.1",
     "@expo/metro-runtime": "~57.0.17",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-native-community/datetimepicker": "^9.1.0",
@@ -14,6 +15,7 @@
     "expo-crypto": "~57.0.4",
     "expo-dev-client": "~57.0.20",
     "expo-file-system": "~57.0.7",
+    "expo-font": "~57.0.4",
     "expo-image-picker": "~57.0.20",
     "expo-location": "~57.0.21",
     "expo-network": "~57.0.3",
@@ -29,6 +31,7 @@
     "react-native-modal-datetime-picker": "^18.0.0",
     "react-native-safe-area-context": "~5.7.0",
     "react-native-screens": "~4.26.0",
+    "react-native-svg": "15.15.4",
     "react-native-web": "^0.21.2",
     "url-polyfill": "^1.1.14"
   },

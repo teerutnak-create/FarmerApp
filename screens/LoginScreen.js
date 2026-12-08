@@ -1,17 +1,35 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  AccessibilityInfo,
+  Animated,
+  Easing,
   View,
-  Text,
-  TextInput,
   TouchableOpacity,
   StyleSheet,
   ScrollView,
   SafeAreaView,
   StatusBar,
   Platform,
+  useWindowDimensions,
 } from 'react-native';
+import { FONT, Text, TextInput } from '../components/ui/Typography';
 import DateTimePickerModal from 'react-native-modal-datetime-picker';
 import { signIn, signUp } from '../services/localAuthService';
+import {
+  GlowCard,
+  IntroTitle,
+  PLANT,
+  REVEAL_AT,
+  REVEAL_DURATION,
+  RicePlant,
+  SceneBackground,
+  ShineButton,
+} from '../components/IntroScene';
+
+const HERO_TOP = 12;
+
+// เล่นอินโทรเต็มครั้งเดียวต่อการเปิดแอป (ออกจากระบบแล้วกลับมาจะไม่เล่นซ้ำ)
+let introAlreadyPlayed = false;
 
 export default function LoginScreen({ onLogin }) {
   // โหมดหน้าจอ: 'signin' หรือ 'signup'
@@ -30,6 +48,67 @@ export default function LoginScreen({ onLogin }) {
   const [role, setRole] = useState('farmer'); // 'farmer' | 'officer'
 
   const [error, setError] = useState('');
+
+  // ===== อินโทรก่อนเข้าฟอร์ม =====
+  const { width, height } = useWindowDimensions();
+  const [introDone, setIntroDone] = useState(() => introAlreadyPlayed);
+  const [reveal] = useState(() => new Animated.Value(introAlreadyPlayed ? REVEAL_DURATION : 0));
+
+  // ขนาดต้นข้าว: ใหญ่กลางจอตอนอินโทร แล้วย่อขึ้นไปเป็นส่วนหัวของฟอร์ม
+  const plantScale = Math.min((height * 0.68) / PLANT.height, width / (PLANT.width + 20), 1.3);
+  // ส่วนใต้ต้นข้าว (ชื่อแอป + การ์ด) สูงราว 625px จึงให้ต้นข้าวใช้พื้นที่ที่เหลือ
+  const heroHeight = Math.min(240, Math.max(130, height - 625));
+
+  useEffect(() => {
+    if (introDone) {
+      introAlreadyPlayed = true;
+      reveal.setValue(REVEAL_DURATION);
+      return undefined;
+    }
+
+    // ผู้ใช้ที่ตั้งค่าลดการเคลื่อนไหวจะข้ามอินโทร
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((reduceMotion) => {
+        if (reduceMotion) setIntroDone(true);
+      })
+      .catch((motionError) => console.warn('Unable to read reduce motion setting:', motionError));
+
+    const animation = Animated.sequence([
+      Animated.delay(REVEAL_AT * 1000),
+      Animated.timing(reveal, {
+        toValue: REVEAL_DURATION,
+        duration: REVEAL_DURATION * 1000,
+        easing: Easing.linear,
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+    ]);
+    animation.start(({ finished }) => {
+      if (finished) setIntroDone(true);
+    });
+    return () => animation.stop();
+  }, [introDone, reveal]);
+
+  const lift = (outputRange) =>
+    reveal.interpolate({
+      inputRange: [0, 1.3],
+      outputRange,
+      easing: Easing.inOut(Easing.cubic),
+      extrapolate: 'clamp',
+    });
+  const cardStyle = {
+    opacity: reveal.interpolate({ inputRange: [2, 2.5], outputRange: [0, 1], extrapolate: 'clamp' }),
+    transform: [
+      {
+        translateY: reveal.interpolate({
+          inputRange: [2, 3],
+          outputRange: [height * 0.6, 0],
+          easing: Easing.out(Easing.cubic),
+          extrapolate: 'clamp',
+        }),
+      },
+    ],
+    pointerEvents: introDone ? 'auto' : 'none',
+  };
 
   // ฟังก์ชันสำหรับการเลือกวันที่จากปฏิทิน
   const showDatePicker = () => {
@@ -170,199 +249,223 @@ export default function LoginScreen({ onLogin }) {
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#72c07b" />
+      <StatusBar barStyle="dark-content" backgroundColor="#d6f2bd" />
+      <SceneBackground finished={introDone} />
 
-      {/* ลวดลายตกแต่งพื้นหลังแบบเรขาคณิต (Background Shapes) */}
-      <View style={[styles.shapeCircle, { top: 60, left: 25 }]} />
-      <View style={[styles.shapeTriangle, { top: 120, right: 40 }]} />
-      <View style={[styles.shapePill, { top: 140, right: -20, transform: [{ rotate: '-45deg' }] }]} />
-      <View style={[styles.shapeCircle, { bottom: 180, right: 30 }]} />
-      <View style={[styles.shapeTriangle, { bottom: 80, left: 30 }]} />
-      <View style={[styles.shapePill, { bottom: 120, left: -30, transform: [{ rotate: '45deg' }] }]} />
-
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* ไอคอนโปรไฟล์วงกลมด้านบน */}
-        <View style={styles.avatarContainer}>
-          <View style={styles.avatarOuter}>
-            <View style={styles.avatarHead} />
-            <View style={styles.avatarBody} />
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        scrollEnabled={introDone}
+      >
+        <View style={styles.column}>
+          {/* ต้นข้าว */}
+          <View style={[styles.hero, { height: heroHeight }]}>
+            <Animated.View
+              style={{
+                position: 'absolute',
+                left: '50%',
+                marginLeft: -280 * plantScale,
+                top: heroHeight / 2 - 370 * plantScale,
+                transformOrigin: `${280 * plantScale}px ${370 * plantScale}px`,
+                transform: [
+                  { translateY: lift([height / 2 - (HERO_TOP + heroHeight / 2), 0]) },
+                  { scale: lift([1, heroHeight / (PLANT.height * plantScale)]) },
+                ],
+              }}
+            >
+              <RicePlant scale={plantScale} finished={introDone} />
+            </Animated.View>
           </View>
+
+          <IntroTitle reveal={reveal} />
+
+          <Animated.View style={[styles.cardWrap, cardStyle]}>
+            <GlowCard>
+              {!isSignUp ? (
+                /* ==================== หน้า SIGN IN ==================== */
+                <View style={styles.formContainer}>
+                  <Text style={styles.inputLabel}>เบอร์โทร / รหัสเจ้าหน้าที่</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={login}
+                    onChangeText={setLogin}
+                    autoCapitalize="none"
+                    placeholder="08X-XXX-XXXX"
+                    placeholderTextColor="#5f7f69"
+                  />
+
+                  <Text style={styles.inputLabel}>รหัสผ่าน</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={pin}
+                    onChangeText={setPin}
+                    secureTextEntry
+                    keyboardType="number-pad"
+                    placeholder="••••"
+                    placeholderTextColor="#5f7f69"
+                  />
+
+                  {error !== '' && <Text style={styles.errorText}>{error}</Text>}
+
+                  <ShineButton label="เข้าสู่ระบบ" onPress={handleSignIn} />
+
+                  {/* ส่วนสลับไปหน้า Sign Up */}
+                  <View style={styles.switchContainer}>
+                    <Text style={styles.switchText}>ยังไม่มีบัญชี?</Text>
+                    <TouchableOpacity style={styles.signUpButton} onPress={toggleMode}>
+                      <Text style={styles.signUpButtonText}>สมัครสมาชิก</Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  <View style={styles.hintBox}>
+                    <Text style={styles.hintTitle}>🌾 บัญชีทดลองระบบ</Text>
+                    <Text style={styles.hintText}>เกษตรกร: 0811111111 / 1234</Text>
+                    <Text style={styles.hintText}>เจ้าหน้าที่: officer01 / 9999</Text>
+                  </View>
+                </View>
+              ) : (
+                /* ==================== หน้า SIGN UP ==================== */ 
+                <View style={styles.formContainer}>
+                  <Text style={styles.inputLabel}>ชื่อ-นามสกุล</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={name}
+                    onChangeText={setName}
+                    placeholder="ชื่อ-นามสกุล"
+                    placeholderTextColor="#5f7f69"
+                  />
+
+                  <Text style={styles.inputLabel}>เบอร์โทรศัพท์ / รหัสประจำตัว</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={phone}
+                    onChangeText={setPhone}
+                    keyboardType="phone-pad"
+                    autoCapitalize="none"
+                    placeholder="เบอร์โทรศัพท์"
+                    placeholderTextColor="#5f7f69"
+                  />
+
+                  {/* ปุ่มกดเลือกวัน/เดือน/ปีเกิด แบบปฏิทิน */}
+                  <Text style={styles.inputLabel}>วัน/เดือน/ปีเกิด</Text>
+                  {Platform.OS === 'web' ? (
+                    React.createElement('input', {
+                      type: 'date',
+                      value: getWebDateValue(),
+                      max: getMaxWebDate(),
+                      onChange: handleWebDateChange,
+                      'aria-label': 'วันเดือนปีเกิด',
+                      style: {
+                        width: '100%',
+                        height: 52,
+                        boxSizing: 'border-box',
+                        backgroundColor: '#ffffff',
+                        borderRadius: 26,
+                        padding: '0 20px',
+                        fontFamily: FONT.semiBold,
+                        fontSize: 17,
+                        color: '#12301f',
+                        marginBottom: 14,
+                        border: '1.5px solid #bfe0ae',
+                      },
+                    })
+                  ) : (
+                    <TouchableOpacity style={styles.datePickerInput} onPress={showDatePicker}>
+                      <Text style={[styles.datePickerText, !dob && { color: '#5f7f69' }]}>
+                        {dob ? `📅 ${dob}` : '📅 กดเพื่อเลือกวันเดือนปีเกิด'}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+
+                  {/* Modal ปฏิทินเลือกวันที่ */}
+                  {Platform.OS !== 'web' && (
+                    <DateTimePickerModal
+                      isVisible={isDatePickerVisible}
+                      mode="date"
+                      onConfirm={handleConfirmDate}
+                      onCancel={hideDatePicker}
+                      confirmTextIOS="ตกลง"
+                      cancelTextIOS="ยกเลิก"
+                      maximumDate={new Date()} // ป้องกันเลือกวันที่ในอนาคต
+                    />
+                  )}
+
+                  <Text style={styles.inputLabel}>รหัสผ่าน</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={newPin}
+                    onChangeText={setNewPin}
+                    secureTextEntry
+                    keyboardType="number-pad"
+                    placeholder="รหัสผ่านอย่างน้อย 6 หลัก"
+                    placeholderTextColor="#5f7f69"
+                  />
+
+                  <Text style={styles.inputLabel}>ประเภทบัญชี</Text>
+                  <View style={styles.roleContainer}>
+                    <TouchableOpacity
+                      style={[
+                        styles.roleOption,
+                        role === 'farmer' && styles.roleOptionActive,
+                      ]}
+                      onPress={() => setRole('farmer')}
+                    >
+                      <Text
+                        style={[
+                          styles.roleText,
+                          role === 'farmer' && styles.roleTextActive,
+                        ]}
+                      >
+                        เกษตรกร
+                      </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={[
+                        styles.roleOption,
+                        role === 'officer' && styles.roleOptionActive,
+                      ]}
+                      onPress={() => setRole('officer')}
+                    >
+                      <Text
+                        style={[
+                          styles.roleText,
+                          role === 'officer' && styles.roleTextActive,
+                        ]}
+                      >
+                        เจ้าหน้าที่
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  {error !== '' && <Text style={styles.errorText}>{error}</Text>}
+
+                  <ShineButton label="สมัครสมาชิก" onPress={handleSignUp} />
+
+                  {/* ส่วนสลับกลับไปหน้า Sign In */}
+                  <View style={styles.switchContainer}>
+                    <Text style={styles.switchText}>มีบัญชีอยู่แล้ว?</Text>
+                    <TouchableOpacity style={styles.signUpButton} onPress={toggleMode}>
+                      <Text style={styles.signUpButtonText}>เข้าสู่ระบบ</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              )}
+            </GlowCard>
+          </Animated.View>
         </View>
-
-        {!isSignUp ? (
-          /* ==================== หน้า SIGN IN ==================== */
-          <View style={styles.formContainer}>
-            <Text style={styles.inputLabel}>Username / Phone</Text>
-            <TextInput
-              style={styles.input}
-              value={login}
-              onChangeText={setLogin}
-              autoCapitalize="none"
-              placeholder="0811111111"
-              placeholderTextColor="#a1a1a1"
-            />
-
-            <Text style={styles.inputLabel}>Password (PIN)</Text>
-            <TextInput
-              style={styles.input}
-              value={pin}
-              onChangeText={setPin}
-              secureTextEntry
-              keyboardType="number-pad"
-              placeholder="••••"
-              placeholderTextColor="#a1a1a1"
-            />
-
-            {error !== '' && <Text style={styles.errorText}>{error}</Text>}
-
-            <TouchableOpacity style={styles.signInButton} onPress={handleSignIn}>
-              <Text style={styles.signInButtonText}>Sign In</Text>
-            </TouchableOpacity>
-
-            {/* ส่วนสลับไปหน้า Sign Up */}
-            <View style={styles.switchContainer}>
-              <Text style={styles.switchText}>Don&apos;t have an account?</Text>
-              <TouchableOpacity style={styles.signUpButton} onPress={toggleMode}>
-                <Text style={styles.signUpButtonText}>Sign Up</Text>
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.hintBox}>
-              <Text style={styles.hintTitle}>🌾 บัญชีทดลองระบบ</Text>
-              <Text style={styles.hintText}>เกษตรกร: 0811111111 / 1234</Text>
-              <Text style={styles.hintText}>เจ้าหน้าที่: officer01 / 9999</Text>
-            </View>
-          </View>
-        ) : (
-          /* ==================== หน้า SIGN UP ==================== */ 
-          <View style={styles.formContainer}>
-            <Text style={styles.inputLabel}>Full Name</Text>
-            <TextInput
-              style={styles.input}
-              value={name}
-              onChangeText={setName}
-              placeholder="ชื่อ-นามสกุล"
-              placeholderTextColor="#a1a1a1"
-            />
-
-            <Text style={styles.inputLabel}>Username / Phone Number</Text>
-            <TextInput
-              style={styles.input}
-              value={phone}
-              onChangeText={setPhone}
-              keyboardType="phone-pad"
-              autoCapitalize="none"
-              placeholder="เบอร์โทรศัพท์"
-              placeholderTextColor="#a1a1a1"
-            />
-
-            {/* ปุ่มกดเลือกวัน/เดือน/ปีเกิด แบบปฏิทิน */}
-            <Text style={styles.inputLabel}>Date of Birth (วัน/เดือน/ปีเกิด)</Text>
-            {Platform.OS === 'web' ? (
-              React.createElement('input', {
-                type: 'date',
-                value: getWebDateValue(),
-                max: getMaxWebDate(),
-                onChange: handleWebDateChange,
-                'aria-label': 'วันเดือนปีเกิด',
-                style: {
-                  width: '100%',
-                  height: 48,
-                  boxSizing: 'border-box',
-                  backgroundColor: '#ffffff',
-                  borderRadius: 24,
-                  padding: '0 20px',
-                  fontSize: 15,
-                  color: '#333333',
-                  marginBottom: 16,
-                  border: 'none',
-                },
-              })
-            ) : (
-              <TouchableOpacity style={styles.datePickerInput} onPress={showDatePicker}>
-                <Text style={[styles.datePickerText, !dob && { color: '#a1a1a1' }]}>
-                  {dob ? `📅 ${dob}` : '📅 กดเพื่อเลือกวันเดือนปีเกิด'}
-                </Text>
-              </TouchableOpacity>
-            )}
-
-            {/* Modal ปฏิทินเลือกวันที่ */}
-            {Platform.OS !== 'web' && (
-              <DateTimePickerModal
-                isVisible={isDatePickerVisible}
-                mode="date"
-                onConfirm={handleConfirmDate}
-                onCancel={hideDatePicker}
-                confirmTextIOS="ตกลง"
-                cancelTextIOS="ยกเลิก"
-                maximumDate={new Date()} // ป้องกันเลือกวันที่ในอนาคต
-              />
-            )}
-
-            <Text style={styles.inputLabel}>Password (PIN)</Text>
-            <TextInput
-              style={styles.input}
-              value={newPin}
-              onChangeText={setNewPin}
-              secureTextEntry
-              keyboardType="number-pad"
-              placeholder="รหัสผ่านอย่างน้อย 6 หลัก"
-              placeholderTextColor="#a1a1a1"
-            />
-
-            <Text style={styles.inputLabel}>Select Role</Text>
-            <View style={styles.roleContainer}>
-              <TouchableOpacity
-                style={[
-                  styles.roleOption,
-                  role === 'farmer' && styles.roleOptionActive,
-                ]}
-                onPress={() => setRole('farmer')}
-              >
-                <Text
-                  style={[
-                    styles.roleText,
-                    role === 'farmer' && styles.roleTextActive,
-                  ]}
-                >
-                  เกษตรกร
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[
-                  styles.roleOption,
-                  role === 'officer' && styles.roleOptionActive,
-                ]}
-                onPress={() => setRole('officer')}
-              >
-                <Text
-                  style={[
-                    styles.roleText,
-                    role === 'officer' && styles.roleTextActive,
-                  ]}
-                >
-                  เจ้าหน้าที่
-                </Text>
-              </TouchableOpacity>
-            </View>
-
-            {error !== '' && <Text style={styles.errorText}>{error}</Text>}
-
-            <TouchableOpacity style={styles.signInButton} onPress={handleSignUp}>
-              <Text style={styles.signInButtonText}>Sign Up</Text>
-            </TouchableOpacity>
-
-            {/* ส่วนสลับกลับไปหน้า Sign In */}
-            <View style={styles.switchContainer}>
-              <Text style={styles.switchText}>Already have an account?</Text>
-              <TouchableOpacity style={styles.signUpButton} onPress={toggleMode}>
-                <Text style={styles.signUpButtonText}>Sign In</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        )}
       </ScrollView>
+
+      {!introDone && (
+        <TouchableOpacity
+          style={styles.skipButton}
+          onPress={() => setIntroDone(true)}
+          accessibilityRole="button"
+        >
+          <Text style={styles.skipText}>ข้าม</Text>
+        </TouchableOpacity>
+      )}
     </SafeAreaView>
   );
 }
@@ -370,51 +473,53 @@ export default function LoginScreen({ onLogin }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#72c07b',
+    backgroundColor: '#d6f2bd',
   },
   scrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingVertical: 40,
-    paddingHorizontal: 20,
+    paddingTop: HERO_TOP,
+    paddingBottom: 24,
+    paddingHorizontal: 18,
   },
-  // --- Avatar (วงกลมโปรไฟล์) ---
-  avatarContainer: {
-    marginBottom: 25,
+  column: {
+    width: '100%',
+    maxWidth: 400,
     alignItems: 'center',
   },
-  avatarOuter: {
-    width: 110,
-    height: 110,
-    borderRadius: 55,
-    backgroundColor: '#ffffff',
+  hero: {
+    alignSelf: 'stretch',
+    pointerEvents: 'none',
+  },
+  cardWrap: {
+    alignSelf: 'stretch',
+  },
+  skipButton: {
+    position: 'absolute',
+    top: Platform.OS === 'android' ? 40 : 16,
+    right: 16,
+    minWidth: 72,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: '#2f8a4c',
+    backgroundColor: 'rgba(255,255,255,0.85)',
+    alignItems: 'center',
     justifyContent: 'center',
-    alignItems: 'center',
-    overflow: 'hidden',
-    elevation: 3,
   },
-  avatarHead: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#72c07b',
-    marginBottom: 4,
-  },
-  avatarBody: {
-    width: 70,
-    height: 40,
-    borderRadius: 35,
-    backgroundColor: '#72c07b',
+  skipText: {
+    color: '#1b5e30',
+    fontSize: 15,
+    fontWeight: '600',
   },
   // --- Form & Inputs ---
   formContainer: {
     width: '100%',
-    maxWidth: 320,
     alignItems: 'center',
   },
   inputLabel: {
-    color: '#ffffff',
+    color: '#1f4d33',
     fontSize: 14,
     fontWeight: '600',
     alignSelf: 'flex-start',
@@ -423,26 +528,30 @@ const styles = StyleSheet.create({
   },
   input: {
     width: '100%',
-    height: 48,
+    height: 52,
     backgroundColor: '#ffffff',
-    borderRadius: 24,
+    borderRadius: 26,
+    borderWidth: 1.5,
+    borderColor: '#bfe0ae',
     paddingHorizontal: 20,
-    fontSize: 15,
-    color: '#333333',
-    marginBottom: 16,
+    fontSize: 17,
+    color: '#12301f',
+    marginBottom: 14,
   },
   datePickerInput: {
     width: '100%',
-    height: 48,
+    height: 52,
     backgroundColor: '#ffffff',
-    borderRadius: 24,
+    borderRadius: 26,
+    borderWidth: 1.5,
+    borderColor: '#bfe0ae',
     paddingHorizontal: 20,
     justifyContent: 'center',
-    marginBottom: 16,
+    marginBottom: 14,
   },
   datePickerText: {
-    fontSize: 15,
-    color: '#333333',
+    fontSize: 16,
+    color: '#12301f',
   },
   // --- Role Selector ---
   roleContainer: {
@@ -453,117 +562,73 @@ const styles = StyleSheet.create({
   },
   roleOption: {
     flex: 1,
-    height: 42,
-    backgroundColor: 'rgba(255, 255, 255, 0.25)',
-    borderRadius: 21,
+    height: 44,
+    backgroundColor: '#ffffff',
+    borderRadius: 22,
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: 'transparent',
+    borderWidth: 1.5,
+    borderColor: '#bfe0ae',
   },
   roleOptionActive: {
-    backgroundColor: '#ffffff',
+    backgroundColor: '#e3f4d8',
+    borderColor: '#1f7437',
   },
   roleText: {
-    color: '#ffffff',
+    color: '#3d6450',
     fontWeight: '600',
   },
   roleTextActive: {
-    color: '#2e7d32',
+    color: '#1b5e30',
     fontWeight: 'bold',
   },
-  // --- Buttons ---
-  signInButton: {
-    width: 140,
-    height: 44,
-    backgroundColor: '#2e7d32',
-    borderRadius: 12,
+  // --- สลับหน้า ---
+  switchContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: 10,
-    elevation: 3,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 3.84,
-  },
-  signInButtonText: {
-    color: '#ffffff',
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
-  switchContainer: {
-    alignItems: 'center',
-    marginTop: 25,
+    gap: 8,
+    marginTop: 12,
   },
   switchText: {
-    color: '#e8f5e9',
-    fontSize: 13,
-    marginBottom: 10,
+    color: '#3d6450',
+    fontSize: 14,
   },
   signUpButton: {
-    backgroundColor: '#ffffff',
-    paddingHorizontal: 28,
-    paddingVertical: 8,
-    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 6,
   },
   signUpButtonText: {
-    color: '#2e7d32',
-    fontSize: 14,
+    color: '#1b6a33',
+    fontSize: 15,
     fontWeight: 'bold',
+    textDecorationLine: 'underline',
   },
   errorText: {
-    color: '#fef08a',
-    fontSize: 13,
+    color: '#b42318',
+    fontSize: 14,
     marginBottom: 10,
     textAlign: 'center',
-    fontWeight: '500',
+    fontWeight: '600',
   },
   // --- Hint Box ---
   hintBox: {
-    marginTop: 30,
-    padding: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    borderRadius: 10,
+    marginTop: 8,
+    padding: 10,
+    backgroundColor: '#eaf7e0',
+    borderRadius: 14,
     width: '100%',
     alignItems: 'center',
   },
   hintTitle: {
-    color: '#ffffff',
+    color: '#1f4d33',
     fontSize: 12,
     fontWeight: 'bold',
     marginBottom: 4,
   },
   hintText: {
-    color: '#f1f8e9',
-    fontSize: 11,
-  },
-  // --- Geometric Shapes (ลวดลายพื้นหลัง) ---
-  shapeCircle: {
-    position: 'absolute',
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    borderWidth: 3,
-    borderColor: 'rgba(255, 255, 255, 0.3)',
-  },
-  shapeTriangle: {
-    position: 'absolute',
-    width: 0,
-    height: 0,
-    borderLeftWidth: 12,
-    borderRightWidth: 12,
-    borderBottomWidth: 22,
-    borderLeftColor: 'transparent',
-    borderRightColor: 'transparent',
-    borderBottomColor: 'rgba(255, 255, 255, 0.25)',
-  },
-  shapePill: {
-    position: 'absolute',
-    width: 80,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 3,
-    borderColor: 'rgba(255, 255, 255, 0.25)',
+    color: '#3d6450',
+    fontSize: 12,
   },
 });

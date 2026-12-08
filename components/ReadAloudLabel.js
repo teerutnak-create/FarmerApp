@@ -1,4 +1,5 @@
-import { Text, TouchableOpacity, View, StyleSheet } from 'react-native';
+import { TouchableOpacity, View, StyleSheet } from 'react-native';
+import { Text } from './ui/Typography';
 import * as Speech from 'expo-speech';
 
 const ISAN_DESCRIPTIONS = {
@@ -132,11 +133,12 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   button: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    boxShadow: '0 2px 6px rgba(34, 94, 52, 0.16)',
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     borderWidth: 1,
-    backgroundColor: '#f0fdf4',
+    backgroundColor: '#ffffff',
     alignItems: 'center',
     justifyContent: 'center',
   },

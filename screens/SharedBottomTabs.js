@@ -1,15 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
-  Text,
   TouchableOpacity,
   ScrollView,
-  TextInput,
   StyleSheet,
   Switch,
   Alert,
   Platform,
-} from 'react-native';  
+} from 'react-native';
+import { Text, TextInput } from '../components/ui/Typography';
 import { requestAssistant } from '../lib/assistantApi';
 import {
   getLargeTextMode,
@@ -38,7 +37,7 @@ export function SharedBottomNav({ activeTab, onSelectTab, unreadCount = 2 }) {
             style={st.bottomNavItem}
             onPress={() => onSelectTab(tab.key)}
           >
-            <View style={{ position: 'relative' }}>
+            <View style={[st.bottomNavIconWrap, isActive && st.bottomNavIconWrapActive]}>
               <Text style={[st.bottomNavIcon, isActive && st.bottomNavActive]}>
                 {tab.icon}
               </Text>
@@ -542,15 +541,20 @@ export function SharedTabContent({
 
 const st = StyleSheet.create({
   bottomNav: {
+    boxShadow: '0 -6px 18px rgba(34, 94, 52, 0.10)',
+    borderTopRightRadius: 26,
+    borderTopLeftRadius: 26,
     flexDirection: 'row',
     backgroundColor: '#ffffff',
     borderTopWidth: 1,
-    borderTopColor: '#e5e7eb',
+    borderTopColor: '#e3f1da',
     paddingVertical: 8,
     paddingHorizontal: 6,
   },
+  bottomNavIconWrap: { position: 'relative', paddingHorizontal: 13, paddingVertical: 3, borderRadius: 999 },
+  bottomNavIconWrapActive: { backgroundColor: '#dcf3cc' },
   bottomNavItem: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  bottomNavIcon: { fontSize: 20, opacity: 0.55 },
+  bottomNavIcon: { fontSize: 21, opacity: 0.65},
   bottomNavActive: { opacity: 1 },
   bottomNavText: { fontSize: 10, color: '#6b7280', marginTop: 2, fontWeight: '600' },
   bottomNavTextActive: { color: '#2e7d32', fontWeight: 'bold' },
@@ -569,11 +573,11 @@ const st = StyleSheet.create({
   badgeText: { color: '#fff', fontSize: 9, fontWeight: 'bold' },
 
   scrollPad: { padding: 14, gap: 12, paddingBottom: 24 },
-  card: { backgroundColor: '#ffffff', borderRadius: 16, padding: 14, elevation: 1 },
+  card: { boxShadow: '0 6px 18px rgba(34, 94, 52, 0.10)', borderColor: '#e3f1da', borderWidth: 1, backgroundColor: '#ffffff', borderRadius: 22, padding: 16,},
   sectionTitle: { fontSize: 14, fontWeight: 'bold', color: '#1b5e20', marginBottom: 10 },
 
   // Chat
-  chatContainer: { flex: 1, backgroundColor: '#f4f7f2' },
+  chatContainer: { flex: 1, backgroundColor: '#f3faec' },
   chatHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -583,7 +587,7 @@ const st = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#e5e7eb',
   },
-  chatBubble: { maxWidth: '80%', padding: 10, borderRadius: 14 },
+  chatBubble: { maxWidth: '80%', padding: 10, borderRadius: 20},
   chatMe: { alignSelf: 'flex-end', backgroundColor: '#2e7d32', borderBottomRightRadius: 4 },
   chatOther: { alignSelf: 'flex-start', backgroundColor: '#ffffff', borderBottomLeftRadius: 4, borderWidth: 1, borderColor: '#e5e7eb' },
   chatError: { backgroundColor: '#ffebee', borderColor: '#ef9a9a' },
@@ -592,36 +596,36 @@ const st = StyleSheet.create({
   chatText: { fontSize: 13, color: '#1f2937' },
   chatTime: { fontSize: 9, color: '#9ca3af', alignSelf: 'flex-end', marginTop: 4 },
   chatInputRow: { flexDirection: 'row', padding: 10, backgroundColor: '#ffffff', borderTopWidth: 1, borderTopColor: '#e5e7eb', gap: 8 },
-  chatInput: { flex: 1, backgroundColor: '#f3f4f6', borderRadius: 20, paddingHorizontal: 14, height: 40, fontSize: 13 },
+  chatInput: { flex: 1, backgroundColor: '#f3f4f6', borderRadius: 22, paddingHorizontal: 14, height: 42, fontSize: 13 },
   micBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#e8f5e9', borderWidth: 1, borderColor: '#c8d6c8', justifyContent: 'center', alignItems: 'center' },
   micBtnActive: { backgroundColor: '#ffebee', borderColor: '#ef9a9a' },
   micBtnText: { fontSize: 17 },
-  sendBtn: { backgroundColor: '#2e7d32', paddingHorizontal: 18, borderRadius: 20, justifyContent: 'center' },
+  sendBtn: { backgroundColor: '#2f9e58', paddingHorizontal: 18, borderRadius: 20, justifyContent: 'center' },
   sendBtnDisabled: { backgroundColor: '#a5d6a7' },
   sendBtnText: { color: '#fff', fontWeight: 'bold', fontSize: 13 },
   stopBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#1f2937', justifyContent: 'center', alignItems: 'center' },
   stopIcon: { width: 12, height: 12, borderRadius: 2, backgroundColor: '#ffffff' },
 
   // Alerts
-  alertCard: { flexDirection: 'row', backgroundColor: '#ffffff', padding: 12, borderRadius: 14, gap: 12, alignItems: 'center', elevation: 1 },
-  alertIconBox: { width: 46, height: 46, borderRadius: 14, justifyContent: 'center', alignItems: 'center' },
+  alertCard: { boxShadow: '0 6px 18px rgba(34, 94, 52, 0.10)', borderColor: '#e3f1da', borderWidth: 1, flexDirection: 'row', backgroundColor: '#ffffff', padding: 12, borderRadius: 20, gap: 12, alignItems: 'center',},
+  alertIconBox: { width: 46, height: 46, borderRadius: 18, justifyContent: 'center', alignItems: 'center' },
   alertTitle: { fontSize: 13, fontWeight: 'bold', color: '#1f2937' },
   alertTime: { fontSize: 10, color: '#9ca3af' },
   alertDesc: { fontSize: 12, color: '#4b5563', marginTop: 2 },
 
   // News
-  priceBox: { backgroundColor: '#f9fbe7', padding: 12, borderRadius: 10, borderLeftWidth: 4, borderLeftColor: '#2e7d32' },
+  priceBox: { backgroundColor: '#f9fbe7', padding: 12, borderRadius: 18, borderLeftWidth: 4, borderLeftColor: '#2e7d32' },
   priceLabel: { fontSize: 12, color: '#4b5563' },
   priceVal: { fontSize: 18, fontWeight: 'bold', color: '#1b5e20', marginTop: 2 },
-  weatherRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#f9fbe7', padding: 12, borderRadius: 12 },
+  weatherRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#f9fbe7', padding: 12, borderRadius: 18},
   weatherPill: { backgroundColor: '#e8f5e9', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10 },
-  announceBox: { backgroundColor: '#f9fbe7', padding: 12, borderRadius: 12, borderLeftWidth: 4, borderLeftColor: '#7cb342' },
+  announceBox: { backgroundColor: '#f9fbe7', padding: 12, borderRadius: 18, borderLeftWidth: 4, borderLeftColor: '#7cb342' },
 
   // Settings
-  profileAvatar: { width: 52, height: 52, borderRadius: 26, backgroundColor: '#2e7d32', justifyContent: 'center', alignItems: 'center' },
-  outlineBtn: { marginTop: 12, borderWidth: 1, borderColor: '#2e7d32', borderRadius: 10, paddingVertical: 9, alignItems: 'center' },
+  profileAvatar: { borderColor: '#d9f5c4', borderWidth: 3, width: 52, height: 52, borderRadius: 26, backgroundColor: '#2e7d32', justifyContent: 'center', alignItems: 'center' },
+  outlineBtn: { marginTop: 12, borderWidth: 1, borderColor: '#2e7d32', borderRadius: 999, paddingVertical: 9, alignItems: 'center' },
   outlineBtnText: { color: '#2e7d32', fontWeight: 'bold', fontSize: 12 },
   settingRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6 },
-  logoutFullBtn: { backgroundColor: '#fee2e2', borderWidth: 1, borderColor: '#fca5a5', borderRadius: 14, paddingVertical: 13, alignItems: 'center' },
+  logoutFullBtn: { backgroundColor: '#fee2e2', borderWidth: 1, borderColor: '#fca5a5', borderRadius: 18, paddingVertical: 13, alignItems: 'center' },
   logoutFullText: { color: '#b91c1c', fontWeight: 'bold', fontSize: 14 },
 });
