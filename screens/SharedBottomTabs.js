@@ -18,7 +18,8 @@ import {
 } from '../utils/largeTextMode';
 
 // 🟢 1. แถบเมนูด้านล่าง (ใช้ร่วมกันทั้ง 2 ฝั่ง)
-export function SharedBottomNav({ activeTab, onSelectTab, unreadCount = 2 }) {
+export function SharedBottomNav({ activeTab, onSelectTab, unreadCount = 2, role = 'farmer' }) {
+  const st = role === 'officer' ? officerSt : farmerSt;
   const tabs = [
     { key: 'home', icon: '🏠', label: 'หน้าหลัก' },
     { key: 'chat', icon: '💬', label: 'แชท/ปรึกษา' },
@@ -66,6 +67,9 @@ export function SharedTabContent({
   onLogout,
   onOpenProfile,
 }) {
+  const isOfficer = role === 'officer';
+  const st = isOfficer ? officerSt : farmerSt;
+  const accent = isOfficer ? '#0369a1' : '#2e7d32';
   const [largeText, setLargeText] = useState(getLargeTextMode());
 
   useEffect(() => {
@@ -328,7 +332,7 @@ export function SharedTabContent({
           <Text style={[st.sectionTitle, { marginBottom: 0, fontSize: fs(14) }]}>
             💬 {role === 'farmer' ? 'ห้องปรึกษา AI เกษตร' : 'ผู้ช่วย AI สำหรับเจ้าหน้าที่'}
           </Text>
-          <Text style={{ fontSize: 11, color: '#2e7d32' }}>
+          <Text style={{ fontSize: 11, color: accent }}>
             ● AI พร้อมให้คำปรึกษา
           </Text>
         </View>
@@ -354,7 +358,7 @@ export function SharedTabContent({
               >
                 {m.text}
               </Text>
-              <Text style={[st.chatTime, m.isMe && { color: '#e8f5e9' }]}>
+              <Text style={[st.chatTime, m.isMe && { color: isOfficer ? '#e0f2fe' : '#e8f5e9' }]}>
                 {m.time}
               </Text>
             </View>
@@ -423,9 +427,9 @@ export function SharedTabContent({
             { id: '3', icon: '🛡️', title: 'สถานะใบรับรอง GAP', desc: 'ใบรับรองของคุณยังใช้งานได้ (หมดอายุ 12/2026)', time: 'เมื่อวาน', bg: '#fffde7' },
           ]
         : [
-            { id: '1', icon: '📝', title: 'มีการบันทึกกิจกรรมใหม่', desc: `มีบันทึกในระบบทั้งหมด ${logs?.length || 0} รายการ กดซิงก์เพื่อตรวจสอบล่าสุด`, time: 'เมื่อสักครู่', bg: '#e8f5e9' },
+            { id: '1', icon: '📝', title: 'มีการบันทึกกิจกรรมใหม่', desc: `มีบันทึกในระบบทั้งหมด ${logs?.length || 0} รายการ กดซิงก์เพื่อตรวจสอบล่าสุด`, time: 'เมื่อสักครู่', bg: '#cffafe' },
             { id: '2', icon: '📍', title: 'นัดหมายลงตรวจแปลง', desc: 'แปลง ต.ผักไหม รอการยืนยันพิกัด GPS และตรวจประเมิน GAP', time: '1 ชั่วโมงที่แล้ว', bg: '#e0f2fe' },
-            { id: '3', icon: '🔬', title: 'ระบบ AI สแกนโรคข้าวพร้อมใช้งาน', desc: 'อัปเดตโมเดลเวอร์ชันล่าสุด แยกแยะใบข้าวและสิ่งแปลกปลอมแม่นยำ 98%', time: 'วันนี้', bg: '#f1f8e9' },
+            { id: '3', icon: '🔬', title: 'ระบบ AI สแกนโรคข้าวพร้อมใช้งาน', desc: 'อัปเดตโมเดลเวอร์ชันล่าสุด แยกแยะใบข้าวและสิ่งแปลกปลอมแม่นยำ 98%', time: 'วันนี้', bg: '#ede9fe' },
           ];
 
     return (
@@ -470,10 +474,10 @@ export function SharedTabContent({
           <View style={st.weatherRow}>
             <View>
               <Text style={{ fontSize: 11, color: '#6b7280' }}>อุณหภูมิวันนี้</Text>
-              <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#1b5e20' }}>☀️ 29°C</Text>
+              <Text style={{ fontSize: 22, fontWeight: 'bold', color: isOfficer ? '#0c4a6e' : '#1b5e20' }}>☀️ 29°C</Text>
             </View>
             <View style={st.weatherPill}>
-              <Text style={{ fontSize: 11, fontWeight: 'bold', color: '#2e7d32' }}>เหมาะแก่การตากข้าว</Text>
+              <Text style={{ fontSize: 11, fontWeight: 'bold', color: accent }}>เหมาะแก่การตากข้าว</Text>
             </View>
           </View>
         </View>
@@ -528,7 +532,7 @@ export function SharedTabContent({
             <Text style={[st.alertTitle, { fontSize: fs(13) }]}>โหมดตัวอักษรขนาดใหญ่</Text>
             <Text style={st.alertDesc}>ขยายขนาดตัวอักษรทุกหน้าในแอปจนกว่าจะปิด</Text>
           </View>
-          <Switch value={largeText} onValueChange={handleToggleLargeText} trackColor={{ true: '#4caf50' }} />
+          <Switch value={largeText} onValueChange={handleToggleLargeText} trackColor={{ true: isOfficer ? '#0ea5e9' : '#4caf50' }} />
         </View>
       </View>
 
@@ -539,7 +543,7 @@ export function SharedTabContent({
   );
 }
 
-const st = StyleSheet.create({
+const farmerSt = StyleSheet.create({
   bottomNav: {
     boxShadow: '0 -6px 18px rgba(34, 94, 52, 0.10)',
     borderTopRightRadius: 26,
@@ -628,4 +632,33 @@ const st = StyleSheet.create({
   settingRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6 },
   logoutFullBtn: { backgroundColor: '#fee2e2', borderWidth: 1, borderColor: '#fca5a5', borderRadius: 18, paddingVertical: 13, alignItems: 'center' },
   logoutFullText: { color: '#b91c1c', fontWeight: 'bold', fontSize: 14 },
+});
+
+// โทนฟ้าของเจ้าหน้าที่: ใช้โครงเดียวกับเกษตรกร เปลี่ยนเฉพาะสี
+const OFFICER_COLORS = {
+  bottomNavIconWrapActive: { backgroundColor: '#d6ecff' },
+  bottomNavTextActive: { color: '#0369a1' },
+  bottomNav: { borderTopColor: '#dbeafa' },
+  card: { borderColor: '#dbeafa' },
+  alertCard: { borderColor: '#dbeafa' },
+  sectionTitle: { color: '#0c4a6e' },
+  chatContainer: { backgroundColor: '#eff7ff' },
+  chatMe: { backgroundColor: '#1d7fd1' },
+  chatSender: { color: '#0369a1' },
+  micBtn: { backgroundColor: '#e0f2fe', borderColor: '#bae6fd' },
+  sendBtn: { backgroundColor: '#1d8fe0' },
+  sendBtnDisabled: { backgroundColor: '#a9d4f5' },
+  priceBox: { backgroundColor: '#f0f9ff', borderLeftColor: '#0284c7' },
+  priceVal: { color: '#0c4a6e' },
+  weatherRow: { backgroundColor: '#f0f9ff' },
+  weatherPill: { backgroundColor: '#e0f2fe' },
+  announceBox: { backgroundColor: '#f0f9ff', borderLeftColor: '#38bdf8' },
+  profileAvatar: { backgroundColor: '#1d7fd1', borderColor: '#cde8ff' },
+  outlineBtn: { borderColor: '#0284c7' },
+  outlineBtnText: { color: '#0369a1' },
+};
+
+const officerSt = { ...farmerSt };
+Object.entries(OFFICER_COLORS).forEach(([key, colors]) => {
+  officerSt[key] = StyleSheet.flatten([farmerSt[key], colors]);
 });
