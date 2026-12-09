@@ -3,11 +3,12 @@ import {
   StyleSheet,
   Alert,
   Platform,
+  Image,
 } from 'react-native';
 import { View, ScrollView, ActivityIndicator, SafeAreaView, KeyboardAvoidingView } from '../components/ui/Primitives';
 import { TouchableOpacity } from '../components/ui/Touch';
 import { Text, TextInput } from '../components/ui/Typography';
-import { requestAssistant } from '../lib/assistantApi';
+import { requestAssistant, requestGeneratedImage } from '../lib/assistantApi';
 import { playSpeech, stopSpeechPlayback } from '../lib/speechPlayback';
 
 const WELCOME_MESSAGE = {
@@ -16,6 +17,11 @@ const WELCOME_MESSAGE = {
   content:
     'สวัสดีครับ ผมคือผู้ช่วยเกษตรอัจฉริยะ ต.ผักไหม มีข้อสงสัยเรื่องการปลูกข้าวหอมมะลิ 105 การใส่ปุ๋ย การจัดการน้ำ หรือมาตรฐาน GAP พิมพ์ถามได้เลยครับ',
 };
+
+const isImageRequest = (text) =>
+  /สร้างรูป|วาดรูป|generate (an? )?image|create (an? )?image|draw (an? )?picture|รูปภาพประกอบ/i.test(
+    String(text || '')
+  );
 
 async function fetchMoistureHistory() {
   const configuredUrl = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/+$/, '');
@@ -298,6 +304,20 @@ export default function AssistantScreen(props) {
     assistantRequestRef.current = controller;
 
     try {
+      if (isImageRequest(textToSend)) {
+        const image = await requestGeneratedImage(textToSend, controller.signal);
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: (Date.now() + 1).toString(),
+            role: 'assistant',
+            content: 'สร้างรูปตามคำขอแล้ว',
+            imageUrl: `data:${image.mimeType};base64,${image.base64}`,
+          },
+        ]);
+        return;
+      }
+
       const asksForGrowthAnalysis =
         /กราฟ|เติบโต|โตขึ้น|อัตราการเติบโต|การเจริญเติบโต|อัตราเปลี่ยน/i.test(textToSend);
       const growthHistory = asksForGrowthAnalysis ? await fetchMoistureHistory() : [];
@@ -405,6 +425,14 @@ export default function AssistantScreen(props) {
                   >
                     {msg.content}
                   </Text>
+                  {msg.imageUrl ? (
+                    <Image
+                      source={{ uri: msg.imageUrl }}
+                      style={styles.generatedImage}
+                      resizeMode="contain"
+                      accessibilityLabel="รูปภาพที่ผู้ช่วย AI สร้าง"
+                    />
+                  ) : null}
                   {!isUser && msg.growthHistory?.length >= 2 && (
                     <GrowthChart history={msg.growthHistory} />
                   )}
@@ -673,6 +701,14 @@ const styles = StyleSheet.create({
     color: '#8a4b08',
     fontSize: 12,
     marginTop: 4,
+  },
+  generatedImage: {
+    width: 240,
+    height: 240,
+    maxWidth: '100%',
+    borderRadius: 14,
+    marginTop: 8,
+    backgroundColor: '#eef2ee',
   },
   errorText: {
     color: '#c62828',

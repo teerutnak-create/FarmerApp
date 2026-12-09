@@ -22,7 +22,8 @@
       },
       "package": "com.popo3290.FarmerApp",
       "permissions": [
-        "RECORD_AUDIO"
+        "RECORD_AUDIO",
+        "SCHEDULE_EXACT_ALARM"
       ]
     },
     "web": {
@@ -54,7 +55,8 @@
           "enableBackgroundRecording": false,
           "enableBackgroundPlayback": false
         }
-      ]
+      ],
+      "expo-notifications"
     ],
     "extra": {
       "eas": {

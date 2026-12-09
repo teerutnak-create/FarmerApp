@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Alert, StatusBar, StyleSheet, Platform } from 'react-native';
+import { Alert, AppState, StatusBar, StyleSheet, Platform } from 'react-native';
 import { ActivityIndicator, SafeAreaView, View } from './components/ui/Primitives';
 import { useFonts } from 'expo-font';
 import { FONT_FILES, Text } from './components/ui/Typography';
@@ -13,6 +13,7 @@ import OfficerScreen from './screens/OfficerScreen';
 import { FARMER_LOCATIONS_KEY, hasValidGpsCoordinates } from './utils/farmerMapData';
 import { listGroupFarmers } from './services/authService';
 import { restoreLocalSession, signOutLocal } from './services/localAuthService';
+import { reconcileDailyLogReminders } from './services/dailyLogReminder';
 import {
   createLogId,
   enqueueLogDelete,
@@ -48,9 +49,11 @@ const persistFarmerLocation = async (farmerId, data, fallbackTime) => {
 function AppContent() {
   const [currentUser, setCurrentUser] = useState(null);
   const [logs, setLogs] = useState([]);
+  const [logsOwnerId, setLogsOwnerId] = useState(null);
   const [allUsers, setAllUsers] = useState([]);
   const [authReady, setAuthReady] = useState(false);
   const [syncStatus, setSyncStatus] = useState('synced');
+  const [reminderStatus, setReminderStatus] = useState('pending');
   const isDemoUser = currentUser?.isDemo === true;
   const [fontsLoaded, fontError] = useFonts(FONT_FILES);
 
@@ -87,6 +90,7 @@ function AppContent() {
       const result = await loadLogs(currentUser.id);
       if (!active) return;
       setLogs(result.logs);
+      setLogsOwnerId(currentUser.id);
       setSyncStatus(result.status);
       if (result.error) console.warn('Refreshing farm logs failed:', result.error);
     };
@@ -132,6 +136,48 @@ function AppContent() {
       supabase.removeChannel(realtimeChannel);
     };
   }, [currentUser, isDemoUser]);
+
+  useEffect(() => {
+    if (!authReady) return undefined;
+
+    const isOfficer = currentUser?.role === 'officer' || currentUser?.type === 'officer';
+    if (
+      currentUser &&
+      !isDemoUser &&
+      !isOfficer &&
+      logsOwnerId !== currentUser.id
+    ) {
+      return undefined;
+    }
+    const canSchedule = currentUser && !isDemoUser && !isOfficer &&
+      logsOwnerId === currentUser.id;
+    const userId = canSchedule ? currentUser.id : null;
+    const reminderLogs = canSchedule ? logs : [];
+
+    let active = true;
+    const scheduleReminders = () => {
+      reconcileDailyLogReminders(userId, reminderLogs)
+        .then((status) => {
+          if (active) setReminderStatus(status);
+        })
+        .catch((error) => {
+          console.error('Scheduling daily farm log reminders failed:', error);
+          if (active) setReminderStatus('error');
+        });
+    };
+    scheduleReminders();
+
+    const appStateSubscription = Platform.OS === 'web'
+      ? null
+      : AppState.addEventListener('change', (state) => {
+        if (state === 'active') scheduleReminders();
+      });
+
+    return () => {
+      active = false;
+      appStateSubscription?.remove();
+    };
+  }, [authReady, currentUser, isDemoUser, logsOwnerId, logs]);
 
   useEffect(() => {
     if (!currentUser || isDemoUser || currentUser.role !== 'officer') return undefined;
@@ -199,6 +245,7 @@ function AppContent() {
 
   const handleLogin = (userData) => {
     setCurrentUser(userData);
+    setLogsOwnerId(null);
     setAllUsers([]);
     setSyncStatus(userData.isDemo ? 'synced' : 'pending');
   };
@@ -208,6 +255,7 @@ function AppContent() {
       await signOutLocal();
       setCurrentUser(null);
       setLogs([]);
+      setLogsOwnerId(null);
       setAllUsers([]);
       setSyncStatus('synced');
     } catch (error) {
@@ -329,6 +377,7 @@ function AppContent() {
       if (syncResult.error) setSyncStatus(syncResult.status);
       else setSyncStatus(result.status);
       setLogs(result.logs);
+      setLogsOwnerId(currentUser.id);
     };
     refresh().catch((error) => {
       console.error('Manual farm log refresh failed:', error);
@@ -428,6 +477,7 @@ function AppContent() {
       <FarmerScreen
         user={currentUser}
         logs={logs}
+        reminderStatus={reminderStatus}
         syncStatus={syncStatus}
         onLog={handleLog}
         onLogout={handleLogout}

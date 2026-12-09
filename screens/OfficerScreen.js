@@ -20,6 +20,7 @@ import * as ImagePicker from 'expo-image-picker';
 import DailyLogScreen from './DailyLogScreen';
 import { SharedBottomNav, SharedTabContent } from './SharedBottomTabs';
 import FloatingAssistantButton from '../components/FloatingAssistantButton';
+import { buildOfficerMapContext } from '../lib/officerMapContext';
 import {
   FARMER_LOCATIONS_KEY,
   FARMER_VISITS_KEY,
@@ -478,6 +479,12 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
       : latestLocations[selectedMapFarmer.id]
     : null;
   const selectedVisit = selectedMapFarmer ? fieldVisits[selectedMapFarmer.id] : null;
+  const officerMapContext = buildOfficerMapContext({
+    farmers: farmersList,
+    locations: latestLocations,
+    visits: fieldVisits,
+    mapCenter,
+  });
 
   const showAlert = (title, message) => {
     if (Platform.OS === 'web') {
@@ -806,6 +813,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
               user={user}
               role="officer"
               logs={logs}
+              context={officerMapContext}
               onLogout={onLogout}
             />
           ) : (
@@ -1828,7 +1836,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
         </Modal>
 
         {currentPage === 'home' && (
-          <SharedBottomNav role="officer" activeTab={bottomTab} onSelectTab={setBottomTab} unreadCount={2} />
+          <SharedBottomNav role="officer" activeTab={bottomTab} onSelectTab={setBottomTab} unreadCount={0} />
         )}
       </View>
       {currentPage === 'home' && bottomTab !== 'chat' && (
