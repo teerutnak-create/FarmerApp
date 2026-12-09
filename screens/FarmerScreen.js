@@ -10,6 +10,7 @@ import { ScrollView, View, SafeAreaView } from '../components/ui/Primitives';
 import { TouchableOpacity } from '../components/ui/Touch';
 import { Text, TextInput } from '../components/ui/Typography';
 import { GRADIENTS, Gradient } from '../components/ui/Decor';
+import SearchResults from '../components/ui/SearchResults';
 import Svg, { Circle } from 'react-native-svg';
 import { toggleThemeMode, useThemeMode, useThemedColor } from '../components/ui/theme';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -67,7 +68,7 @@ const calculateAge = (dobString, defaultAge) => {
 // สีของปุ่มบริการ [สีปุ่ม, สีขอบล่าง]
 const TILE_COLORS = {
   photo: ['#2f6fd6', '#214f9c'],
-  assistant: ['#7a4fd0', '#5836a0'],
+  news: ['#7a4fd0', '#5836a0'],
   plot: ['#c2570c', '#93410a'],
   yield: ['#946a08', '#6d4e06'],
 };
@@ -353,12 +354,22 @@ export default function FarmerScreen({ user, logs, onLog, onLogout }) {
   const quickMenuItems = [
     { key: 'form', icon: '📝', label: 'บันทึกวันนี้', bg: '#e8f5e9', onPress: () => setPage('form') },
     { key: 'photo', icon: '📷', label: 'ถ่ายรูป GPS', bg: '#e0f2f1', onPress: () => setPage('photo') },
-    { key: 'assistant', icon: '🤖', label: 'ผู้ช่วย AI', bg: '#f1f8e9', onPress: () => setPage('assistant') },
+    { key: 'news', icon: '📈', label: 'ราคา/ข่าว', bg: '#f1f8e9', onPress: () => { setPage('home'); setBottomTab('news'); } },
     { key: 'plot', icon: '🗺️', label: 'ข้อมูลแปลง', bg: '#e8f5e9', onPress: () => setPage('plot') },
     { key: 'yield', icon: '📦', label: 'สรุปผลผลิต', bg: '#fffde7', onPress: () => setPage('yield') },
     { key: 'annual', icon: '🗓️', label: 'แผนรายปี', bg: '#e8f5e9', onPress: () => setRecordMode('annual') },
     { key: 'community', icon: '📊', label: 'แดชบอร์ดรวมของกลุ่ม', bg: '#e0f2f1', onPress: () => setRecordMode('community') },
     { key: 'profile', icon: '👤', label: 'โปรไฟล์ฉัน', bg: '#f1f8e9', onPress: () => setShowProfileModal(true) },
+  ];
+
+  const searchItems = [
+    ...quickMenuItems.map((it) => ({ ...it, keywords: it.key === 'form' ? 'บันทึก กิจกรรม รายวัน ปุ๋ย น้ำ' : it.key === 'plot' ? 'แปลง ที่ดิน ไร่ แผนที่' : it.key === 'yield' ? 'ผลผลิต เก็บเกี่ยว ข้าว' : it.key === 'photo' ? 'กล้อง รูป ภาพ gps พิกัด' : it.key === 'news' ? 'ราคา ข่าว ตลาด อากาศ' : it.key === 'annual' ? 'ปฏิทิน แผน ปี' : it.key === 'community' ? 'กลุ่ม แดชบอร์ด ชุมชน' : 'โปรไฟล์ บัญชี' })),
+    { key: 'assistant', icon: '🤖', label: 'ผู้ช่วย AI', keywords: 'ถาม แชท ช่วย ai', onPress: () => setPage('assistant') },
+    { key: 'moisture', icon: '💧', label: 'วัดความชื้นดิน', keywords: 'ความชื้น เซนเซอร์ น้ำ', onPress: () => { setPage('home'); setRecordMode('daily'); setBottomTab('home'); } },
+    { key: 'tab-chat', icon: '💬', label: 'แชท/ปรึกษา', keywords: 'คุย เจ้าหน้าที่', onPress: () => { setPage('home'); setBottomTab('chat'); } },
+    { key: 'tab-noti', icon: '🔔', label: 'แจ้งเตือน', keywords: 'เตือน ข่าวสาร', onPress: () => { setPage('home'); setBottomTab('notifications'); } },
+    { key: 'tab-acc', icon: '⚙️', label: 'บัญชี / ตั้งค่า', keywords: 'ธีม ตัวอักษร ออกจากระบบ ตั้งค่า', onPress: () => { setPage('home'); setBottomTab('settings'); } },
+    ...videoList.map((v) => ({ key: `vid-${v.id}`, icon: v.icon, label: v.title, hint: v.desc, keywords: 'วิดีโอ สอน คู่มือ', onPress: () => { goHomeDaily(); setShowDailyTutorials(true); handleSelectVideo(v); } })),
   ];
 
   return (
@@ -392,6 +403,8 @@ export default function FarmerScreen({ user, logs, onLog, onLogout }) {
         </TouchableOpacity>
       </View>
 
+      <SearchResults query={searchQuery} items={searchItems} onPick={() => setSearchQuery('')} />
+
       {/* เนื้อหาหลัก */}
       {bottomTab !== 'home' ? (
         <SharedTabContent
@@ -409,7 +422,7 @@ export default function FarmerScreen({ user, logs, onLog, onLogout }) {
             <TouchableOpacity style={f.greetAvatar} onPress={() => setShowProfileModal(true)}>
               <Text style={f.greetAvatarText}>{user?.name ? user.name.charAt(0) : 'ก'}</Text>
             </TouchableOpacity>
-            <View style={{ flex: 1 }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={f.greetSub} numberOfLines={1}>📍 กลุ่มวิสาหกิจชุมชน ต.ผักไหม • ID: {user?.id}</Text>
               <Text style={f.greetName} numberOfLines={1}>สวัสดี, คุณ{user?.name || 'เกษตรกร'}</Text>
             </View>
@@ -1053,10 +1066,10 @@ const f = StyleSheet.create({
 
   // 4-Column Icon Grid
   greetRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  greetAvatar: { width: 50, height: 50, borderRadius: 17, backgroundColor: '#1f8a4c', alignItems: 'center', justifyContent: 'center', borderBottomWidth: 3, borderBottomColor: '#15693a' },
+  greetAvatar: { width: 50, height: 50, borderRadius: 17, backgroundColor: '#1f8a4c', alignItems: 'center', justifyContent: 'center', borderBottomWidth: 3, borderBottomColor: '#15693a', borderWidth: 1.5, borderTopColor: 'rgba(255,255,255,0.45)', borderLeftColor: 'rgba(255,255,255,0.45)', borderRightColor: 'rgba(255,255,255,0.45)', boxShadow: '0 0 0 3px rgba(31, 138, 76, 0.18), 0 0 14px rgba(31, 138, 76, 0.45)' },
   greetAvatarText: { color: '#ffffff', fontSize: 22, fontWeight: '800' },
-  greetSub: { fontSize: 12, color: '#4d5a52' },
-  greetName: { fontSize: 20, fontWeight: '800', color: '#1d2a22', marginTop: 1 },
+  greetSub: { fontSize: 12, lineHeight: 18, color: '#4d5a52' },
+  greetName: { fontSize: 20, lineHeight: 30, paddingBottom: 2, fontWeight: '800', color: '#1d2a22', marginTop: 1 },
   gapChip: { backgroundColor: '#e3f4e6', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 },
   gapChipText: { color: '#15693a', fontSize: 12, fontWeight: '700' },
   kpiRow: { flexDirection: 'row', gap: 10 },
