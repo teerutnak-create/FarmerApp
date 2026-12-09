@@ -1,16 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import {
-  View,
-  TouchableOpacity,
   Image,
-  ScrollView,
-  SafeAreaView,
   StyleSheet,
   Alert,
   Platform,
-  Switch,
   Modal,
 } from 'react-native';
+import { View, ScrollView, SafeAreaView, Switch } from '../components/ui/Primitives';
+import { TouchableOpacity } from '../components/ui/Touch';
 import { FONT, Text, TextInput } from '../components/ui/Typography';
 import * as ImagePicker from 'expo-image-picker';
 import ReadAloudLabel from '../components/ReadAloudLabel';
@@ -19,7 +16,7 @@ import { hasSelectionOrVoice } from '../utils/hasSelectionOrVoice';
 export default function DailyLogScreen({ onSave, onClose, isOfficer = false, targetFarmer = null, initialData = null }) {
   // 🟢 ธีมสีสลับตาม Role
   const cardStyle = [styles.card, isOfficer && styles.cardOfficer];
-  const themeBg = isOfficer ? '#f0f9ff' : '#f1f8e9';
+  const themeBg = isOfficer ? '#f0f9ff' : '#f4f1ea';
   const themePrimary = isOfficer ? '#0284c7' : '#1b5e20';
   const themeSecondary = isOfficer ? '#0ea5e9' : '#16a34a';
   const themeLight = isOfficer ? '#e0f2fe' : '#e8f5e9';
@@ -1075,21 +1072,21 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f3faec' },
+  container: { flex: 1, backgroundColor: '#f4f1ea' },
   content: { padding: 14, gap: 14, paddingBottom: 40 },
   header: { flexDirection: 'row', alignItems: 'center', marginBottom: 4 },
   backBtn: { backgroundColor: '#e8f5e9', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, marginRight: 10 },
-  backText: { color: '#2e7d32', fontWeight: 'bold', fontSize: 14 },
-  headerTitle: { fontSize: 18, fontWeight: 'bold', color: '#1b5e20' },
+  backText: { color: '#15693a', fontWeight: 'bold', fontSize: 14 },
+  headerTitle: { fontSize: 18, fontWeight: 'bold', color: '#1d2a22' },
 
-  card: { boxShadow: '0 6px 18px rgba(34, 94, 52, 0.10)', borderColor: '#e3f1da', borderWidth: 1, backgroundColor: '#ffffff', borderRadius: 22, padding: 16,},
+  card: { boxShadow: '0 6px 18px rgba(34, 94, 52, 0.10)', borderColor: '#e2ddd0', borderWidth: 1, backgroundColor: '#ffffff', borderRadius: 22, padding: 16,},
   cardOfficer: { borderColor: '#dbeafa', boxShadow: '0 6px 18px rgba(30, 80, 140, 0.10)' },
   headerTextBox: { flex: 1 },
-  sectionTitle: { fontSize: 16, fontWeight: 'bold', color: '#1b5e20' },
+  sectionTitle: { fontSize: 16, fontWeight: 'bold', color: '#1d2a22' },
   sectionTitleRow: { marginBottom: 10 },
   label: { fontSize: 14, fontWeight: 'bold', color: '#374151' },
   labelRow: { marginTop: 10, marginBottom: 6 },
-  subLabel: { fontSize: 12, fontWeight: 'bold', color: '#1b5e20' },
+  subLabel: { fontSize: 12, fontWeight: 'bold', color: '#1d2a22' },
 
   dateSelectorRow: { flexDirection: 'row', gap: 8, marginBottom: 8 },
   selectBoxContainer: { flex: 1 },
@@ -1102,7 +1099,7 @@ const styles = StyleSheet.create({
     padding: 10,
     alignItems: 'center',
   },
-  mobileSelectText: { fontSize: 14, fontWeight: 'bold', color: '#1b5e20' },
+  mobileSelectText: { fontSize: 14, fontWeight: 'bold', color: '#1d2a22' },
 
   chipGroup: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 6 },
   bigChip: {
@@ -1115,7 +1112,7 @@ const styles = StyleSheet.create({
   },
   bigChipActive: { backgroundColor: '#dcfce7', borderColor: '#16a34a' },
   bigChipText: { fontSize: 13, color: '#374151', fontWeight: '600' },
-  bigChipTextActive: { color: '#15803d', fontWeight: 'bold' },
+  bigChipTextActive: { color: '#15693a', fontWeight: 'bold' },
 
   switchRow: {
     flexDirection: 'row',
@@ -1126,7 +1123,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: '#f3f4f6',
   },
-  switchLabel: { fontSize: 14, fontWeight: 'bold', color: '#1b5e20' },
+  switchLabel: { fontSize: 14, fontWeight: 'bold', color: '#1d2a22' },
   switchLabelRow: { flex: 1 },
 
   plotVoiceContainer: {
@@ -1196,7 +1193,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   micBtn: {
-    backgroundColor: '#15803d',
+    backgroundColor: '#1f8a4c',
     paddingVertical: 8,
     paddingHorizontal: 12,
     borderRadius: 999,
@@ -1211,7 +1208,7 @@ const styles = StyleSheet.create({
   saveBtnLarge: {
     borderBottomColor: 'rgba(0,0,0,0.22)',
     borderBottomWidth: 5,
-    backgroundColor: '#16a34a',
+    backgroundColor: '#1f8a4c',
     paddingVertical: 18,
     borderRadius: 999,
     alignItems: 'center',
@@ -1221,11 +1218,11 @@ const styles = StyleSheet.create({
 
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: 20 },
   modalCard: { width: '85%', backgroundColor: '#ffffff', borderRadius: 26, padding: 16 },
-  modalTitle: { fontSize: 16, fontWeight: 'bold', color: '#1b5e20', textAlign: 'center' },
+  modalTitle: { fontSize: 16, fontWeight: 'bold', color: '#1d2a22', textAlign: 'center' },
   pickerItem: { paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#f1f5f9', alignItems: 'center' },
   pickerItemActive: { backgroundColor: '#dcfce7', borderRadius: 8 },
   pickerItemText: { fontSize: 14, color: '#334155' },
-  pickerItemTextActive: { color: '#15803d', fontWeight: 'bold' },
+  pickerItemTextActive: { color: '#15693a', fontWeight: 'bold' },
   modalCloseBtn: { marginTop: 10, backgroundColor: '#94a3b8', paddingVertical: 10, borderRadius: 999, alignItems: 'center' },
   modalCloseText: { color: '#ffffff', fontWeight: 'bold', fontSize: 13 },
 });

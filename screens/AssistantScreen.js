@@ -1,15 +1,11 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
-  View,
-  TouchableOpacity,
-  ScrollView,
   StyleSheet,
-  ActivityIndicator,
   Alert,
   Platform,
-  SafeAreaView,
-  KeyboardAvoidingView,
 } from 'react-native';
+import { View, ScrollView, ActivityIndicator, SafeAreaView, KeyboardAvoidingView } from '../components/ui/Primitives';
+import { TouchableOpacity } from '../components/ui/Touch';
 import { Text, TextInput } from '../components/ui/Typography';
 import { requestAssistant } from '../lib/assistantApi';
 import { playSpeech, stopSpeechPlayback } from '../lib/speechPlayback';
@@ -495,11 +491,11 @@ export default function AssistantScreen(props) {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#f3faec',
+    backgroundColor: '#f4f1ea',
   },
   container: {
     flex: 1,
-    backgroundColor: '#f3faec',
+    backgroundColor: '#f4f1ea',
   },
   header: {
     boxShadow: '0 6px 18px rgba(34, 94, 52, 0.10)',
@@ -523,14 +519,14 @@ const styles = StyleSheet.create({
     borderColor: '#2e7d32',
   },
   backButtonText: {
-    color: '#1b5e20',
+    color: '#1d2a22',
     fontWeight: 'bold',
     fontSize: 14,
   },
   title: {
     fontSize: 17,
     fontWeight: 'bold',
-    color: '#1b5e20',
+    color: '#1d2a22',
     flex: 1,
   },
   clearButton: {
@@ -567,7 +563,7 @@ const styles = StyleSheet.create({
   },
   senderLabel: {
     fontSize: 12,
-    color: '#2e7d32',
+    color: '#15693a',
     fontWeight: 'bold',
     marginBottom: 4,
     marginLeft: 4,
@@ -578,7 +574,7 @@ const styles = StyleSheet.create({
     borderRadius: 22,
   },
   userBubble: {
-    backgroundColor: '#2f9e58',
+    backgroundColor: '#1f8a4c',
     borderBottomRightRadius: 4,
   },
   aiBubble: {
@@ -586,7 +582,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
     borderBottomLeftRadius: 4,
     borderWidth: 1,
-    borderColor: '#e3f1da',
+    borderColor: '#e2ddd0',
   },
   errorBubble: {
     backgroundColor: '#ffebee',
@@ -616,7 +612,7 @@ const styles = StyleSheet.create({
     borderColor: '#c8e6c9',
   },
   growthChartTitle: {
-    color: '#1b5e20',
+    color: '#1d2a22',
     fontSize: 14,
     fontWeight: 'bold',
     marginBottom: 8,
@@ -656,7 +652,7 @@ const styles = StyleSheet.create({
   },
   growthChartSummary: {
     marginTop: 8,
-    color: '#1b5e20',
+    color: '#1d2a22',
     fontSize: 12,
     fontWeight: 'bold',
   },
@@ -669,7 +665,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#e8f5e9',
   },
   speakButtonText: {
-    color: '#1b5e20',
+    color: '#1d2a22',
     fontSize: 13,
     fontWeight: '600',
   },
@@ -726,7 +722,7 @@ const styles = StyleSheet.create({
     fontSize: 18,
   },
   sendButton: {
-    backgroundColor: '#2e7d32',
+    backgroundColor: '#1f8a4c',
     paddingHorizontal: 20,
     height: 44,
     borderRadius: 22,

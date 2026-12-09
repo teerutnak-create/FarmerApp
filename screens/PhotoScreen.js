@@ -1,15 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  View,
-  TouchableOpacity,
-  ScrollView,
   Image,
   Alert,
   StyleSheet,
-  SafeAreaView,
-  ActivityIndicator,
   Platform,
 } from 'react-native';
+import { View, ScrollView, SafeAreaView, ActivityIndicator } from '../components/ui/Primitives';
+import { TouchableOpacity } from '../components/ui/Touch';
 import { Text, TextInput } from '../components/ui/Typography';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
@@ -348,7 +345,7 @@ export default function PhotoScreen({ onSave, onClose }) {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#f3faec', // สีเขียวอ่อนมินิมอลสบายตา
+    backgroundColor: '#f4f1ea', // สีเขียวอ่อนมินิมอลสบายตา
   },
   header: {
     boxShadow: '0 6px 18px rgba(34, 94, 52, 0.10)',
@@ -369,13 +366,13 @@ const styles = StyleSheet.create({
   },
   backText: {
     fontSize: 16,
-    color: '#166534', // สีเขียวเข้ม
+    color: '#15693a', // สีเขียวเข้ม
     fontWeight: '600',
   },
   headerTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#14532d', // สีเขียวใบไม้
+    color: '#1d2a22', // สีเขียวใบไม้
   },
   container: {
     padding: 16,
@@ -388,12 +385,12 @@ const styles = StyleSheet.create({
     padding: 16,
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: '#e3f1da',
+    borderColor: '#e2ddd0',
   },
   cardTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#14532d',
+    color: '#1d2a22',
     marginBottom: 12,
   },
   cardTitleRow: {
@@ -413,12 +410,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#f0fdf4',
   },
   chipActive: {
-    backgroundColor: '#16a34a', // สีเขียวหลัก
+    backgroundColor: '#1f8a4c', // สีเขียวหลัก
     borderColor: '#16a34a',
   },
   chipText: {
     fontSize: 14,
-    color: '#15803d',
+    color: '#15693a',
     fontWeight: '500',
   },
   chipTextActive: {
@@ -428,7 +425,7 @@ const styles = StyleSheet.create({
   voiceTextLabel: {
     marginTop: 12,
     marginBottom: 6,
-    color: '#14532d',
+    color: '#1d2a22',
     fontSize: 14,
     fontWeight: '600',
   },
@@ -439,7 +436,7 @@ const styles = StyleSheet.create({
     borderColor: '#bbf7d0',
     borderRadius: 16,
     backgroundColor: '#f0fdf4',
-    color: '#14532d',
+    color: '#1d2a22',
     fontSize: 14,
   },
   voiceBtn: {
@@ -448,7 +445,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 12,
     borderRadius: 999,
-    backgroundColor: '#15803d',
+    backgroundColor: '#1f8a4c',
   },
   voiceBtnActive: {
     backgroundColor: '#dc2626',
@@ -461,7 +458,7 @@ const styles = StyleSheet.create({
   photoBtn: {
     borderBottomColor: '#146b3b',
     borderBottomWidth: 4,
-    backgroundColor: '#1f9254', // ปุ่มถ่ายรูปสีเขียว
+    backgroundColor: '#1f8a4c', // ปุ่มถ่ายรูปสีเขียว
     paddingVertical: 14,
     borderRadius: 999,
     alignItems: 'center',
@@ -512,7 +509,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#dcfce7',
   },
   badgeSuccessText: {
-    color: '#15803d',
+    color: '#15693a',
     fontSize: 13,
     fontWeight: '600',
   },
@@ -527,7 +524,7 @@ const styles = StyleSheet.create({
   saveBtn: {
     borderBottomColor: 'rgba(0,0,0,0.2)',
     borderBottomWidth: 5,
-    backgroundColor: '#16a34a', // ปุ่มบันทึกหลัก
+    backgroundColor: '#1f8a4c', // ปุ่มบันทึกหลัก
     paddingVertical: 16,
     borderRadius: 999,
     alignItems: 'center',
