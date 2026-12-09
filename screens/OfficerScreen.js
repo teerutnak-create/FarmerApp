@@ -13,6 +13,7 @@ import { TouchableOpacity } from '../components/ui/Touch';
 import { Text, TextInput } from '../components/ui/Typography';
 import { GRADIENTS, Gradient, HeaderDecor } from '../components/ui/Decor';
 import { toggleThemeMode, useThemeMode } from '../components/ui/theme';
+import SearchResults from '../components/ui/SearchResults';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { USERS } from '../data/users';
 import * as ImagePicker from 'expo-image-picker';
@@ -544,6 +545,28 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
     setAiCrop(null);
   };
 
+  const openAuditModule = (key) => {
+    const target = selectedFarmer || farmersList[0];
+    if (!target) return;
+    setSelectedFarmer(target);
+    setAiCrop(null);
+    setAuditTab(key);
+    setCurrentPage('audit');
+  };
+
+  const searchItems = [
+    { key: 'pdf', icon: '📄', label: 'ออก PDF', keywords: 'รายงาน พิมพ์ export', onPress: handleExportPDF },
+    { key: 'manage', icon: '⚙️', label: 'จัดการข้อมูล', keywords: 'แก้ไข ลบ บันทึก', onPress: () => setShowManageModal(true) },
+    { key: 'sync', icon: '🔄', label: 'ซิงก์ข้อมูล', keywords: 'รีเฟรช อัปเดต', onPress: onRefresh },
+    { key: 'map', icon: '🗺️', label: 'แผนที่พิกัดแปลง', keywords: 'gps หมุด พิกัด', onPress: () => { setCurrentPage('home'); setBottomTab('home'); setHomeTab('map'); } },
+    ...AUDIT_MODULES.map((m) => ({ key: `audit-${m.key}`, icon: m.icon, label: m.title, hint: m.subtitle, keywords: 'ตรวจ ประเมิน แปลง', onPress: () => openAuditModule(m.key) })),
+    { key: 'tab-chat', icon: '💬', label: 'แชท/ปรึกษา (ผู้ช่วย AI)', keywords: 'ถาม คุย ai', onPress: () => openAssistantChat() },
+    { key: 'tab-noti', icon: '🔔', label: 'แจ้งเตือน', keywords: 'เตือน', onPress: () => { setCurrentPage('home'); setBottomTab('notifications'); } },
+    { key: 'tab-news', icon: '📈', label: 'ราคา/ข่าว', keywords: 'ราคา ข่าว ตลาด', onPress: () => { setCurrentPage('home'); setBottomTab('news'); } },
+    { key: 'tab-acc', icon: '🌙', label: 'บัญชี / ธีมมืด / ตั้งค่า', keywords: 'ธีม ตัวอักษร ออกจากระบบ', onPress: () => { setCurrentPage('home'); setBottomTab('settings'); } },
+    ...farmersList.map((fm) => ({ key: `farmer-${fm.id}`, icon: '🧑‍🌾', label: fm.name || fm.id, hint: `ID: ${fm.id} · ตรวจแปลง`, keywords: `${fm.id} ${fm.login || ''} เกษตรกร`, onPress: () => handleSelectFarmer(fm) })),
+  ];
+
   const handleOpenAddLog = (farmer) => {
     setTargetFarmerForAdd(farmer);
     setEditingLogData(null);
@@ -812,6 +835,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                 <Text style={{ fontSize: 18 }}>🚪</Text>
               </TouchableOpacity>
             </View>
+            <SearchResults query={searchQuery} items={searchItems} accent="#1565c0" onPick={() => setSearchQuery('')} />
             <ScrollView contentContainerStyle={o.minimalScrollContent} showsVerticalScrollIndicator={false}>
               <View style={o.greetRow}>
                 <View style={o.greetAvatar}>
@@ -1823,10 +1847,10 @@ const o = StyleSheet.create({
   searchPill: { flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: '#ffffff', borderWidth: 1.5, borderColor: '#cfe3f7', borderRadius: 22, paddingHorizontal: 12, height: 44 },
   headerIconBtn: { width: 44, height: 44, borderRadius: 15, backgroundColor: '#ffffff', borderWidth: 1.5, borderColor: '#cfe3f7', alignItems: 'center', justifyContent: 'center' },
   greetRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 14 },
-  greetAvatar: { width: 54, height: 54, borderRadius: 18, backgroundColor: '#1565c0', alignItems: 'center', justifyContent: 'center', borderBottomWidth: 3, borderBottomColor: '#0d47a1' },
+  greetAvatar: { width: 54, height: 54, borderRadius: 18, backgroundColor: '#1565c0', alignItems: 'center', justifyContent: 'center', borderBottomWidth: 3, borderBottomColor: '#0d47a1', borderWidth: 1.5, borderTopColor: 'rgba(255,255,255,0.45)', borderLeftColor: 'rgba(255,255,255,0.45)', borderRightColor: 'rgba(255,255,255,0.45)', boxShadow: '0 0 0 3px rgba(21, 101, 192, 0.18), 0 0 14px rgba(21, 101, 192, 0.45)' },
   greetAvatarText: { color: '#ffffff', fontSize: 24, fontWeight: '800' },
-  greetName: { fontSize: 20, fontWeight: '800', color: '#0c2d57' },
-  greetSub: { fontSize: 11, color: '#4a6a8a', fontWeight: '600' },
+  greetName: { fontSize: 20, lineHeight: 30, paddingBottom: 2, fontWeight: '800', color: '#0c2d57' },
+  greetSub: { fontSize: 11, lineHeight: 17, color: '#4a6a8a', fontWeight: '600' },
   kpiRow: { flexDirection: 'row', gap: 10, marginHorizontal: 14 },
   kpiCard: { flex: 1, backgroundColor: '#ffffff', borderRadius: 22, borderWidth: 1.5, borderColor: '#cfe3f7', paddingVertical: 14, alignItems: 'center', boxShadow: '0 4px 14px rgba(21, 101, 192, 0.08)' },
   kpiNum: { fontSize: 28, fontWeight: '800', color: '#1565c0' },
