@@ -12,6 +12,7 @@ import { View, ScrollView, SafeAreaView, Switch } from '../components/ui/Primiti
 import { TouchableOpacity } from '../components/ui/Touch';
 import { Text, TextInput } from '../components/ui/Typography';
 import { GRADIENTS, Gradient, HeaderDecor } from '../components/ui/Decor';
+import { toggleThemeMode, useThemeMode } from '../components/ui/theme';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { USERS } from '../data/users';
 import * as ImagePicker from 'expo-image-picker';
@@ -163,6 +164,7 @@ if (Platform.OS !== 'web') {
 
 export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout, onRefresh, onSaveLogForFarmer, onUpdateLog, onDeleteLog, onDeleteActivityField }) {
   const [currentPage, setCurrentPage] = useState('home');
+  const themeMode = useThemeMode();
   const [searchQuery, setSearchQuery] = useState('');
   const [homeTab, setHomeTab] = useState('all'); // 'all' | 'map' | 'farmers'
   const [bottomTab, setBottomTab] = useState('home');
@@ -784,72 +786,75 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
               onLogout={onLogout}
             />
           ) : (
+            <>
+            <View style={o.topBar}>
+              <View style={o.logoBadge}>
+                <Text style={{ fontSize: 20 }}>🌿</Text>
+              </View>
+              <View style={o.searchPill}>
+                <Text style={{ fontSize: 14, marginRight: 6 }}>🔍</Text>
+                <TextInput
+                  style={o.searchInputMinimal}
+                  placeholder="ค้นหาชื่อ, รหัส หรือเบอร์เกษตรกร..."
+                  placeholderTextColor="#64748b"
+                  value={searchQuery}
+                  onChangeText={setSearchQuery}
+                />
+              </View>
+              <TouchableOpacity
+                style={o.headerIconBtn}
+                onPress={toggleThemeMode}
+                accessibilityLabel={themeMode === 'dark' ? 'เปลี่ยนเป็นธีมสว่าง' : 'เปลี่ยนเป็นธีมมืด'}
+              >
+                <Text style={{ fontSize: 18 }}>{themeMode === 'dark' ? '☀️' : '🌙'}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={o.headerIconBtn} onPress={onLogout}>
+                <Text style={{ fontSize: 18 }}>🚪</Text>
+              </TouchableOpacity>
+            </View>
             <ScrollView contentContainerStyle={o.minimalScrollContent} showsVerticalScrollIndicator={false}>
-              {/* 🟢 ส่วนหัวสีเขียวโค้งมนด้านล่าง (สไตล์รูป 4) + ค้นหา */}
-              <View style={o.heroCurveHeader}>
-                <Gradient colors={GRADIENTS.officer} />
-                <HeaderDecor />
-                <View style={o.heroTopBar}>
-                  <View style={o.heroBadgeRow}>
-                    <Text style={o.heroBadgeText}>🌿 FIELD OFFICER</Text>
-                    <View style={o.onlinePill}>
-                      <Text style={o.onlinePillText}>● ออนไลน์</Text>
-                    </View>
-                  </View>
-                  <TouchableOpacity style={o.logoutPillBtn} onPress={onLogout}>
-                    <Text style={o.logoutPillText}>ออกจากระบบ 🚪</Text>
-                  </TouchableOpacity>
+              <View style={o.greetRow}>
+                <View style={o.greetAvatar}>
+                  <Text style={o.greetAvatarText}>ส</Text>
                 </View>
-
-                <Text style={o.heroTitle}>เจ้าหน้าที่สมศรี</Text>
-                <Text style={o.heroSubtitle}>OFF-2026-0089 · Senior GAP Auditor</Text>
-
-                <View style={o.searchBoxMinimal}>
-                  <Text style={{ fontSize: 14, marginRight: 8 }}>🔍</Text>
-                  <TextInput
-                    style={o.searchInputMinimal}
-                    placeholder="ค้นหาชื่อ, รหัส หรือเบอร์เกษตรกร..."
-                    placeholderTextColor="#64748b"
-                    value={searchQuery}
-                    onChangeText={setSearchQuery}
-                  />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={o.greetSub}>FIELD OFFICER · ● ออนไลน์</Text>
+                  <Text style={o.greetName}>เจ้าหน้าที่สมศรี</Text>
+                  <Text style={o.greetSub}>OFF-2026-0089 · Senior GAP Auditor</Text>
                 </View>
               </View>
 
-              {/* 🟢 การ์ดสรุปและเมนูลัดมินิมอลซ้อนทับด้านล่างส่วนหัว (สไตล์รูป 2 & 4) */}
-              <View style={o.floatingSummaryCard}>
-                <View style={o.summaryStatsRow}>
-                  <View style={o.summaryStatCol}>
-                    <Text style={o.summaryStatNum}>{farmersList.length}</Text>
-                    <Text style={o.summaryStatLabel}>เกษตรกร</Text>
+              <View style={o.kpiRow}>
+                {[
+                  { n: farmersList.length, l: 'เกษตรกร' },
+                  { n: logs ? logs.length : 0, l: 'บันทึกรวม' },
+                  { n: mapFarmersWithLocations.length, l: 'พิกัด GPS' },
+                ].map((k) => (
+                  <View key={k.l} style={o.kpiCard}>
+                    <Text style={o.kpiNum}>{k.n}</Text>
+                    <Text style={o.kpiLabel}>{k.l}</Text>
                   </View>
-                  <View style={o.summaryDividerVert} />
-                  <View style={o.summaryStatCol}>
-                    <Text style={o.summaryStatNum}>{logs ? logs.length : 0}</Text>
-                    <Text style={o.summaryStatLabel}>บันทึกรวม</Text>
-                  </View>
-                  <View style={o.summaryDividerVert} />
-                  <View style={o.summaryStatCol}>
-                    <Text style={o.summaryStatNum}>{mapFarmersWithLocations.length}</Text>
-                    <Text style={o.summaryStatLabel}>พิกัด GPS</Text>
-                  </View>
-                </View>
+                ))}
+              </View>
 
-                <View style={o.quickActionRow}>
-                  {[
-                    { key: 'pdf', icon: '📄', label: 'ออก PDF', bg: '#cffafe', onPress: handleExportPDF },
-                    { key: 'manage', icon: '⚙️', label: 'จัดการ', bg: '#e0f2fe', onPress: () => setShowManageModal(true) },
-                    { key: 'sync', icon: '🔄', label: 'ซิงก์', bg: '#fef3c7', onPress: onRefresh },
-                    { key: 'map', icon: '🗺️', label: homeTab === 'map' ? 'ทั้งหมด' : 'แผนที่', bg: '#ede9fe', onPress: () => setHomeTab(homeTab === 'map' ? 'all' : 'map') },
-                  ].map((item) => (
-                    <TouchableOpacity key={item.key} style={o.quickActionItem} onPress={item.onPress}>
-                      <View style={[o.quickActionIconBox, { backgroundColor: item.bg }]}>
-                        <Text style={{ fontSize: 22 }}>{item.icon}</Text>
-                      </View>
-                      <Text style={o.quickActionLabel} numberOfLines={1}>{item.label}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
+              <View style={o.tileGrid}>
+                {[
+                  { key: 'pdf', icon: '📄', label: 'ออก PDF', c: ['#2f6fd6', '#214f9c'], onPress: handleExportPDF },
+                  { key: 'manage', icon: '⚙️', label: 'จัดการ', c: ['#7a4fd0', '#5836a0'], onPress: () => setShowManageModal(true) },
+                  { key: 'sync', icon: '🔄', label: 'ซิงก์', c: ['#c2570c', '#93410a'], onPress: onRefresh },
+                  { key: 'map', icon: '🗺️', label: homeTab === 'map' ? 'ทั้งหมด' : 'แผนที่', c: ['#0f7f9c', '#0a5c73'], onPress: () => setHomeTab(homeTab === 'map' ? 'all' : 'map') },
+                ].map((item) => (
+                  <TouchableOpacity
+                    key={item.key}
+                    style={[o.tile, { backgroundColor: item.c[0], borderBottomColor: item.c[1] }]}
+                    onPress={item.onPress}
+                  >
+                    <View style={o.tileIcon}>
+                      <Text style={{ fontSize: 24 }}>{item.icon}</Text>
+                    </View>
+                    <Text style={o.tileLabel}>{item.label}</Text>
+                  </TouchableOpacity>
+                ))}
               </View>
 
               {/* 🟢 การ์ดแผนที่พิกัดแปลง */}
@@ -1089,13 +1094,12 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                 </View>
               )}
             </ScrollView>
+            </>
           )
         ) : (
           /* 🟢 หน้าลงตรวจแปลง: เมนูแนวตั้ง 4 รายการ (GAP, GIS, AI สแกน, IoT) สไตล์มินิมอลธีมสีเขียว */
           <View style={{ flex: 1, backgroundColor: '#eff7ff' }}>
             <View style={o.auditTopHeader}>
-              <Gradient colors={GRADIENTS.officer} />
-              <HeaderDecor small />
               <TouchableOpacity
                 onPress={() => {
                   if (auditTab === 'ai' && aiCrop) {
@@ -1804,16 +1808,33 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
         )}
       </View>
       {currentPage === 'home' && bottomTab !== 'chat' && (
-        <FloatingAssistantButton onPress={openAssistantChat} />
+        <FloatingAssistantButton onPress={openAssistantChat} color="#1565c0" />
       )}
     </SafeAreaView>
   );
 }
 
 const o = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: '#ffffff' },
+  safeArea: { flex: 1, backgroundColor: '#eff7ff' },
   mainLayout: { flex: 1, backgroundColor: '#eff7ff' },
-  minimalScrollContent: { paddingBottom: 32, gap: 14 },
+  minimalScrollContent: { paddingBottom: 32, paddingHorizontal: 0, paddingTop: 8, gap: 14 },
+  topBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#eff7ff', paddingHorizontal: 14, paddingTop: 12, paddingBottom: 6, gap: 8 },
+  logoBadge: { width: 44, height: 44, borderRadius: 15, backgroundColor: '#1565c0', alignItems: 'center', justifyContent: 'center', borderBottomWidth: 3, borderBottomColor: '#0d47a1' },
+  searchPill: { flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: '#ffffff', borderWidth: 1.5, borderColor: '#cfe3f7', borderRadius: 22, paddingHorizontal: 12, height: 44 },
+  headerIconBtn: { width: 44, height: 44, borderRadius: 15, backgroundColor: '#ffffff', borderWidth: 1.5, borderColor: '#cfe3f7', alignItems: 'center', justifyContent: 'center' },
+  greetRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 14 },
+  greetAvatar: { width: 54, height: 54, borderRadius: 18, backgroundColor: '#1565c0', alignItems: 'center', justifyContent: 'center', borderBottomWidth: 3, borderBottomColor: '#0d47a1' },
+  greetAvatarText: { color: '#ffffff', fontSize: 24, fontWeight: '800' },
+  greetName: { fontSize: 20, fontWeight: '800', color: '#0c2d57' },
+  greetSub: { fontSize: 11, color: '#4a6a8a', fontWeight: '600' },
+  kpiRow: { flexDirection: 'row', gap: 10, marginHorizontal: 14 },
+  kpiCard: { flex: 1, backgroundColor: '#ffffff', borderRadius: 22, borderWidth: 1.5, borderColor: '#cfe3f7', paddingVertical: 14, alignItems: 'center', boxShadow: '0 4px 14px rgba(21, 101, 192, 0.08)' },
+  kpiNum: { fontSize: 28, fontWeight: '800', color: '#1565c0' },
+  kpiLabel: { fontSize: 11, color: '#4a6a8a', fontWeight: '600', marginTop: 2 },
+  tileGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginHorizontal: 14 },
+  tile: { width: '48.5%', minHeight: 96, borderRadius: 24, padding: 12, justifyContent: 'space-between', borderBottomWidth: 4 },
+  tileIcon: { width: 42, height: 42, borderRadius: 14, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center' },
+  tileLabel: { color: '#ffffff', fontSize: 16, fontWeight: '700', marginTop: 8 },
 
   // ส่วนหัวสีเขียวโค้งมนด้านล่าง (สไตล์รูป 4)
   heroCurveHeader: {
@@ -2061,24 +2082,24 @@ const o = StyleSheet.create({
 
   // หน้าตรวจประเมิน: หัว + เมนูแนวตั้ง 4 รายการ
   auditTopHeader: {
-    overflow: 'hidden',
-    backgroundColor: '#1565c0',
+    backgroundColor: '#eff7ff',
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 14,
-    paddingVertical: 14,
-    borderBottomLeftRadius: 26,
-    borderBottomRightRadius: 26,
+    paddingTop: 14,
+    paddingBottom: 10,
   },
   auditBackPill: {
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    paddingVertical: 6,
+    backgroundColor: '#ffffff',
+    borderWidth: 1.5,
+    borderColor: '#cfe3f7',
+    paddingVertical: 8,
     paddingHorizontal: 12,
     borderRadius: 999,
   },
-  auditBackPillText: { color: '#ffffff', fontWeight: '700', fontSize: 11 },
-  auditHeaderTitle: { color: '#ffffff', fontWeight: '800', fontSize: 14 },
-  auditHeaderSub: { color: '#e0f2fe', fontSize: 11, marginTop: 1 },
+  auditBackPillText: { color: '#1565c0', fontWeight: '700', fontSize: 12 },
+  auditHeaderTitle: { color: '#0c2d57', fontWeight: '800', fontSize: 15 },
+  auditHeaderSub: { color: '#4a6a8a', fontSize: 11, marginTop: 1 },
 
   verticalMenuWrapper: { paddingHorizontal: 14, paddingTop: 4, gap: 10 },
   verticalMenuBanner: {

@@ -24,7 +24,7 @@ function constrainPosition(position, width, height) {
   };
 }
 
-export default function FloatingAssistantButton({ onPress }) {
+export default function FloatingAssistantButton({ onPress, color = '#1f8a4c' }) {
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const positionRef = useRef(position);
@@ -116,7 +116,7 @@ export default function FloatingAssistantButton({ onPress }) {
         ]}
       >
         <TouchableOpacity
-          style={styles.button}
+          style={[styles.button, { backgroundColor: color }]}
           onPress={onPress}
           activeOpacity={0.8}
           accessibilityRole="button"
