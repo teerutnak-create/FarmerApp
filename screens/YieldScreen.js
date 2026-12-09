@@ -1,12 +1,10 @@
 import { useState } from 'react';
 import {
-  View,
-  ScrollView,
   Alert,
   StyleSheet,
-  SafeAreaView,
   StatusBar,
 } from 'react-native';
+import { View, ScrollView, SafeAreaView } from '../components/ui/Primitives';
 import { TouchableOpacity } from '../components/ui/Touch';
 import { Text } from '../components/ui/Typography';
 import VoiceTextInput from './VoiceTextInput';
@@ -241,7 +239,7 @@ export default function YieldScreen({ user, onSave, onClose }) {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#f3faec', // สีเขียวอ่อนมินิมอลสบายตา
+    backgroundColor: '#f4f1ea', // สีเขียวอ่อนมินิมอลสบายตา
   },
   topBar: {
     boxShadow: '0 6px 18px rgba(34, 94, 52, 0.10)',
@@ -261,12 +259,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   backBtnText: {
-    color: '#166534',
+    color: '#15693a',
     fontWeight: '600',
     fontSize: 16,
   },
   topTitle: {
-    color: '#14532d',
+    color: '#1d2a22',
     fontWeight: 'bold',
     fontSize: 18,
   },
@@ -281,12 +279,12 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#e3f1da',
+    borderColor: '#e2ddd0',
   },
   cardTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#14532d',
+    color: '#1d2a22',
     marginBottom: 12,
   },
   cardTitleRow: {
@@ -306,12 +304,12 @@ const styles = StyleSheet.create({
     borderColor: '#bbf7d0',
   },
   chipActive: {
-    backgroundColor: '#16a34a',
+    backgroundColor: '#1f8a4c',
     borderColor: '#16a34a',
   },
   chipText: {
     fontSize: 14,
-    color: '#15803d',
+    color: '#15693a',
     fontWeight: '500',
   },
   chipTextActive: {
@@ -328,7 +326,7 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 22,
     borderWidth: 1,
-    borderColor: '#e3f1da',
+    borderColor: '#e2ddd0',
   },
   stepBtn: {
     borderBottomColor: '#1f7a41',
@@ -336,7 +334,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingVertical: 10,
     borderRadius: 999,
-    backgroundColor: '#2f9e58',
+    backgroundColor: '#1f8a4c',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -351,7 +349,7 @@ const styles = StyleSheet.create({
   stepperNumber: {
     fontSize: 30,
     fontWeight: 'bold',
-    color: '#14532d',
+    color: '#1d2a22',
   },
   stepperUnit: {
     fontSize: 13,
@@ -366,7 +364,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   hintText: {
-    color: '#166534',
+    color: '#15693a',
     fontSize: 13,
     fontWeight: '500',
   },
@@ -375,7 +373,7 @@ const styles = StyleSheet.create({
   saveBigBtn: {
     borderBottomColor: 'rgba(0,0,0,0.2)',
     borderBottomWidth: 5,
-    backgroundColor: '#16a34a',
+    backgroundColor: '#1f8a4c',
     paddingVertical: 16,
     borderRadius: 999,
     alignItems: 'center',

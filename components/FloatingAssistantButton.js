@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   StyleSheet,
-  View,
 } from 'react-native';
+import { View } from './ui/Primitives';
 import { TouchableOpacity } from './ui/Touch';
 import { Text } from './ui/Typography';
 
@@ -144,7 +144,7 @@ const styles = StyleSheet.create({
     borderRadius: BUTTON_SIZE / 2,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#2e7d32',
+    backgroundColor: '#1f8a4c',
     borderWidth: 2,
     borderColor: '#ffffff',
     boxShadow: '0 3px 10px rgba(0, 0, 0, 0.25)',

@@ -4,6 +4,7 @@
 import { Fragment, createContext, forwardRef, useContext } from 'react';
 import { Platform, StyleSheet, Text as RNText, TextInput as RNTextInput, View } from 'react-native';
 import AppIcon, { ICON_NAMES } from './AppIcon';
+import { mapColor, mapStyle, useThemeMode } from './theme';
 
 export const FONT = {
   regular: 'Mali_400Regular',
@@ -60,8 +61,10 @@ const isOnlyIcon = (children) => {
   return parts.length === 3 && !parts[0].trim() && !parts[2].trim();
 };
 
-export const Text = forwardRef(function Text({ style, children, ...props }, ref) {
+export const Text = forwardRef(function Text({ style: rawStyle, children, ...props }, ref) {
   const parent = useContext(InsideText);
+  const dark = useThemeMode() === 'dark';
+  const style = dark ? mapStyle(rawStyle) : rawStyle;
   const flat = StyleSheet.flatten(style) || {};
   const fontSize = flat.fontSize ?? parent?.fontSize ?? 14;
 
@@ -93,12 +96,15 @@ export const Text = forwardRef(function Text({ style, children, ...props }, ref)
   );
 });
 
-export const TextInput = forwardRef(function TextInput({ style, ...props }, ref) {
+export const TextInput = forwardRef(function TextInput({ style: rawStyle, placeholderTextColor, ...props }, ref) {
+  const dark = useThemeMode() === 'dark';
+  const style = dark ? mapStyle(rawStyle) : rawStyle;
   const flat = StyleSheet.flatten(style) || {};
   return (
     <RNTextInput
       ref={ref}
       {...props}
+      placeholderTextColor={dark && placeholderTextColor ? mapColor(placeholderTextColor, 'text') : placeholderTextColor}
       style={[style, { fontFamily: familyFor(flat.fontWeight), fontWeight: 'normal' }]}
     />
   );

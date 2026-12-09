@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { ActivityIndicator, Alert, SafeAreaView, StatusBar, StyleSheet, View, Platform } from 'react-native';
+import { Alert, StatusBar, StyleSheet, Platform } from 'react-native';
+import { ActivityIndicator, SafeAreaView, View } from './components/ui/Primitives';
 import { useFonts } from 'expo-font';
 import { FONT_FILES, Text } from './components/ui/Typography';
+import { ThemeLock, ThemeProvider, initThemeMode } from './components/ui/theme';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Network from 'expo-network';
 import LoginScreen from './screens/LoginScreen';
@@ -43,7 +45,7 @@ const persistFarmerLocation = async (farmerId, data, fallbackTime) => {
   await AsyncStorage.setItem(FARMER_LOCATIONS_KEY, JSON.stringify(locations));
 };
 
-export default function App() {
+function AppContent() {
   const [currentUser, setCurrentUser] = useState(null);
   const [logs, setLogs] = useState([]);
   const [allUsers, setAllUsers] = useState([]);
@@ -54,6 +56,7 @@ export default function App() {
 
   useEffect(() => {
     initLargeTextMode();
+    initThemeMode();
   }, []);
 
   // Restore the locally stored session before deciding which role-specific screen to render.
@@ -394,7 +397,11 @@ export default function App() {
 
   const renderScreen = () => {
     if (!currentUser) {
-      return <LoginScreen onLogin={handleLogin} />;
+      return (
+        <ThemeLock mode="light">
+          <LoginScreen onLogin={handleLogin} />
+        </ThemeLock>
+      );
     }
 
     // ฝั่งเจ้าหน้าที่ (Officer)
@@ -485,3 +492,11 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
 });
+
+export default function App() {
+  return (
+    <ThemeProvider>
+      <AppContent />
+    </ThemeProvider>
+  );
+}

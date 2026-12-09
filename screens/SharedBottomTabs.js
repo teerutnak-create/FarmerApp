@@ -1,13 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  View,
-  ScrollView,
   StyleSheet,
-  Switch,
   Alert,
   Platform,
 } from 'react-native';
+import { View, ScrollView, Switch } from '../components/ui/Primitives';
 import { TouchableOpacity } from '../components/ui/Touch';
+import { setThemeMode, useThemeMode } from '../components/ui/theme';
 import { Text, TextInput } from '../components/ui/Typography';
 import { requestAssistant } from '../lib/assistantApi';
 import { playSpeech } from '../lib/speechPlayback';
@@ -39,19 +38,21 @@ export function SharedBottomNav({ activeTab, onSelectTab, unreadCount = 2, role 
             style={st.bottomNavItem}
             onPress={() => onSelectTab(tab.key)}
           >
-            <View style={[st.bottomNavIconWrap, isActive && st.bottomNavIconWrapActive]}>
-              <Text style={[st.bottomNavIcon, isActive && st.bottomNavActive]}>
-                {tab.icon}
+            <View style={[st.bottomNavPill, isActive && st.bottomNavPillActive]}>
+              <View style={{ position: 'relative' }}>
+                <Text style={[st.bottomNavIcon, isActive && st.bottomNavActive]}>
+                  {tab.icon}
+                </Text>
+                {tab.badge > 0 && !isActive && (
+                  <View style={st.badgeDot}>
+                    <Text style={st.badgeText}>{tab.badge}</Text>
+                  </View>
+                )}
+              </View>
+              <Text style={[st.bottomNavText, isActive && st.bottomNavTextActive]} numberOfLines={1}>
+                {tab.label}
               </Text>
-              {tab.badge > 0 && !isActive && (
-                <View style={st.badgeDot}>
-                  <Text style={st.badgeText}>{tab.badge}</Text>
-                </View>
-              )}
             </View>
-            <Text style={[st.bottomNavText, isActive && st.bottomNavTextActive]}>
-              {tab.label}
-            </Text>
           </TouchableOpacity>
         );
       })}
@@ -71,6 +72,7 @@ export function SharedTabContent({
   const isOfficer = role === 'officer';
   const st = isOfficer ? officerSt : farmerSt;
   const accent = isOfficer ? '#0369a1' : '#2e7d32';
+  const themeMode = useThemeMode();
   const [largeText, setLargeText] = useState(getLargeTextMode());
 
   useEffect(() => {
@@ -575,8 +577,19 @@ export function SharedTabContent({
 
       <View style={st.card}>
         <Text style={[st.sectionTitle, { fontSize: fs(14) }]}>⚙️ การตั้งค่าการใช้งาน</Text>
+        <View style={[st.settingRow, { marginBottom: 6 }]}>
+          <View style={{ flex: 1 }}>
+            <Text style={[st.alertTitle, { fontSize: fs(13) }]}>ธีมมืด</Text>
+            <Text style={st.alertDesc}>เปลี่ยนหน้าจอเป็นสีเข้ม สบายตาตอนกลางคืน</Text>
+          </View>
+          <Switch
+            value={themeMode === 'dark'}
+            onValueChange={(value) => setThemeMode(value ? 'dark' : 'light')}
+            trackColor={{ true: isOfficer ? '#0ea5e9' : '#4caf50' }}
+          />
+        </View>
         <View style={st.settingRow}>
-          <View>
+          <View style={{ flex: 1 }}>
             <Text style={[st.alertTitle, { fontSize: fs(13) }]}>โหมดตัวอักษรขนาดใหญ่</Text>
             <Text style={st.alertDesc}>ขยายขนาดตัวอักษรทุกหน้าในแอปจนกว่าจะปิด</Text>
           </View>
@@ -599,17 +612,17 @@ const farmerSt = StyleSheet.create({
     flexDirection: 'row',
     backgroundColor: '#ffffff',
     borderTopWidth: 1,
-    borderTopColor: '#e3f1da',
+    borderTopColor: '#e2ddd0',
     paddingVertical: 8,
     paddingHorizontal: 6,
   },
-  bottomNavIconWrap: { position: 'relative', paddingHorizontal: 13, paddingVertical: 3, borderRadius: 999 },
-  bottomNavIconWrapActive: { backgroundColor: '#dcf3cc' },
+  bottomNavPill: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8, paddingVertical: 6, borderRadius: 20, minWidth: 58 },
+  bottomNavPillActive: { backgroundColor: '#1f8a4c' },
   bottomNavItem: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   bottomNavIcon: { fontSize: 21, opacity: 0.65},
   bottomNavActive: { opacity: 1 },
   bottomNavText: { fontSize: 10, color: '#6b7280', marginTop: 2, fontWeight: '600' },
-  bottomNavTextActive: { color: '#2e7d32', fontWeight: 'bold' },
+  bottomNavTextActive: { color: '#ffffff', fontWeight: 'bold' },
   badgeDot: {
     position: 'absolute',
     top: -4,
@@ -625,11 +638,11 @@ const farmerSt = StyleSheet.create({
   badgeText: { color: '#fff', fontSize: 9, fontWeight: 'bold' },
 
   scrollPad: { padding: 14, gap: 12, paddingBottom: 24 },
-  card: { boxShadow: '0 6px 18px rgba(34, 94, 52, 0.10)', borderColor: '#e3f1da', borderWidth: 1, backgroundColor: '#ffffff', borderRadius: 22, padding: 16,},
-  sectionTitle: { fontSize: 14, fontWeight: 'bold', color: '#1b5e20', marginBottom: 10 },
+  card: { boxShadow: '0 6px 18px rgba(34, 94, 52, 0.10)', borderColor: '#e2ddd0', borderWidth: 1, backgroundColor: '#ffffff', borderRadius: 22, padding: 16,},
+  sectionTitle: { fontSize: 14, fontWeight: 'bold', color: '#1d2a22', marginBottom: 10 },
 
   // Chat
-  chatContainer: { flex: 1, backgroundColor: '#f3faec' },
+  chatContainer: { flex: 1, backgroundColor: '#f4f1ea' },
   chatMessages: { flex: 1, minHeight: 0 },
   chatHeader: {
     flexDirection: 'row',
@@ -641,29 +654,29 @@ const farmerSt = StyleSheet.create({
     borderBottomColor: '#e5e7eb',
   },
   chatBubble: { maxWidth: '80%', padding: 10, borderRadius: 20},
-  chatMe: { alignSelf: 'flex-end', backgroundColor: '#2e7d32', borderBottomRightRadius: 4 },
+  chatMe: { alignSelf: 'flex-end', backgroundColor: '#1f8a4c', borderBottomRightRadius: 4 },
   chatOther: { alignSelf: 'flex-start', backgroundColor: '#ffffff', borderBottomLeftRadius: 4, borderWidth: 1, borderColor: '#e5e7eb' },
   chatError: { backgroundColor: '#ffebee', borderColor: '#ef9a9a' },
   chatErrorText: { color: '#c62828' },
-  chatSender: { fontSize: 10, fontWeight: 'bold', color: '#2e7d32', marginBottom: 2 },
+  chatSender: { fontSize: 10, fontWeight: 'bold', color: '#15693a', marginBottom: 2 },
   chatText: { fontSize: 13, color: '#1f2937' },
   chatTime: { fontSize: 9, color: '#9ca3af', alignSelf: 'flex-end', marginTop: 4 },
   chatSpeakButton: { alignSelf: 'flex-start', marginTop: 7, paddingVertical: 5, paddingHorizontal: 8, borderRadius: 999, backgroundColor: '#e8f5e9' },
-  chatSpeakButtonText: { color: '#1b5e20', fontSize: 12, fontWeight: '600' },
+  chatSpeakButtonText: { color: '#1d2a22', fontSize: 12, fontWeight: '600' },
   chatSpeechNotice: { color: '#8a4b08', fontSize: 11, marginTop: 4 },
   chatInputRow: { flexDirection: 'row', padding: 10, backgroundColor: '#ffffff', borderTopWidth: 1, borderTopColor: '#e5e7eb', gap: 8 },
   chatInput: { flex: 1, backgroundColor: '#f3f4f6', borderRadius: 22, paddingHorizontal: 14, height: 42, fontSize: 13 },
   micBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#e8f5e9', borderWidth: 1, borderColor: '#c8d6c8', justifyContent: 'center', alignItems: 'center' },
   micBtnActive: { backgroundColor: '#ffebee', borderColor: '#ef9a9a' },
   micBtnText: { fontSize: 17 },
-  sendBtn: { backgroundColor: '#2f9e58', paddingHorizontal: 18, borderRadius: 20, justifyContent: 'center' },
+  sendBtn: { backgroundColor: '#1f8a4c', paddingHorizontal: 18, borderRadius: 20, justifyContent: 'center' },
   sendBtnDisabled: { backgroundColor: '#a5d6a7' },
   sendBtnText: { color: '#fff', fontWeight: 'bold', fontSize: 13 },
   stopBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#1f2937', justifyContent: 'center', alignItems: 'center' },
   stopIcon: { width: 12, height: 12, borderRadius: 2, backgroundColor: '#ffffff' },
 
   // Alerts
-  alertCard: { boxShadow: '0 6px 18px rgba(34, 94, 52, 0.10)', borderColor: '#e3f1da', borderWidth: 1, flexDirection: 'row', backgroundColor: '#ffffff', padding: 12, borderRadius: 20, gap: 12, alignItems: 'center',},
+  alertCard: { boxShadow: '0 6px 18px rgba(34, 94, 52, 0.10)', borderColor: '#e2ddd0', borderWidth: 1, flexDirection: 'row', backgroundColor: '#ffffff', padding: 12, borderRadius: 20, gap: 12, alignItems: 'center',},
   alertIconBox: { width: 46, height: 46, borderRadius: 18, justifyContent: 'center', alignItems: 'center' },
   alertTitle: { fontSize: 13, fontWeight: 'bold', color: '#1f2937' },
   alertTime: { fontSize: 10, color: '#9ca3af' },
@@ -672,15 +685,15 @@ const farmerSt = StyleSheet.create({
   // News
   priceBox: { backgroundColor: '#f9fbe7', padding: 12, borderRadius: 18, borderLeftWidth: 4, borderLeftColor: '#2e7d32' },
   priceLabel: { fontSize: 12, color: '#4b5563' },
-  priceVal: { fontSize: 18, fontWeight: 'bold', color: '#1b5e20', marginTop: 2 },
+  priceVal: { fontSize: 18, fontWeight: 'bold', color: '#1d2a22', marginTop: 2 },
   weatherRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#f9fbe7', padding: 12, borderRadius: 18},
   weatherPill: { backgroundColor: '#e8f5e9', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10 },
   announceBox: { backgroundColor: '#f9fbe7', padding: 12, borderRadius: 18, borderLeftWidth: 4, borderLeftColor: '#7cb342' },
 
   // Settings
-  profileAvatar: { borderColor: '#d9f5c4', borderWidth: 3, width: 52, height: 52, borderRadius: 26, backgroundColor: '#2e7d32', justifyContent: 'center', alignItems: 'center' },
+  profileAvatar: { borderColor: '#d9f5c4', borderWidth: 3, width: 52, height: 52, borderRadius: 26, backgroundColor: '#1f8a4c', justifyContent: 'center', alignItems: 'center' },
   outlineBtn: { marginTop: 12, borderWidth: 1, borderColor: '#2e7d32', borderRadius: 999, paddingVertical: 9, alignItems: 'center' },
-  outlineBtnText: { color: '#2e7d32', fontWeight: 'bold', fontSize: 12 },
+  outlineBtnText: { color: '#15693a', fontWeight: 'bold', fontSize: 12 },
   settingRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6 },
   logoutFullBtn: { backgroundColor: '#fee2e2', borderWidth: 1, borderColor: '#fca5a5', borderRadius: 18, paddingVertical: 13, alignItems: 'center' },
   logoutFullText: { color: '#b91c1c', fontWeight: 'bold', fontSize: 14 },
@@ -688,8 +701,7 @@ const farmerSt = StyleSheet.create({
 
 // โทนฟ้าของเจ้าหน้าที่: ใช้โครงเดียวกับเกษตรกร เปลี่ยนเฉพาะสี
 const OFFICER_COLORS = {
-  bottomNavIconWrapActive: { backgroundColor: '#d6ecff' },
-  bottomNavTextActive: { color: '#0369a1' },
+  bottomNavPillActive: { backgroundColor: '#1565c0' },
   bottomNav: { borderTopColor: '#dbeafa' },
   card: { borderColor: '#dbeafa' },
   alertCard: { borderColor: '#dbeafa' },

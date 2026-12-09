@@ -3,8 +3,8 @@ import {
   Alert,
   Platform,
   StyleSheet,
-  View,
 } from 'react-native';
+import { View } from '../components/ui/Primitives';
 import { TouchableOpacity } from '../components/ui/Touch';
 import { Text, TextInput } from '../components/ui/Typography';
 
@@ -192,7 +192,7 @@ const styles = StyleSheet.create({
   },
   label: {
     marginBottom: 6,
-    color: '#14532d',
+    color: '#1d2a22',
     fontSize: 14,
     fontWeight: '600',
   },
@@ -203,7 +203,7 @@ const styles = StyleSheet.create({
     borderColor: '#bbf7d0',
     borderRadius: 16,
     backgroundColor: '#f0fdf4',
-    color: '#14532d',
+    color: '#1d2a22',
     fontSize: 14,
   },
   voiceButton: {
@@ -212,7 +212,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 12,
     borderRadius: 999,
-    backgroundColor: '#15803d',
+    backgroundColor: '#1f8a4c',
   },
   voiceButtonActive: {
     backgroundColor: '#dc2626',

@@ -1,17 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import {
-  View,
-  ScrollView,
   Alert,
   Image,
   StyleSheet,
-  SafeAreaView,
   StatusBar,
-  Switch,
   Modal,
   Platform,
   Linking,
 } from 'react-native';
+import { View, ScrollView, SafeAreaView, Switch } from '../components/ui/Primitives';
 import { TouchableOpacity } from '../components/ui/Touch';
 import { Text, TextInput } from '../components/ui/Typography';
 import { GRADIENTS, Gradient, HeaderDecor } from '../components/ui/Decor';

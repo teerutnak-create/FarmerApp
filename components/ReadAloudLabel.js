@@ -1,5 +1,6 @@
 import React, { useId, useState } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
+import { View } from './ui/Primitives';
 import { TouchableOpacity } from './ui/Touch';
 import { Text } from './ui/Typography';
 import { playSpeech } from '../lib/speechPlayback';

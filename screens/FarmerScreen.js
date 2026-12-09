@@ -1,17 +1,17 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  ScrollView,
-  View,
   Alert,
-  SafeAreaView,
   StatusBar,
   StyleSheet,
   Modal,
   Platform,
 } from 'react-native';
+import { ScrollView, View, SafeAreaView } from '../components/ui/Primitives';
 import { TouchableOpacity } from '../components/ui/Touch';
 import { Text, TextInput } from '../components/ui/Typography';
-import { GRADIENTS, Gradient, HeaderDecor } from '../components/ui/Decor';
+import { GRADIENTS, Gradient } from '../components/ui/Decor';
+import Svg, { Circle } from 'react-native-svg';
+import { toggleThemeMode, useThemeMode, useThemedColor } from '../components/ui/theme';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fetchLiveMoisture } from '../utils/notify';
 import { s } from '../styles';
@@ -64,6 +64,14 @@ const calculateAge = (dobString, defaultAge) => {
   return age > 0 ? age : 0;
 };
 
+// สีของปุ่มบริการ [สีปุ่ม, สีขอบล่าง]
+const TILE_COLORS = {
+  photo: ['#2f6fd6', '#214f9c'],
+  assistant: ['#7a4fd0', '#5836a0'],
+  plot: ['#c2570c', '#93410a'],
+  yield: ['#946a08', '#6d4e06'],
+};
+
 export default function FarmerScreen({ user, logs, onLog, onLogout }) {
   const [recordMode, setRecordMode] = useState('daily');
   const [bottomTab, setBottomTab] = useState('home');
@@ -99,6 +107,8 @@ export default function FarmerScreen({ user, logs, onLog, onLogout }) {
   const [isLiveMoisture, setIsLiveMoisture] = useState(true);
   const [now, setNow] = useState(Date.now());
   const [page, setPage] = useState('home');
+  const themeMode = useThemeMode();
+  const ringTrack = useThemedColor('#e6e1d3', 'line');
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
@@ -174,10 +184,8 @@ export default function FarmerScreen({ user, logs, onLog, onLogout }) {
   // 🟢 แถบปุ่มย้อนกลับด้านบนสำหรับ 5 หน้าย่อย (บันทึกวันนี้, ถ่ายรูป GPS, ผู้ช่วย AI, ข้อมูลแปลง, สรุปผลผลิต)
   const renderSubPageWithBack = (title, content) => (
     <SafeAreaView style={f.safeArea}>
-      <StatusBar barStyle="light-content" backgroundColor="#2f9e58" />
+      <StatusBar barStyle="dark-content" />
       <View style={f.subPageBackBar}>
-        <Gradient colors={GRADIENTS.farmer} />
-        <HeaderDecor small />
         <TouchableOpacity style={f.subPageBackBtn} onPress={goHomeDaily}>
           <Text style={f.subPageBackBtnText}>❮ ย้อนกลับหน้าหลัก</Text>
         </TouchableOpacity>
@@ -355,11 +363,10 @@ export default function FarmerScreen({ user, logs, onLog, onLogout }) {
 
   return (
     <SafeAreaView style={f.safeArea}>
-      <StatusBar barStyle="light-content" backgroundColor="#2f9e58" />
+      <StatusBar barStyle="dark-content" />
 
-      {/* 🟢 Top Header Bar */}
+      {/* 🟢 แถบบน: โลโก้ ค้นหา สลับธีม ออกจากระบบ */}
       <View style={f.topHeader}>
-        <Gradient colors={GRADIENTS.farmer} />
         <TouchableOpacity style={f.logoBadge} onPress={goHomeDaily}>
           <Text style={f.logoEmoji}>🌾</Text>
         </TouchableOpacity>
@@ -373,6 +380,13 @@ export default function FarmerScreen({ user, logs, onLog, onLogout }) {
             onChangeText={setSearchQuery}
           />
         </View>
+        <TouchableOpacity
+          style={f.headerIconBtn}
+          onPress={toggleThemeMode}
+          accessibilityLabel={themeMode === 'dark' ? 'เปลี่ยนเป็นธีมสว่าง' : 'เปลี่ยนเป็นธีมมืด'}
+        >
+          <Text style={f.headerIconText}>{themeMode === 'dark' ? '☀️' : '🌙'}</Text>
+        </TouchableOpacity>
         <TouchableOpacity style={f.headerIconBtn} onPress={handleLogout}>
           <Text style={f.headerIconText}>🚪</Text>
         </TouchableOpacity>
@@ -390,75 +404,125 @@ export default function FarmerScreen({ user, logs, onLog, onLogout }) {
         />
       ) : (
         <ScrollView contentContainerStyle={f.scrollContent} showsVerticalScrollIndicator={false}>
-          {/* 🟢 Hero Banner Card */}
-          <View style={f.heroBanner}>
-            <Gradient colors={GRADIENTS.farmer} />
-            <HeaderDecor />
-            <View style={f.heroTopRow}>
-              <View style={f.heroTag}>
-                <Text style={f.heroTagText}>PlangJai เกษตรกร</Text>
+          {/* 🟢 ทักทาย + โปรไฟล์ */}
+          <View style={f.greetRow}>
+            <TouchableOpacity style={f.greetAvatar} onPress={() => setShowProfileModal(true)}>
+              <Text style={f.greetAvatarText}>{user?.name ? user.name.charAt(0) : 'ก'}</Text>
+            </TouchableOpacity>
+            <View style={{ flex: 1 }}>
+              <Text style={f.greetSub} numberOfLines={1}>📍 กลุ่มวิสาหกิจชุมชน ต.ผักไหม • ID: {user?.id}</Text>
+              <Text style={f.greetName} numberOfLines={1}>สวัสดี, คุณ{user?.name || 'เกษตรกร'}</Text>
+            </View>
+          </View>
+
+          {/* 🟢 ข้อมูลสด: ความชื้นดิน อากาศ ราคา */}
+          <View style={f.kpiRow}>
+            <View style={f.ringCard}>
+              <Text style={f.kpiLabel}>💧 ความชื้นดิน</Text>
+              <View style={f.ringBox}>
+                <Svg width={112} height={112} viewBox="0 0 132 132">
+                  <Circle cx="66" cy="66" r="54" fill="none" stroke={ringTrack} strokeWidth="13" />
+                  <Circle
+                    cx="66"
+                    cy="66"
+                    r="54"
+                    fill="none"
+                    stroke="#1f8a4c"
+                    strokeWidth="13"
+                    strokeLinecap="round"
+                    strokeDasharray={`${(Math.min(100, Math.max(0, parseFloat(moisture) || 0)) / 100) * 339.3} 339.3`}
+                    transform="rotate(-90 66 66)"
+                  />
+                </Svg>
+                <View style={f.ringCenter}>
+                  <Text style={f.ringValue}>{moisture ? moisture : '--'}</Text>
+                  <Text style={f.ringUnit}>%</Text>
+                </View>
               </View>
-              <View style={f.heroTagRight}>
-                <Text style={f.heroTagText}>GAP ผ่านรับรอง ✓</Text>
+              <View style={f.ringChip}>
+                <Text style={f.ringChipText}>{isLiveMoisture ? 'อ่านสดจากเซนเซอร์' : 'กรอกเอง'}</Text>
               </View>
             </View>
-
-            <View style={f.heroBody}>
-              <View style={{ flex: 1 }}>
-                <Text style={f.heroGreeting}>สวัสดี, คุณ{user?.name || 'เกษตรกร'}</Text>
-                <Text style={f.heroSub}>📍 กลุ่มวิสาหกิจชุมชน ต.ผักไหม • ID: {user?.id}</Text>
+            <View style={f.kpiCol}>
+              <View style={f.kpiCard}>
+                <Text style={f.kpiLabel}>อากาศวันนี้</Text>
+                <View style={f.kpiLine}>
+                  <Text style={f.kpiValue}>29°C</Text>
+                  <Text style={f.kpiIcon}>🌤️</Text>
+                </View>
+                <Text style={f.kpiHint}>ฝน 60% วันเสาร์</Text>
               </View>
-              <TouchableOpacity style={f.heroAvatar} onPress={() => setShowProfileModal(true)}>
-                <Text style={f.heroAvatarText}>{user?.name ? user.name.charAt(0) : 'ก'}</Text>
-              </TouchableOpacity>
+              <View style={f.kpiCard}>
+                <Text style={f.kpiLabel}>ข้าวหอมมะลิ/ตัน</Text>
+                <Text style={f.kpiValue}>15,200</Text>
+                <Text style={f.kpiHint}>บาท</Text>
+              </View>
             </View>
+          </View>
 
-            <View style={f.heroStatsRow}>
-              <View style={f.heroStatPill}>
-                <Text style={f.heroStatLabel}>จำนวนแปลง</Text>
-                <Text style={f.heroStatVal}>2 แปลง (5 ไร่)</Text>
-              </View>
-              <View style={f.heroStatPill}>
-                <Text style={f.heroStatLabel}>ความชื้นดินสด</Text>
-                <Text style={f.heroStatVal}>{moisture ? `${moisture}%` : '-- %'}</Text>
-              </View>
-              <View style={f.heroStatPill}>
-                <Text style={f.heroStatLabel}>บันทึกแล้ว</Text>
-                <Text style={f.heroStatVal}>{logs?.length || 0} รายการ</Text>
-              </View>
+          <View style={f.statChipsRow}>
+            <View style={f.gapChip}>
+              <Text style={f.gapChipText}>GAP ผ่านรับรอง ✓</Text>
+            </View>
+            <View style={f.statChip}>
+              <Text style={f.statChipText}>🗺️ 2 แปลง (5 ไร่)</Text>
+            </View>
+            <View style={f.statChip}>
+              <Text style={f.statChipText}>📝 บันทึกแล้ว {logs?.length || 0} รายการ</Text>
             </View>
           </View>
 
           {timerBox}
 
-          {/* 🟢 4-Column Icon Grid Menu (8 ปุ่ม) */}
-          <View style={f.gridCard}>
-            <View style={f.iconGrid}>
-              {quickMenuItems.map((item) => {
-                const isActiveMode =
-                  (item.key === 'annual' && recordMode === 'annual') ||
-                  (item.key === 'community' && recordMode === 'community');
-                return (
-                  <TouchableOpacity key={item.key} style={f.iconGridItem} onPress={item.onPress}>
-                    <View
-                      style={[
-                        f.iconCircle,
-                        { backgroundColor: item.bg },
-                        isActiveMode && f.iconCircleActive,
-                      ]}
-                    >
-                      <Text style={f.iconEmoji}>{item.icon}</Text>
-                    </View>
-                    <Text
-                      style={[f.iconLabel, isActiveMode && { color: '#1b5e20', fontWeight: 'bold' }]}
-                      numberOfLines={2}
-                    >
-                      {item.label}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+          {/* 🟢 ปุ่มหลัก: บันทึกวันนี้ */}
+          {quickMenuItems.filter((item) => item.key === 'form').map((item) => (
+            <TouchableOpacity key={item.key} style={f.heroBtn} onPress={item.onPress}>
+              <View style={f.heroBtnIcon}>
+                <Text style={{ fontSize: 30 }}>{item.icon}</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={f.heroBtnTitle}>{item.label}</Text>
+                <Text style={f.heroBtnSub}>แตะเพื่อจดงานในแปลง</Text>
+              </View>
+              <Text style={f.heroBtnChevron}>›</Text>
+            </TouchableOpacity>
+          ))}
+
+          {/* 🟢 ปุ่มบริการ 4 ปุ่ม */}
+          <View style={f.tileGrid}>
+            {quickMenuItems.filter((item) => TILE_COLORS[item.key]).map((item) => (
+              <TouchableOpacity
+                key={item.key}
+                style={[f.tile, { backgroundColor: TILE_COLORS[item.key][0], borderBottomColor: TILE_COLORS[item.key][1] }]}
+                onPress={item.onPress}
+              >
+                <View style={f.tileIcon}>
+                  <Text style={{ fontSize: 24 }}>{item.icon}</Text>
+                </View>
+                <Text style={f.tileLabel}>{item.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          {/* 🟢 ปุ่มแถบกว้าง */}
+          <View style={f.wideRow}>
+            {quickMenuItems.filter((item) => item.key === 'annual' || item.key === 'community').map((item) => {
+              const isActiveMode =
+                (item.key === 'annual' && recordMode === 'annual') ||
+                (item.key === 'community' && recordMode === 'community');
+              return (
+                <TouchableOpacity
+                  key={item.key}
+                  style={[f.wideTile, isActiveMode && f.wideTileActive]}
+                  onPress={item.onPress}
+                >
+                  <Text style={{ fontSize: 22 }}>{item.icon}</Text>
+                  <Text style={[f.wideLabel, isActiveMode && { color: '#1f8a4c' }]} numberOfLines={2}>
+                    {item.key === 'community' ? 'ภาพรวมกลุ่ม' : item.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
           </View>
 
           {/* 🟢 เส้นคั่นหัวข้อกลาง */}
@@ -512,7 +576,7 @@ export default function FarmerScreen({ user, logs, onLog, onLogout }) {
                 </ReadAloudLabel>
                 <View style={f.moistureRow}>
                   <TextInput
-                    style={[f.customInput, { flex: 1, fontWeight: 'bold', color: '#1b5e20', fontSize: 16 }]}
+                    style={[f.customInput, { flex: 1, fontWeight: 'bold', color: '#1d2a22', fontSize: 16 }]}
                     value={moisture}
                     onChangeText={(val) => {
                       setMoisture(val);
@@ -759,7 +823,7 @@ export default function FarmerScreen({ user, logs, onLog, onLogout }) {
                     </View>
                   ))}
                 </View>
-                <Text style={{ fontSize: 11, fontWeight: 'bold', color: '#2e7d32', marginTop: 8 }}>
+                <Text style={{ fontSize: 11, fontWeight: 'bold', color: '#15693a', marginTop: 8 }}>
                   ช่วงปัจจุบัน: บำรุงต้นข้าว
                 </Text>
               </View>
@@ -838,7 +902,7 @@ export default function FarmerScreen({ user, logs, onLog, onLogout }) {
             </View>
             <View style={f.infoRow}>
               <Text style={f.infoLabel}>🛡️ สถานะ GAP:</Text>
-              <Text style={[f.infoValue, { color: '#2e7d32' }]}>ผ่านการรับรอง</Text>
+              <Text style={[f.infoValue, { color: '#15693a' }]}>ผ่านการรับรอง</Text>
             </View>
 
             <TouchableOpacity style={f.closeModalBtn} onPress={goHomeDaily}>
@@ -852,34 +916,36 @@ export default function FarmerScreen({ user, logs, onLog, onLogout }) {
 }
 
 const f = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: '#f3faec' },
+  safeArea: { flex: 1, backgroundColor: '#f4f1ea' },
 
   // แถบปุ่มย้อนกลับสำหรับหน้าย่อยทั้ง 5 หน้า
   subPageBackBar: {
-    overflow: 'hidden',
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#2e7d32',
+    backgroundColor: '#f4f1ea',
     paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingVertical: 10,
     gap: 10,
   },
   subPageBackBtn: {
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    backgroundColor: '#ffffff',
+    borderWidth: 1.5,
+    borderColor: '#e2ddd0',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     borderRadius: 999,
+    boxShadow: '0 3px 0 #e2ddd0',
   },
   subPageBackBtnText: {
-    color: '#ffffff',
-    fontSize: 12,
-    fontWeight: 'bold',
+    color: '#1d2a22',
+    fontSize: 13,
+    fontWeight: '700',
   },
   subPageBackTitle: {
     flex: 1,
-    color: '#ffffff',
-    fontSize: 14,
-    fontWeight: 'bold',
+    color: '#1d2a22',
+    fontSize: 15,
+    fontWeight: '800',
   },
 
   // ปุ่มย้อนกลับในหน้าหลักเมื่อสลับไปแผนรายปี หรือ แดชบอร์ดรวมของกลุ่ม
@@ -893,54 +959,58 @@ const f = StyleSheet.create({
     borderRadius: 999,
   },
   inlineBackBtnText: {
-    color: '#1b5e20',
+    color: '#1d2a22',
     fontSize: 12,
     fontWeight: 'bold',
   },
 
   // Top Header Bar
   topHeader: {
-    overflow: 'hidden',
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#2e7d32',
+    backgroundColor: '#f4f1ea',
     paddingHorizontal: 14,
-    paddingVertical: 12,
-    gap: 10,
+    paddingTop: 12,
+    paddingBottom: 6,
+    gap: 8,
   },
   logoBadge: {
-    boxShadow: '0 8px 20px rgba(30, 110, 60, 0.22)',
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#ffffff',
-    justifyContent: 'center',
+    width: 44,
+    height: 44,
+    borderRadius: 15,
+    backgroundColor: '#1f8a4c',
     alignItems: 'center',
+    justifyContent: 'center',
+    borderBottomWidth: 3,
+    borderBottomColor: '#15693a',
   },
   logoEmoji: { fontSize: 20 },
   searchPill: {
-    boxShadow: '0 6px 18px rgba(34, 94, 52, 0.10)',
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#ffffff',
+    borderWidth: 1.5,
+    borderColor: '#e2ddd0',
     borderRadius: 22,
     paddingHorizontal: 12,
-    height: 40,
+    height: 44,
   },
   searchIcon: { fontSize: 14, marginRight: 6 },
-  searchInput: { flex: 1, fontSize: 13, color: '#1f2937', outlineStyle: 'none' },
+  searchInput: { flex: 1, fontSize: 13, color: '#1d2a22', outlineStyle: 'none' },
   headerIconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: 'rgba(255,255,255,0.92)',
-    justifyContent: 'center',
+    width: 44,
+    height: 44,
+    borderRadius: 15,
+    backgroundColor: '#ffffff',
+    borderWidth: 1.5,
+    borderColor: '#e2ddd0',
     alignItems: 'center',
+    justifyContent: 'center',
   },
   headerIconText: { fontSize: 16 },
 
-  scrollContent: { padding: 14, paddingBottom: 28, gap: 14 },
+  scrollContent: { padding: 14, paddingBottom: 28, gap: 12 },
 
   // Hero Banner
   heroBanner: {
@@ -967,7 +1037,7 @@ const f = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  heroAvatarText: { color: '#2e7d32', fontSize: 20, fontWeight: 'bold' },
+  heroAvatarText: { color: '#15693a', fontSize: 20, fontWeight: 'bold' },
   heroStatsRow: { flexDirection: 'row', gap: 8 },
   heroStatPill: {
     borderColor: 'rgba(255,255,255,0.35)',
@@ -982,9 +1052,48 @@ const f = StyleSheet.create({
   heroStatVal: { color: '#ffffff', fontSize: 12, fontWeight: 'bold', marginTop: 2 },
 
   // 4-Column Icon Grid
+  greetRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  greetAvatar: { width: 50, height: 50, borderRadius: 17, backgroundColor: '#1f8a4c', alignItems: 'center', justifyContent: 'center', borderBottomWidth: 3, borderBottomColor: '#15693a' },
+  greetAvatarText: { color: '#ffffff', fontSize: 22, fontWeight: '800' },
+  greetSub: { fontSize: 12, color: '#4d5a52' },
+  greetName: { fontSize: 20, fontWeight: '800', color: '#1d2a22', marginTop: 1 },
+  gapChip: { backgroundColor: '#e3f4e6', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 },
+  gapChipText: { color: '#15693a', fontSize: 12, fontWeight: '700' },
+  kpiRow: { flexDirection: 'row', gap: 10 },
+  ringCard: { flex: 1.1, backgroundColor: '#ffffff', borderRadius: 26, borderWidth: 1.5, borderColor: '#e2ddd0', padding: 12, alignItems: 'center', gap: 6, boxShadow: '0 4px 14px rgba(29, 42, 34, 0.06)' },
+  ringBox: { width: 112, height: 112, alignItems: 'center', justifyContent: 'center' },
+  ringCenter: { position: 'absolute', alignItems: 'center', justifyContent: 'center', flexDirection: 'row' },
+  ringValue: { fontSize: 30, fontWeight: '800', color: '#1d2a22' },
+  ringUnit: { fontSize: 15, fontWeight: '700', color: '#4d5a52', marginLeft: 2, marginTop: 8 },
+  ringChip: { backgroundColor: '#e3f4e6', paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999 },
+  ringChipText: { color: '#15693a', fontSize: 11, fontWeight: '700' },
+  kpiCol: { flex: 1, gap: 10 },
+  kpiCard: { flex: 1, backgroundColor: '#ffffff', borderRadius: 22, borderWidth: 1.5, borderColor: '#e2ddd0', paddingHorizontal: 14, paddingVertical: 10, justifyContent: 'center', boxShadow: '0 4px 14px rgba(29, 42, 34, 0.06)' },
+  kpiLabel: { fontSize: 12, color: '#4d5a52', fontWeight: '600' },
+  kpiLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  kpiValue: { fontSize: 24, fontWeight: '800', color: '#1d2a22' },
+  kpiIcon: { fontSize: 22 },
+  kpiHint: { fontSize: 11, color: '#4d5a52' },
+  statChipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  statChip: { backgroundColor: '#ffffff', borderWidth: 1.5, borderColor: '#e2ddd0', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  statChipText: { fontSize: 12, color: '#1d2a22', fontWeight: '600' },
+  heroBtn: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#1f8a4c', borderRadius: 28, paddingHorizontal: 18, paddingVertical: 16, borderBottomWidth: 5, borderBottomColor: '#15693a', boxShadow: '0 8px 20px rgba(31, 138, 76, 0.28)' },
+  heroBtnIcon: { width: 62, height: 62, borderRadius: 20, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center' },
+  heroBtnTitle: { color: '#ffffff', fontSize: 24, fontWeight: '800' },
+  heroBtnSub: { color: '#ffffff', fontSize: 13, marginTop: 2, opacity: 0.95 },
+  heroBtnChevron: { color: '#ffffff', fontSize: 36, fontWeight: '700', marginRight: 2 },
+  tileGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  tile: { width: '48.5%', minHeight: 96, borderRadius: 24, padding: 12, justifyContent: 'space-between', borderBottomWidth: 4 },
+  tileIcon: { width: 42, height: 42, borderRadius: 14, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center' },
+  tileLabel: { color: '#ffffff', fontSize: 16, fontWeight: '700', marginTop: 8 },
+  wideRow: { flexDirection: 'row', gap: 10 },
+  wideTile: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#ffffff', borderRadius: 20, borderWidth: 1.5, borderColor: '#e2ddd0', paddingHorizontal: 14, paddingVertical: 14, minHeight: 60 },
+  wideTileActive: { borderColor: '#1f8a4c', borderWidth: 2.5 },
+  wideLabel: { flex: 1, fontSize: 14, fontWeight: '700', color: '#1d2a22' },
+
   gridCard: {
     boxShadow: '0 6px 18px rgba(34, 94, 52, 0.10)',
-    borderColor: '#e3f1da',
+    borderColor: '#e2ddd0',
     borderWidth: 1,
     backgroundColor: '#ffffff',
     borderRadius: 26,
@@ -1014,19 +1123,19 @@ const f = StyleSheet.create({
   // Section Divider
   sectionDividerRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 2 },
   dividerLine: { borderRadius: 1, flex: 1, height: 2, backgroundColor: '#d5ebc6' },
-  sectionDividerText: { overflow: 'hidden', borderRadius: 999, paddingVertical: 5, paddingHorizontal: 14, backgroundColor: '#e2f4d3', fontSize: 13, fontWeight: 'bold', color: '#2e7d32' },
+  sectionDividerText: { overflow: 'hidden', borderRadius: 999, paddingVertical: 5, paddingHorizontal: 14, backgroundColor: '#e2f4d3', fontSize: 13, fontWeight: 'bold', color: '#15693a' },
 
   // Cards
   card: {
     boxShadow: '0 6px 18px rgba(34, 94, 52, 0.10)',
-    borderColor: '#e3f1da',
+    borderColor: '#e2ddd0',
     borderWidth: 1,
     backgroundColor: '#ffffff',
     borderRadius: 22,
     padding: 16,
   },
   cardHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
-  cardTitle: { fontSize: 15, fontWeight: 'bold', color: '#1b5e20', marginBottom: 8 },
+  cardTitle: { fontSize: 15, fontWeight: 'bold', color: '#1d2a22', marginBottom: 8 },
   inputCaption: { fontSize: 12, color: '#4b5563', fontWeight: '600', marginBottom: 6 },
 
   liveBadge: {
@@ -1040,7 +1149,7 @@ const f = StyleSheet.create({
     borderColor: '#bbf7d0',
   },
   liveDot: { width: 8, height: 8, borderRadius: 4, marginRight: 6 },
-  liveBadgeText: { fontSize: 11, color: '#166534', fontWeight: 'bold' },
+  liveBadgeText: { fontSize: 11, color: '#15693a', fontWeight: 'bold' },
 
   moistureRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   customInput: {
@@ -1056,7 +1165,7 @@ const f = StyleSheet.create({
   saveMoistureBtn: {
     borderBottomColor: '#1f7a41',
     borderBottomWidth: 4,
-    backgroundColor: '#2f9e58',
+    backgroundColor: '#1f8a4c',
     height: 44,
     paddingHorizontal: 18,
     borderRadius: 16,
@@ -1068,7 +1177,7 @@ const f = StyleSheet.create({
   // Videos
   videoPlayerBox: {
     overflow: 'hidden',
-    backgroundColor: '#2e7d32',
+    backgroundColor: '#1f8a4c',
     borderRadius: 20,
     padding: 16,
     alignItems: 'center',
@@ -1077,7 +1186,7 @@ const f = StyleSheet.create({
   videoPlayingTitle: { color: '#ffffff', fontSize: 14, fontWeight: 'bold', textAlign: 'center', marginTop: 6 },
   videoPlayingSub: { color: '#e8f5e9', fontSize: 11, textAlign: 'center', marginTop: 4 },
   playBtn: { backgroundColor: '#ffffff', paddingVertical: 7, paddingHorizontal: 18, borderRadius: 20, marginTop: 10 },
-  playBtnText: { color: '#2e7d32', fontWeight: 'bold', fontSize: 12 },
+  playBtnText: { color: '#15693a', fontWeight: 'bold', fontSize: 12 },
   videoContactInfo: { color: '#6b7280', fontSize: 10, textAlign: 'center', marginBottom: 10 },
 
   videoGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
@@ -1087,26 +1196,26 @@ const f = StyleSheet.create({
     borderRadius: 18,
     padding: 10,
     borderWidth: 1,
-    borderColor: '#e3f1da',
+    borderColor: '#e2ddd0',
   },
   videoMiniCardActive: { backgroundColor: '#e8f5e9', borderColor: '#4caf50', borderWidth: 1.5 },
   videoMiniTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
-  videoMiniDur: { fontSize: 10, color: '#2e7d32', fontWeight: 'bold', backgroundColor: '#e8f5e9', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 8 },
+  videoMiniDur: { fontSize: 10, color: '#15693a', fontWeight: 'bold', backgroundColor: '#e8f5e9', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 8 },
   videoMiniTitle: { fontSize: 12, fontWeight: 'bold', color: '#1f2937' },
   videoMiniDesc: { fontSize: 10, color: '#6b7280', marginTop: 3 },
 
   // Annual
   monthChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, backgroundColor: '#e8f5e9', borderWidth: 1, borderColor: '#c8e6c9' },
-  monthChipActive: { backgroundColor: '#2e7d32', borderColor: '#2e7d32' },
-  monthChipText: { fontSize: 12, color: '#2e7d32', fontWeight: '600' },
-  voiceBtn: { borderBottomColor: '#1f7a41', borderBottomWidth: 4, backgroundColor: '#2f9e58', paddingHorizontal: 14, height: 44, borderRadius: 16, justifyContent: 'center', alignItems: 'center' },
+  monthChipActive: { backgroundColor: '#1f8a4c', borderColor: '#2e7d32' },
+  monthChipText: { fontSize: 12, color: '#15693a', fontWeight: '600' },
+  voiceBtn: { borderBottomColor: '#1f7a41', borderBottomWidth: 4, backgroundColor: '#1f8a4c', paddingHorizontal: 14, height: 44, borderRadius: 16, justifyContent: 'center', alignItems: 'center' },
   voiceBtnText: { color: '#ffffff', fontSize: 12, fontWeight: 'bold' },
-  primaryFullBtn: { borderBottomColor: '#1f7a41', borderBottomWidth: 4, backgroundColor: '#2f9e58', paddingVertical: 12, borderRadius: 999, alignItems: 'center', marginTop: 12 },
+  primaryFullBtn: { borderBottomColor: '#1f7a41', borderBottomWidth: 4, backgroundColor: '#1f8a4c', paddingVertical: 12, borderRadius: 999, alignItems: 'center', marginTop: 12 },
   primaryFullBtnText: { color: '#ffffff', fontWeight: 'bold', fontSize: 14 },
   planCardItem: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#f9fbe7', padding: 10, borderRadius: 18, borderWidth: 1, borderColor: '#dce775' },
-  planMonthBadge: { backgroundColor: '#2e7d32', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 },
+  planMonthBadge: { backgroundColor: '#1f8a4c', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 },
   planMonthText: { color: '#ffffff', fontSize: 11, fontWeight: 'bold' },
-  planCropName: { fontSize: 13, fontWeight: 'bold', color: '#1b5e20' },
+  planCropName: { fontSize: 13, fontWeight: 'bold', color: '#1d2a22' },
   planStatusText: { fontSize: 10, color: '#6b7280', marginTop: 2 },
   emptyText: { fontSize: 12, color: '#9ca3af', textAlign: 'center', marginVertical: 12 },
 
@@ -1114,29 +1223,29 @@ const f = StyleSheet.create({
   communityGrid: { flexDirection: 'row', gap: 8 },
   communityStatBox: { flex: 1, backgroundColor: '#f1f8e9', padding: 10, borderRadius: 18, alignItems: 'center', borderWidth: 1, borderColor: '#c8e6c9' },
   communityStatIcon: { fontSize: 22, marginBottom: 4 },
-  communityStatNum: { fontSize: 14, fontWeight: 'bold', color: '#1b5e20' },
+  communityStatNum: { fontSize: 14, fontWeight: 'bold', color: '#1d2a22' },
   communityStatLabel: { fontSize: 10, color: '#4b5563', marginTop: 2, textAlign: 'center' },
   priceRow: { gap: 8 },
   priceCard: { backgroundColor: '#f9fbe7', padding: 12, borderRadius: 16, borderLeftWidth: 4, borderLeftColor: '#2e7d32' },
   priceLabel: { fontSize: 12, color: '#4b5563' },
-  priceValue: { fontSize: 18, fontWeight: 'bold', color: '#1b5e20', marginTop: 2 },
+  priceValue: { fontSize: 18, fontWeight: 'bold', color: '#1d2a22', marginTop: 2 },
   priceUnit: { fontSize: 12, fontWeight: 'normal', color: '#6b7280' },
   aiPriceButton: { backgroundColor: '#e8f5e9', borderColor: '#a5d6a7', borderWidth: 1, borderRadius: 10, paddingVertical: 10, alignItems: 'center', marginTop: 10 },
-  aiPriceButtonText: { color: '#1b5e20', fontSize: 12, fontWeight: 'bold' },
+  aiPriceButtonText: { color: '#1d2a22', fontSize: 12, fontWeight: 'bold' },
   weatherSummary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#f9fbe7', borderRadius: 18, padding: 12 },
   weatherCaption: { fontSize: 11, color: '#6b7280' },
-  weatherTemperature: { fontSize: 22, fontWeight: 'bold', color: '#1b5e20', marginTop: 2 },
+  weatherTemperature: { fontSize: 22, fontWeight: 'bold', color: '#1d2a22', marginTop: 2 },
   weatherAdvice: { backgroundColor: '#e8f5e9', borderRadius: 10, padding: 10 },
-  weatherAdviceTitle: { fontSize: 10, color: '#2e7d32', fontWeight: 'bold' },
-  weatherAdviceText: { fontSize: 12, color: '#1b5e20', fontWeight: 'bold', marginTop: 2 },
+  weatherAdviceTitle: { fontSize: 10, color: '#15693a', fontWeight: 'bold' },
+  weatherAdviceText: { fontSize: 12, color: '#1d2a22', fontWeight: 'bold', marginTop: 2 },
   forecastRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
   forecastDay: { flex: 1, alignItems: 'center', backgroundColor: '#f9fafb', borderRadius: 18, paddingVertical: 8, borderWidth: 1, borderColor: '#e5e7eb' },
   forecastDayTitle: { fontSize: 10, color: '#374151', fontWeight: 'bold' },
-  forecastTemperature: { fontSize: 11, color: '#1b5e20', fontWeight: 'bold', marginTop: 4 },
+  forecastTemperature: { fontSize: 11, color: '#1d2a22', fontWeight: 'bold', marginTop: 4 },
   forecastRain: { fontSize: 10, color: '#0284c7', marginTop: 2 },
   announcementCard: { backgroundColor: '#f9fbe7', borderRadius: 16, padding: 12, borderLeftWidth: 4, borderLeftColor: '#7cb342' },
   announcementMeta: { fontSize: 10, color: '#6b7280' },
-  announcementTitle: { fontSize: 13, color: '#1b5e20', fontWeight: 'bold', marginTop: 4 },
+  announcementTitle: { fontSize: 13, color: '#1d2a22', fontWeight: 'bold', marginTop: 4 },
   announcementText: { fontSize: 12, color: '#4b5563', marginTop: 3, lineHeight: 18 },
 
   // Timer
@@ -1158,19 +1267,19 @@ const f = StyleSheet.create({
   bottomNavIcon: { fontSize: 20, opacity: 0.55 },
   bottomNavActive: { opacity: 1 },
   bottomNavText: { fontSize: 10, color: '#6b7280', marginTop: 2, fontWeight: '600' },
-  bottomNavTextActive: { color: '#2e7d32', fontWeight: 'bold' },
+  bottomNavTextActive: { color: '#15693a', fontWeight: 'bold' },
 
   // Modal
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: 20 },
   modalCard: { boxShadow: '0 18px 44px rgba(10, 50, 25, 0.28)', width: '90%', maxWidth: 420, backgroundColor: '#ffffff', borderRadius: 28, padding: 20, alignItems: 'center',},
-  modalAvatarCircle: { borderColor: '#d9f5c4', borderWidth: 4, width: 64, height: 64, borderRadius: 32, backgroundColor: '#2e7d32', justifyContent: 'center', alignItems: 'center', marginBottom: 8 },
+  modalAvatarCircle: { borderColor: '#d9f5c4', borderWidth: 4, width: 64, height: 64, borderRadius: 32, backgroundColor: '#1f8a4c', justifyContent: 'center', alignItems: 'center', marginBottom: 8 },
   modalAvatarText: { color: '#ffffff', fontSize: 28, fontWeight: 'bold' },
-  modalFarmerName: { fontSize: 18, fontWeight: 'bold', color: '#1b5e20' },
+  modalFarmerName: { fontSize: 18, fontWeight: 'bold', color: '#1d2a22' },
   modalFarmerId: { fontSize: 12, color: '#6b7280', marginTop: 2 },
   modalDivider: { width: '100%', height: 1, backgroundColor: '#e5e7eb', marginVertical: 14 },
   infoRow: { flexDirection: 'row', justifyContent: 'space-between', width: '100%', paddingVertical: 6 },
   infoLabel: { fontSize: 13, color: '#4b5563' },
   infoValue: { fontSize: 13, color: '#111827', fontWeight: 'bold' },
-  closeModalBtn: { borderBottomColor: '#1f7a41', borderBottomWidth: 4, backgroundColor: '#2f9e58', width: '100%', paddingVertical: 11, borderRadius: 999, alignItems: 'center', marginTop: 18 },
+  closeModalBtn: { borderBottomColor: '#1f7a41', borderBottomWidth: 4, backgroundColor: '#1f8a4c', width: '100%', paddingVertical: 11, borderRadius: 999, alignItems: 'center', marginTop: 18 },
   closeModalText: { color: '#ffffff', fontWeight: 'bold', fontSize: 14 },
 });

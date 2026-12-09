@@ -3,6 +3,7 @@
 // เบาเครื่อง: ใช้ค่า Animated ตัวเดียวต่อปุ่ม และใช้ native driver บนมือถือ
 import { forwardRef, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Platform, Pressable, StyleSheet } from 'react-native';
+import { mapStyle, useThemeMode } from './theme';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -25,9 +26,11 @@ AccessibilityInfo.isReduceMotionEnabled()
   .catch((error) => console.warn('Unable to read reduce motion setting:', error));
 
 export const TouchableOpacity = forwardRef(function TouchableOpacity(
-  { style, onPressIn, onPressOut, onLayout, activeOpacity, disabled, children, ...props },
+  { style: rawStyle, onPressIn, onPressOut, onLayout, activeOpacity, disabled, children, ...props },
   ref
 ) {
+  const dark = useThemeMode() === 'dark';
+  const style = dark ? mapStyle(rawStyle) : rawStyle;
   const [press] = useState(() => new Animated.Value(0));
   // ระยะที่ปุ่มจะยุบ (ปรับตามขนาดปุ่มเมื่อวัดขนาดได้) เก็บเป็น Animated เพื่อไม่ต้อง render ใหม่
   const [squash] = useState(() => new Animated.Value(reduceMotion ? 0 : 0.04));
