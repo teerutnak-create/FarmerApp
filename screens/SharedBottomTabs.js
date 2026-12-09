@@ -3,13 +3,19 @@ import {
   StyleSheet,
   Alert,
   Platform,
+  Image,
 } from 'react-native';
 import { View, ScrollView, Switch } from '../components/ui/Primitives';
 import { TouchableOpacity } from '../components/ui/Touch';
 import { setThemeMode, useThemeMode } from '../components/ui/theme';
 import { Text, TextInput } from '../components/ui/Typography';
-import { requestAssistant } from '../lib/assistantApi';
+import { requestAssistant, requestGeneratedImage } from '../lib/assistantApi';
 import { playSpeech } from '../lib/speechPlayback';
+import OfficialMarketWeatherCards from '../components/OfficialMarketWeatherCards';
+import useOfficialDashboardData from '../hooks/useOfficialDashboardData';
+import {
+  shouldRemindForDate,
+} from '../lib/dailyLogReminderLogic';
 import {
   getLargeTextMode,
   initLargeTextMode,
@@ -17,8 +23,13 @@ import {
   subscribeLargeTextMode,
 } from '../utils/largeTextMode';
 
+const isImageRequest = (text) =>
+  /สร้างรูป|วาดรูป|generate (an? )?image|create (an? )?image|draw (an? )?picture|รูปภาพประกอบ/i.test(
+    String(text || '')
+  );
+
 // 🟢 1. แถบเมนูด้านล่าง (ใช้ร่วมกันทั้ง 2 ฝั่ง)
-export function SharedBottomNav({ activeTab, onSelectTab, unreadCount = 2, role = 'farmer' }) {
+export function SharedBottomNav({ activeTab, onSelectTab, unreadCount = 0, role = 'farmer' }) {
   const st = role === 'officer' ? officerSt : farmerSt;
   const tabs = [
     { key: 'home', icon: '🏠', label: 'หน้าหลัก' },
@@ -66,6 +77,8 @@ export function SharedTabContent({
   user,
   role = 'farmer',
   logs = [],
+  context = '',
+  reminderStatus = 'pending',
   onLogout,
   onOpenProfile,
 }) {
@@ -74,11 +87,19 @@ export function SharedTabContent({
   const accent = isOfficer ? '#0369a1' : '#2e7d32';
   const themeMode = useThemeMode();
   const [largeText, setLargeText] = useState(getLargeTextMode());
+  const dashboardData = useOfficialDashboardData(activeTab === 'notifications');
+  const [notificationNow, setNotificationNow] = useState(Date.now());
 
   useEffect(() => {
     initLargeTextMode();
     return subscribeLargeTextMode(setLargeText);
   }, []);
+
+  useEffect(() => {
+    if (activeTab !== 'notifications') return undefined;
+    const timer = setInterval(() => setNotificationNow(Date.now()), 60000);
+    return () => clearInterval(timer);
+  }, [activeTab]);
 
   const handleToggleLargeText = (value) => {
     setLargeText(value);
@@ -281,13 +302,32 @@ export function SharedTabContent({
     const controller = new AbortController();
     chatRequestRef.current = controller;
     try {
+      if (isImageRequest(textToSend)) {
+        const image = await requestGeneratedImage(textToSend, controller.signal);
+        setMessages((current) => [
+          ...current,
+          {
+            id: `${Date.now()}-assistant-image`,
+            sender: 'ผู้ช่วย AI',
+            isMe: false,
+            role: 'assistant',
+            text: 'สร้างรูปตามคำขอแล้ว',
+            imageUrl: `data:${image.mimeType};base64,${image.base64}`,
+            time: `${String(new Date().getHours()).padStart(2, '0')}:${String(
+              new Date().getMinutes()
+            ).padStart(2, '0')}`,
+          },
+        ]);
+        return;
+      }
+
       const history = messages
         .filter((message) => message.id !== 'welcome' && !message.failed && !message.isError)
         .filter((message) => message.role)
         .map((message) => ({ role: message.role, content: message.text }));
       const reply = await requestAssistant(
         [...history, { role: 'user', content: textToSend }],
-        '',
+        context,
         controller.signal
       );
       const replyTime = new Date();
@@ -394,6 +434,14 @@ export function SharedTabContent({
               >
                 {m.text}
               </Text>
+              {m.imageUrl ? (
+                <Image
+                  source={{ uri: m.imageUrl }}
+                  style={st.chatGeneratedImage}
+                  resizeMode="contain"
+                  accessibilityLabel="รูปภาพที่ผู้ช่วย AI สร้าง"
+                />
+              ) : null}
               {!m.isMe && !m.isError && m.role === 'assistant' && (
                 <TouchableOpacity
                   style={st.chatSpeakButton}
@@ -469,18 +517,118 @@ export function SharedTabContent({
 
   // --- แท็บ 2: แจ้งเตือน ---
   if (activeTab === 'notifications') {
-    const alerts =
-      role === 'farmer'
-        ? [
-            { id: '1', icon: '🌧️', title: 'แจ้งเตือนสภาพอากาศ', desc: 'วันเสาร์มีโอกาสฝนตก 60% ควรวางแผนการตากข้าว', time: '10 นาทีที่แล้ว', bg: '#e0f2fe' },
-            { id: '2', icon: '💧', title: 'เตือนวัดความชื้นข้าวเปลือก', desc: 'อย่าลืมบันทึกค่าความชื้นประจำวันเพื่อรักษาคุณภาพ GAP', time: '2 ชั่วโมงที่แล้ว', bg: '#e8f5e9' },
-            { id: '3', icon: '🛡️', title: 'สถานะใบรับรอง GAP', desc: 'ใบรับรองของคุณยังใช้งานได้ (หมดอายุ 12/2026)', time: 'เมื่อวาน', bg: '#fffde7' },
-          ]
-        : [
-            { id: '1', icon: '📝', title: 'มีการบันทึกกิจกรรมใหม่', desc: `มีบันทึกในระบบทั้งหมด ${logs?.length || 0} รายการ กดซิงก์เพื่อตรวจสอบล่าสุด`, time: 'เมื่อสักครู่', bg: '#cffafe' },
-            { id: '2', icon: '📍', title: 'นัดหมายลงตรวจแปลง', desc: 'แปลง ต.ผักไหม รอการยืนยันพิกัด GPS และตรวจประเมิน GAP', time: '1 ชั่วโมงที่แล้ว', bg: '#e0f2fe' },
-            { id: '3', icon: '🔬', title: 'ระบบ AI สแกนโรคข้าวพร้อมใช้งาน', desc: 'อัปเดตโมเดลเวอร์ชันล่าสุด แยกแยะใบข้าวและสิ่งแปลกปลอมแม่นยำ 98%', time: 'วันนี้', bg: '#ede9fe' },
-          ];
+    const today = new Date(notificationNow);
+    const alerts = [];
+    if (role === 'farmer') {
+      const forecast = dashboardData?.weather?.forecasts?.[0];
+      if (forecast) {
+        alerts.push({
+          id: 'weather-live',
+          icon: '🌦️',
+          title: 'พยากรณ์อากาศจากกรมอุตุนิยมวิทยา',
+          desc: `${forecast.summary || 'พยากรณ์อากาศ'} สูงสุด ${forecast.maximumTemperature}°C ต่ำสุด ${forecast.minimumTemperature}°C${forecast.rainProbability === null ? '' : ` • โอกาสฝน ${forecast.rainProbability}%`} • จ.${dashboardData.weather.province}`,
+          time: `ปรับปรุง ${dashboardData.weather.updatedAt}`,
+          bg: '#e0f2fe',
+        });
+      } else {
+        alerts.push({
+          id: 'weather-demo',
+          icon: '🌧️',
+          title: 'แจ้งเตือนสภาพอากาศ • ข้อมูลสาธิต',
+          desc: 'ตัวอย่างพยากรณ์ฝน 60% เท่านั้น ไม่ใช่ข้อมูลปัจจุบัน',
+          time: 'ข้อมูลสาธิต',
+          bg: '#e0f2fe',
+        });
+      }
+
+      if (shouldRemindForDate(logs, today)) {
+        alerts.push({
+          id: 'daily-log-reminder',
+          icon: '📝',
+          title: today.getHours() >= 17
+            ? 'ยังไม่พบบันทึกกิจกรรมประจำวัน'
+            : 'เตือนบันทึกกิจกรรมเวลา 17:00',
+          desc: 'มีแผนปลูกข้าวในเดือนนี้ และยังไม่มีบันทึกกิจกรรมประจำวันที่ตรงกับวันนี้',
+          time: 'วันนี้ • 17:00',
+          bg: '#e8f5e9',
+        });
+      }
+
+      if (reminderStatus === 'permission-denied') {
+        alerts.push({
+          id: 'daily-log-permission',
+          icon: '🔔',
+          title: 'ยังไม่ได้อนุญาตการแจ้งเตือนบนอุปกรณ์',
+          desc: 'เปิดสิทธิ์การแจ้งเตือนของ FarmerApp ในการตั้งค่าอุปกรณ์ เพื่อรับเตือนเวลา 17:00',
+          time: 'ต้องดำเนินการ',
+          bg: '#fff7ed',
+        });
+      } else if (reminderStatus === 'unsupported') {
+        alerts.push({
+          id: 'daily-log-web',
+          icon: '📱',
+          title: 'การเตือนเวลา 17:00 ใช้ได้บนแอปมือถือ',
+          desc: 'เว็บเบราว์เซอร์ที่ปิดอยู่ไม่สามารถรับ local notification ได้',
+          time: 'ข้อมูลแพลตฟอร์ม',
+          bg: '#fff7ed',
+        });
+      } else if (reminderStatus === 'error') {
+        alerts.push({
+          id: 'daily-log-error',
+          icon: '⚠️',
+          title: 'ตั้งเวลาแจ้งเตือนไม่สำเร็จ',
+          desc: 'ระบบยังไม่สามารถตั้งการเตือนบนอุปกรณ์ได้ กรุณาปิดแล้วเปิดแอปใหม่',
+          time: 'ตรวจสอบระบบ',
+          bg: '#fff7ed',
+        });
+      }
+
+      alerts.push(
+        {
+          id: 'moisture-demo',
+          icon: '💧',
+          title: 'เตือนวัดความชื้น • ข้อมูลสาธิต',
+          desc: 'รายการนี้เป็นตัวอย่าง ยังไม่มีแหล่งข้อมูลค่าความชื้นจริงในศูนย์แจ้งเตือน',
+          time: 'ข้อมูลสาธิต',
+          bg: '#e8f5e9',
+        },
+        {
+          id: 'gap-demo',
+          icon: '🛡️',
+          title: 'สถานะใบรับรอง GAP • ข้อมูลสาธิต',
+          desc: 'ยังไม่มีการเชื่อมต่อฐานข้อมูลใบรับรองจริง จึงห้ามใช้วันหมดอายุในตัวอย่างเป็นข้อมูลจริง',
+          time: 'ข้อมูลสาธิต',
+          bg: '#fffde7',
+        }
+      );
+    } else {
+      alerts.push(
+        {
+          id: 'officer-logs',
+          icon: '📝',
+          title: 'บันทึกฟาร์มที่บัญชีนี้อ่านได้',
+          desc: `พบข้อมูล ${logs?.length || 0} รายการตามสิทธิ์ของบัญชี`,
+          time: 'ข้อมูลในแอป',
+          bg: '#cffafe',
+        },
+        {
+          id: 'officer-visit-demo',
+          icon: '📍',
+          title: 'นัดหมายลงตรวจแปลง • ข้อมูลสาธิต',
+          desc: 'ยังไม่มีแหล่งนัดหมายจริงเชื่อมต่อกับระบบ',
+          time: 'ข้อมูลสาธิต',
+          bg: '#e0f2fe',
+        },
+        {
+          id: 'officer-ai-demo',
+          icon: '🔬',
+          title: 'สถานะระบบ AI • ข้อมูลสาธิต',
+          desc: 'ข้อความสถานะนี้เป็นตัวอย่าง ไม่ได้อ้างว่าโมเดลได้รับการอัปเดตหรือมีความแม่นยำ 98%',
+          time: 'ข้อมูลสาธิต',
+          bg: '#ede9fe',
+        }
+      );
+    }
 
     return (
       <ScrollView contentContainerStyle={st.scrollPad}>
@@ -507,35 +655,12 @@ export function SharedTabContent({
   if (activeTab === 'news') {
     return (
       <ScrollView contentContainerStyle={st.scrollPad}>
-        <View style={st.card}>
-          <Text style={[st.sectionTitle, { fontSize: fs(14) }]}>💰 ราคารับซื้อข้าวเปลือกหอมมะลิ (วันนี้)</Text>
-          <View style={st.priceBox}>
-            <Text style={[st.priceLabel, { fontSize: fs(12) }]}>ข้าวเปลือกแห้ง (ชื้นไม่เกิน 15%)</Text>
-            <Text style={[st.priceVal, { fontSize: fs(18) }]}>15,200 บาท/ตัน</Text>
-          </View>
-          <View style={[st.priceBox, { marginTop: 8 }]}>
-            <Text style={[st.priceLabel, { fontSize: fs(12) }]}>ข้าวเปลือกเกี่ยวสด (ชื้น 25%)</Text>
-            <Text style={[st.priceVal, { fontSize: fs(18) }]}>12,800 บาท/ตัน</Text>
-          </View>
-        </View>
-
-        <View style={st.card}>
-          <Text style={[st.sectionTitle, { fontSize: fs(14) }]}>🌤️ พยากรณ์อากาศ • ต.ผักไหม</Text>
-          <View style={st.weatherRow}>
-            <View>
-              <Text style={{ fontSize: 11, color: '#6b7280' }}>อุณหภูมิวันนี้</Text>
-              <Text style={{ fontSize: 22, fontWeight: 'bold', color: isOfficer ? '#0c4a6e' : '#1b5e20' }}>☀️ 29°C</Text>
-            </View>
-            <View style={st.weatherPill}>
-              <Text style={{ fontSize: 11, fontWeight: 'bold', color: accent }}>เหมาะแก่การตากข้าว</Text>
-            </View>
-          </View>
-        </View>
+        <OfficialMarketWeatherCards />
 
         <View style={st.card}>
           <Text style={[st.sectionTitle, { fontSize: fs(14) }]}>📣 ประกาศจากกลุ่มวิสาหกิจชุมชน</Text>
           <View style={st.announceBox}>
-            <Text style={{ fontSize: 10, color: '#6b7280' }}>ประธานกลุ่ม • 17 พ.ย. 2569</Text>
+            <Text style={{ fontSize: 10, color: '#92400e' }}>ข้อมูลสาธิต • ประธานกลุ่ม • 17 พ.ย. 2569</Text>
             <Text style={[st.alertTitle, { marginTop: 4, fontSize: fs(13) }]}>
               นัดสมาชิกนำตัวอย่างข้าวมาตรวจความชื้น
             </Text>
@@ -660,6 +785,7 @@ const farmerSt = StyleSheet.create({
   chatErrorText: { color: '#c62828' },
   chatSender: { fontSize: 10, fontWeight: 'bold', color: '#15693a', marginBottom: 2 },
   chatText: { fontSize: 13, color: '#1f2937' },
+  chatGeneratedImage: { width: 240, height: 240, maxWidth: '100%', borderRadius: 14, marginTop: 8, backgroundColor: '#eef2ee' },
   chatTime: { fontSize: 9, color: '#9ca3af', alignSelf: 'flex-end', marginTop: 4 },
   chatSpeakButton: { alignSelf: 'flex-start', marginTop: 7, paddingVertical: 5, paddingHorizontal: 8, borderRadius: 999, backgroundColor: '#e8f5e9' },
   chatSpeakButtonText: { color: '#1d2a22', fontSize: 12, fontWeight: '600' },

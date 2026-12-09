@@ -1,5 +1,15 @@
 import { getSensorContext } from '../lib/sensorContext.js';
 import { getWeatherContext } from '../lib/weatherContext.js';
+import {
+  getPublicResearchFailureMessage,
+  getResearchQuery,
+  isAgriculturalPriceQuery,
+  isNearbyPlaceQuery,
+  isRicePriceQuery,
+  isPriceQuestion,
+  searchPublicWeb,
+  shouldSearchPublicWeb,
+} from '../lib/webResearch.js';
 
 const PREFERRED_MODELS = [
   'gemini-3.5-flash-lite',
@@ -18,6 +28,11 @@ const SYSTEM = `คุณคือ "ผู้ช่วยเกษตรอั�
 - เมื่อต้องยกตัวอย่างช่องทางตามประเภท ให้ใช้ตัวอย่างสมมติ: โรคพืช/แมลง/สารเคมี — เจ้าหน้าที่ส่งเสริมการเกษตรประจำพื้นที่ (08X-XXX-1001); GAP — ผู้ประสานงาน GAP ของสำนักงานเกษตรอำเภอ (08X-XXX-1002); ข้าว/ปุ๋ย/น้ำ — เจ้าหน้าที่เกษตรประจำพื้นที่ (08X-XXX-1003); ปัญหาแอป — ผู้ดูแลแอปหรือกลุ่มวิสาหกิจ (08X-XXX-1004)
 - ระบุพื้นที่ติดต่อจากตำบล/อำเภอที่ผู้ใช้แจ้งหรือข้อมูลเกษตรกรที่ยืนยันแล้วเท่านั้น หากไม่มีข้อมูล ให้ระบุว่า "พื้นที่ตัวอย่าง: พื้นที่ของเกษตรกร" หรือถามตำบล/อำเภอ ห้ามเดาพื้นที่จริง
 - หากถูกถามหาเบอร์หรือช่องทางจริง ให้แจ้งว่าไม่มีข้อมูลยืนยันในระบบ และแนะนำให้ขอช่องทางจากสำนักงานหรือประกาศทางการของหน่วยงาน
+- หากมีข้อมูลค้นหาเว็บแนบมา ให้สรุปเนื้อหาและระบุแหล่งอ้างอิง URL ที่แนบมาอย่างชัดเจน ห้ามแต่งตัวเลขหรือแหล่งข่าวที่ไม่มีในบริบท
+- ห้ามตอบว่าสามารถเข้าชมเว็บแบบสดหรือสั่งงานเว็บไซต์แทนผู้ใช้ ถ้าข้อมูลค้นหาไม่มีให้บอกขอบเขตข้อมูลจริง
+- เมื่อสรุปราคาข้าว ต้องระบุพันธุ์ ความชื้น ช่วงเวลา แหล่งข่าว และวันที่ค้นหา ถ้าบริบทไม่มีราคา ยืนยันหรือไม่สามารถตอบได้ ห้ามเดาราคา
+- เมื่อแนะนำจุดรับซื้อ โรงสี ตลาด หรือจุดรับส่ง ให้ระบุว่าข้อมูลมาจากแผนที่ OpenStreetMap/แหล่งภายนอก ข้อมูลอาจล้าสมัย ต้องโทรหรือตรวจยืนยันก่อนเดินทาง
+- สำหรับคำถามแผนที่หรือการลงพื้นที่ ให้ใช้ข้อมูลบริบทแผนที่ที่แนบเท่านั้น; ระบุว่าระยะทางเป็นระยะเส้นตรงประมาณ ไม่ใช่ระยะถนนหรือเวลาจริง และให้ลิงก์เส้นทาง OpenStreetMap ที่แนบเท่านั้น
 - ห้ามแต่งตัวเลขหรือข้อมูลที่ไม่มั่นใจ ถ้าไม่รู้ให้บอกตรงๆ
 - เมื่อตอบเรื่องอุณหภูมิ สภาพฟ้า ฝน ลม แสงแดด หรือ UV ให้ใช้ข้อมูลพยากรณ์อากาศ Open-Meteo ที่แนบมาเท่านั้น และบอกว่าเป็นข้อมูลจากจุดอ้างอิงส่วนกลางของแอป ไม่ใช่ค่าจากเซนเซอร์หรือพิกัดเฉพาะแปลง
 - ห้ามใช้ค่าความชื้นจากพยากรณ์อากาศ ค่าความชื้น/ความชื้นดินให้อ้างอิงข้อมูลเซนเซอร์ ESP32 ที่แนบมาเท่านั้น หากไม่มีหรือเก่าให้แจ้งตามจริงและห้ามคาดเดา
@@ -32,6 +47,7 @@ const SYSTEM = `คุณคือ "ผู้ช่วยเกษตรอั�
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 export default async function handler(req, res) {
+  res.setHeader('X-FarmerApp-Assistant-Version', 'external-research-20261209');
   res.setHeader('Access-Control-Allow-Origin', process.env.ALLOWED_ORIGIN || '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
@@ -57,6 +73,20 @@ export default async function handler(req, res) {
   try {
     let sensorContext = '';
     let weatherContext = '';
+    let webResearchContext = '';
+    const suppliedContext = String(req.body?.context || '').trim();
+    const asksAboutOfficerMap =
+      /ยังไม่ได้ลง|ลงพื้นที่หรือยัง|พื้นที่ไหน|แปลงไหน|ระยะทาง|เดินทาง|แผนที่|ต้องไปที่ไหน|ไกลแค่ไหน|ใกล้ที่สุด|ใกล้ที่สุด/i.test(
+        String(messages[messages.length - 1]?.content || '')
+      ) && /ข้อมูลแผนที่การลงพื้นที่ของเจ้าหน้าที่/i.test(suppliedContext);
+    if (asksAboutOfficerMap) {
+      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+      return res.status(200).send(
+        'ข้อมูลแผนที่การลงพื้นที่ล่าสุด:\n' +
+        suppliedContext.replace(/^\n+/, '') +
+        '\n\nการเรียงลำดับด้านบนเริ่มจากระยะเส้นตรงที่สั้นที่สุดจากจุดกึ่งกลางแผนที่ และไม่ใช่ระยะถนนหรือเวลาขับจริง กรุณาเปิดลิงก์เส้นทางและตรวจเส้นทางจริงก่อนออกเดินทาง'
+      );
+    }
     const asksAboutWeather = messages.some((message) =>
       /อากาศ|พยากรณ์|อุณหภูมิ|ร้อน|หนาว|ฝน|แดด|แสงแดด|เมฆ|ลม|ฟ้าครึ้ม|ตากข้าว|ตากเมล็ด|รดน้ำ|ให้น้ำ|ชลประทาน|เตรียมดิน|ดำนา|ไถนา|พ่น|ฉีด|หว่าน|ปลูก|ปุ๋ย|เกี่ยว|เก็บเกี่ยว|weather|forecast|temperature|rain|sunlight|wind|uv/i.test(
         String(message.content || '')
@@ -71,6 +101,48 @@ export default async function handler(req, res) {
         weatherContext =
           '\n\nข้อมูลพยากรณ์อากาศ Open-Meteo: ดึงข้อมูลไม่ได้ในขณะนี้ ห้ามคาดเดาอุณหภูมิ ฝน ลม หรือแสงแดด';
       }
+    }
+
+    const researchQuery = getResearchQuery(messages);
+    const asksAboutWebResearch = shouldSearchPublicWeb(researchQuery);
+    if (asksAboutWebResearch) {
+      try {
+        webResearchContext = await searchPublicWeb(researchQuery, controller.signal);
+      } catch (webError) {
+        if (controller.signal.aborted) return;
+        console.error('Public web research failed:', webError);
+        webResearchContext = getPublicResearchFailureMessage(researchQuery);
+      }
+    }
+
+    const asksAboutAgriculturalPrice =
+      isAgriculturalPriceQuery(researchQuery) || isRicePriceQuery(researchQuery);
+    const asksAboutNearbyPlace = isNearbyPlaceQuery(researchQuery);
+    if (asksAboutNearbyPlace) {
+      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+      return res.status(200).send(
+        (webResearchContext
+          ? 'ข้อมูลสถานที่ที่พบจากแผนที่ภายนอก:\n' +
+            webResearchContext.replace(/^\n+/, '')
+          : 'ตอนนี้ค้นรายชื่อสถานที่ใกล้เคียงจากแผนที่ภายนอกไม่สำเร็จ กรุณาระบุตำบล อำเภอ และจังหวัด หรือชื่อหมู่บ้านให้ชัดเจนเพื่อค้นจุดที่ตรงขึ้น') +
+        '\n\nข้อมูลอาจล้าสมัย กรุณาโทรหรือตรวจยืนยันวันเปิดทำการและเงื่อนไขก่อนเดินทาง'
+      );
+    }
+
+    if (asksAboutAgriculturalPrice) {
+      if (webResearchContext) {
+        res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+        return res.status(200).send(webResearchContext.replace(/^\n+/, ''));
+      }
+      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+      return res.status(200).send(
+        'ตอนนี้ยังค้นหาราคาพืชผลที่มีตัวเลข วันที่ และแหล่งอ้างอิงได้ไม่สำเร็จ จึงไม่ขอเดาราคา กรุณาระบุชื่อพืชผลหรือพันธุ์ให้ชัดเจน'
+      );
+    }
+
+    if (isPriceQuestion(researchQuery) && /ข้อมูลราคาอ้างอิงจากกรมการค้าภายใน/.test(webResearchContext)) {
+      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+      return res.status(200).send(webResearchContext.replace(/^\n+/, ''));
     }
 
     const asksAboutMoisture = messages.some((message) =>
@@ -115,7 +187,8 @@ export default async function handler(req, res) {
               SYSTEM +
               String(context).slice(0, 3000) +
               weatherContext.slice(0, 3000) +
-              sensorContext.slice(0, 3000),
+              sensorContext.slice(0, 3000) +
+              webResearchContext.slice(0, 4000),
           }],
         },
         contents,

@@ -22,6 +22,8 @@ import PlotInfoScreen from './PlotInfoScreen';
 import YieldScreen from './YieldScreen';
 import AssistantScreen from './AssistantScreen';
 import { SharedBottomNav, SharedTabContent } from './SharedBottomTabs';
+import OfficialMarketWeatherCards from '../components/OfficialMarketWeatherCards';
+import { shouldRemindForDate } from '../lib/dailyLogReminderLogic';
 import { USERS as DEFAULT_USERS } from '../data/users';
 import ReadAloudLabel from '../components/ReadAloudLabel';
 import FloatingAssistantButton from '../components/FloatingAssistantButton';
@@ -73,7 +75,7 @@ const TILE_COLORS = {
   yield: ['#946a08', '#6d4e06'],
 };
 
-export default function FarmerScreen({ user, logs, onLog, onLogout }) {
+export default function FarmerScreen({ user, logs, reminderStatus, onLog, onLogout }) {
   const [recordMode, setRecordMode] = useState('daily');
   const [bottomTab, setBottomTab] = useState('home');
   const [showProfileModal, setShowProfileModal] = useState(false);
@@ -106,7 +108,10 @@ export default function FarmerScreen({ user, logs, onLog, onLogout }) {
 
   const [moisture, setMoisture] = useState('');
   const [isLiveMoisture, setIsLiveMoisture] = useState(true);
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(() => Date.now());
+  const reminderNow = new Date(now);
+  const unreadReminderCount =
+    reminderNow.getHours() >= 17 && shouldRemindForDate(logs, reminderNow) ? 1 : 0;
   const [page, setPage] = useState('home');
   const themeMode = useThemeMode();
   const ringTrack = useThemedColor('#e6e1d3', 'line');
@@ -412,6 +417,7 @@ export default function FarmerScreen({ user, logs, onLog, onLogout }) {
           user={user}
           role="farmer"
           logs={logs}
+          reminderStatus={reminderStatus}
           onLogout={handleLogout}
           onOpenProfile={() => setShowProfileModal(true)}
         />
@@ -747,7 +753,7 @@ export default function FarmerScreen({ user, logs, onLog, onLogout }) {
           {recordMode === 'community' && (
             <>
               <View style={f.card}>
-                <Text style={f.cardTitle}>📊 แดชบอร์ดรวมของกลุ่ม ต.ผักไหม</Text>
+                <Text style={f.cardTitle}>📊 แดชบอร์ดรวมของกลุ่ม ต.ผักไหม • ข้อมูลสาธิต</Text>
                 <View style={f.communityGrid}>
                   <View style={f.communityStatBox}>
                     <Text style={f.communityStatIcon}>🌾</Text>
@@ -767,52 +773,10 @@ export default function FarmerScreen({ user, logs, onLog, onLogout }) {
                 </View>
               </View>
 
-              <View style={f.card}>
-                <Text style={f.cardTitle}>💰 ราคารับซื้อข้าวเปลือกหอมมะลิ (วันนี้)</Text>
-                <View style={f.priceRow}>
-                  <View style={f.priceCard}>
-                    <Text style={f.priceLabel}>ข้าวเปลือกแห้ง (ชื้น ≤ 15%)</Text>
-                    <Text style={f.priceValue}>15,200 <Text style={f.priceUnit}>บาท/ตัน</Text></Text>
-                  </View>
-                  <View style={f.priceCard}>
-                    <Text style={f.priceLabel}>ข้าวเปลือกเกี่ยวสด (ชื้น 25%)</Text>
-                    <Text style={f.priceValue}>12,800 <Text style={f.priceUnit}>บาท/ตัน</Text></Text>
-                  </View>
-                </View>
-                <TouchableOpacity style={f.aiPriceButton} onPress={() => setPage('assistant')}>
-                  <Text style={f.aiPriceButtonText}>🤖 ถาม AI วิธีลดความชื้นข้าว</Text>
-                </TouchableOpacity>
-              </View>
+              <OfficialMarketWeatherCards onAskAI={() => setPage('assistant')} />
 
               <View style={f.card}>
-                <Text style={f.cardTitle}>🌤️ พยากรณ์อากาศ • ต.ผักไหม</Text>
-                <View style={f.weatherSummary}>
-                  <View>
-                    <Text style={f.weatherCaption}>อุณหภูมิโดยประมาณ</Text>
-                    <Text style={f.weatherTemperature}>☀️ 29°C</Text>
-                  </View>
-                  <View style={f.weatherAdvice}>
-                    <Text style={f.weatherAdviceTitle}>คำแนะนำ</Text>
-                    <Text style={f.weatherAdviceText}>เหมาะแก่การตากข้าว</Text>
-                  </View>
-                </View>
-                <View style={f.forecastRow}>
-                  {[
-                    { day: 'พฤ. 19 พ.ย.', temperature: '31° / 22°', rain: 'ฝน 10%' },
-                    { day: 'ศ. 20 พ.ย.', temperature: '30° / 22°', rain: 'ฝน 35%' },
-                    { day: 'ส. 21 พ.ย.', temperature: '29° / 21°', rain: 'ฝน 60%' },
-                  ].map((fc) => (
-                    <View key={fc.day} style={f.forecastDay}>
-                      <Text style={f.forecastDayTitle}>{fc.day}</Text>
-                      <Text style={f.forecastTemperature}>{fc.temperature}</Text>
-                      <Text style={f.forecastRain}>{fc.rain}</Text>
-                    </View>
-                  ))}
-                </View>
-              </View>
-
-              <View style={f.card}>
-                <Text style={f.cardTitle}>🗓️ ปฏิทินรอบการผลิตของกลุ่ม</Text>
+                <Text style={f.cardTitle}>🗓️ ปฏิทินรอบการผลิตของกลุ่ม • ข้อมูลสาธิต</Text>
                 <View style={{ flexDirection: 'row', gap: 6, marginTop: 4 }}>
                   {['เตรียมดิน', 'หว่าน', 'บำรุง', 'เก็บเกี่ยว'].map((stage, index) => (
                     <View
@@ -842,7 +806,7 @@ export default function FarmerScreen({ user, logs, onLog, onLogout }) {
               </View>
 
               <View style={f.card}>
-                <Text style={f.cardTitle}>📊 ภาพรวมการบันทึกและต้นทุน</Text>
+                <Text style={f.cardTitle}>📊 ภาพรวมการบันทึกและต้นทุน • ข้อมูลสาธิต</Text>
                 <View style={f.communityGrid}>
                   <View style={f.communityStatBox}>
                     <Text style={f.communityStatIcon}>📝</Text>
@@ -858,9 +822,9 @@ export default function FarmerScreen({ user, logs, onLog, onLogout }) {
               </View>
 
               <View style={f.card}>
-                <Text style={f.cardTitle}>📣 ประกาศจากกลุ่ม</Text>
+                <Text style={f.cardTitle}>📣 ประกาศจากกลุ่ม • ข้อมูลสาธิต</Text>
                 <View style={f.announcementCard}>
-                  <Text style={f.announcementMeta}>ประธานกลุ่ม • 17 พ.ย. 2569</Text>
+                  <Text style={f.announcementMeta}>ข้อมูลสาธิต • ประธานกลุ่ม • 17 พ.ย. 2569</Text>
                   <Text style={f.announcementTitle}>นัดสมาชิกนำตัวอย่างข้าวมาตรวจความชื้น</Text>
                   <Text style={f.announcementText}>วันศุกร์ เวลา 09.00 น. ณ ศาลากลุ่ม ก่อนวางแผนจำหน่ายผลผลิต</Text>
                 </View>
@@ -879,7 +843,7 @@ export default function FarmerScreen({ user, logs, onLog, onLogout }) {
             setRecordMode('daily');
           }
         }}
-        unreadCount={3}
+        unreadCount={unreadReminderCount}
       />
 
       {bottomTab !== 'chat' && (
