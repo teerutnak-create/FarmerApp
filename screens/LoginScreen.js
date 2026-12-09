@@ -4,7 +4,6 @@ import {
   Animated,
   Easing,
   View,
-  TouchableOpacity,
   StyleSheet,
   ScrollView,
   SafeAreaView,
@@ -12,6 +11,7 @@ import {
   Platform,
   useWindowDimensions,
 } from 'react-native';
+import { TouchableOpacity } from '../components/ui/Touch';
 import { FONT, Text, TextInput } from '../components/ui/Typography';
 import DateTimePickerModal from 'react-native-modal-datetime-picker';
 import { signIn, signUp } from '../services/localAuthService';

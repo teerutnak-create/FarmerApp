@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import {
   View,
-  TouchableOpacity,
   ScrollView,
   Alert,
   StyleSheet,
   SafeAreaView,
   StatusBar,
 } from 'react-native';
+import { TouchableOpacity } from '../components/ui/Touch';
 import { Text } from '../components/ui/Typography';
 import VoiceTextInput from './VoiceTextInput';
 import ReadAloudLabel from '../components/ReadAloudLabel';

@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   StyleSheet,
-  TouchableOpacity,
   View,
 } from 'react-native';
+import { TouchableOpacity } from './ui/Touch';
 import { Text } from './ui/Typography';
 
 const BUTTON_SIZE = 48;

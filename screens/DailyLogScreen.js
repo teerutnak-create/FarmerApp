@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
   View,
-  TouchableOpacity,
   Image,
   ScrollView,
   SafeAreaView,
@@ -11,6 +10,7 @@ import {
   Switch,
   Modal,
 } from 'react-native';
+import { TouchableOpacity } from '../components/ui/Touch';
 import { FONT, Text, TextInput } from '../components/ui/Typography';
 import * as ImagePicker from 'expo-image-picker';
 import ReadAloudLabel from '../components/ReadAloudLabel';

@@ -3,9 +3,9 @@ import {
   Alert,
   Platform,
   StyleSheet,
-  TouchableOpacity,
   View,
 } from 'react-native';
+import { TouchableOpacity } from '../components/ui/Touch';
 import { Text, TextInput } from '../components/ui/Typography';
 
 export default function VoiceTextInput({

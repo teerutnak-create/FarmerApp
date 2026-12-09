@@ -3,7 +3,8 @@
 // - SceneBackground: พื้นหลังเขียวอ่อน แสง ดาว และหิ่งห้อย
 // - IntroTitle / GlowCard / ShineButton: ชื่อแอป การ์ดฟอร์ม และปุ่ม
 import { useEffect, useState } from 'react';
-import { Animated, Easing, Platform, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
+import { TouchableOpacity } from './ui/Touch';
 import { FONT, Text } from './ui/Typography';
 import Svg, {
   Circle,

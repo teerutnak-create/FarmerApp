@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  TouchableOpacity,
   ScrollView,
   View,
   Alert,
@@ -10,6 +9,7 @@ import {
   Modal,
   Platform,
 } from 'react-native';
+import { TouchableOpacity } from '../components/ui/Touch';
 import { Text, TextInput } from '../components/ui/Typography';
 import { GRADIENTS, Gradient, HeaderDecor } from '../components/ui/Decor';
 import AsyncStorage from '@react-native-async-storage/async-storage';

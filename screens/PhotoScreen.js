@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   View,
-  TouchableOpacity,
   ScrollView,
   Image,
   Alert,
@@ -10,6 +9,7 @@ import {
   ActivityIndicator,
   Platform,
 } from 'react-native';
+import { TouchableOpacity } from '../components/ui/Touch';
 import { Text, TextInput } from '../components/ui/Typography';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';

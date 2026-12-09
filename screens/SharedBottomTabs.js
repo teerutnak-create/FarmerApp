@@ -1,13 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
-  TouchableOpacity,
   ScrollView,
   StyleSheet,
   Switch,
   Alert,
   Platform,
 } from 'react-native';
+import { TouchableOpacity } from '../components/ui/Touch';
 import { Text, TextInput } from '../components/ui/Typography';
 import { requestAssistant } from '../lib/assistantApi';
 import { playSpeech } from '../lib/speechPlayback';
