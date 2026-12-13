@@ -43,6 +43,66 @@ const TESTER_FARMER = {
   role: 'farmer',
 };
 
+// 🟢 เกณฑ์ GAP 5 หมวด และผลตรวจตัวอย่างของเกษตรกรแต่ละราย (ข้อมูลจำลองให้เห็นสถานะที่ต่างกัน)
+const GAP_TEMPLATE = [
+  { id: 1, title: '1. แหล่งน้ำสะอาด ไร้สารปนเปื้อน' },
+  { id: 2, title: '2. พื้นที่ปลูกไม่มีประวัติสารพิษตกค้าง' },
+  { id: 3, title: '3. วัตถุอันตรายจัดเก็บมิดชิด' },
+  { id: 4, title: '4. จัดการคุณภาพก่อนการเก็บเกี่ยว' },
+  { id: 5, title: '5. ภาชนะบรรจุและสถานที่พักสะอาด' },
+];
+
+const GAP_MOCK_RESULTS = {
+  // ผ่านครบ 5 หมวด
+  f001: { inspectedAt: '2026-11-28', passed: [1, 2, 3, 4, 5], notes: {} },
+  f002: { inspectedAt: '2026-11-25', passed: [1, 2, 3, 4, 5], notes: {} },
+  // ขาด 1 หมวด
+  f003: {
+    inspectedAt: '2026-12-02',
+    passed: [1, 2, 4, 5],
+    notes: { 3: 'เก็บขวดสารเคมีไว้ใต้ถุนบ้านรวมกับกระสอบเมล็ดพันธุ์ ยังไม่มีตู้ล็อกแยก นัดตรวจซ้ำ' },
+  },
+  // ตรวจไปบางส่วน
+  'FRM-TESTER-01': {
+    inspectedAt: '2026-12-09',
+    passed: [1, 5],
+    notes: {
+      2: 'รอผลวิเคราะห์ดินจากสถานีพัฒนาที่ดินศรีสะเกษ',
+      3: 'ยังไม่ได้ลงตรวจโรงเก็บ',
+      4: 'นัดตรวจอีกครั้งช่วงเก็บเกี่ยว',
+    },
+  },
+};
+
+// 🟢 บันทึกตัวอย่างของเกษตรกรทดลอง ให้สถานะความครบถ้วนต่างกัน
+// ลุงสมหมาย: ครบทั้งกิจกรรมและความชื้น | ป้าสมศรี: มีกิจกรรมแต่ยังไม่วัดความชื้น | ลุงบุญมี: ยังไม่ได้บันทึก
+const SAMPLE_FARMER_LOGS = [
+  { id: 'sample-f001-03', farmerId: 'f001', category: 'SENSOR', type: 'วัดความชื้น', time: '2026-12-11T01:30:00.000Z', plot: 'แปลง 1 (ข้าวหอมมะลิ 105)', moisture: 14.8, summary: 'วัดความชื้นเมล็ดหลังตาก 2 แดด (14.8%)', isSample: true },
+  { id: 'sample-f001-02', farmerId: 'f001', category: 'ACTIVITY', type: 'บันทึกกิจกรรมประจำวัน', time: '2026-12-09T00:45:00.000Z', plot: 'แปลง 1 (ข้าวหอมมะลิ 105)', activity: 'เก็บเกี่ยวด้วยรถเกี่ยวนวดข้าว', activityNote: 'ทำความสะอาดรถเกี่ยวก่อนลงแปลง กันข้าวพันธุ์อื่นปน', input: { notDone: true }, selfMade: { notDone: true }, water: { source: 'ระบายน้ำออกแล้ว' }, worker: 'จ้างรถเกี่ยว + แรงงานในครัวเรือน (2 คน)', summary: 'เก็บเกี่ยวข้าวหอมมะลิ 105', isSample: true },
+  { id: 'sample-f001-01', farmerId: 'f001', category: 'ACTIVITY', type: 'บันทึกกิจกรรมประจำวัน', time: '2026-12-02T01:00:00.000Z', plot: 'แปลง 1 (ข้าวหอมมะลิ 105)', activity: 'ตัดข้าวปนก่อนเกี่ยว', activityNote: 'เดินตัดข้าวเมล็ดแดงและข้าวพันธุ์ปนทั่วแปลง', input: { notDone: true }, selfMade: { notDone: true }, water: { source: 'น้ำในแปลงแห้ง' }, worker: 'แรงงานในครัวเรือน (2 คน)', summary: 'ตัดข้าวปน', isSample: true },
+  { id: 'sample-f002-02', farmerId: 'f002', category: 'ACTIVITY', type: 'บันทึกกิจกรรมประจำวัน', time: '2026-12-10T23:50:00.000Z', plot: 'แปลง 2 (ถั่วเหลือง)', activity: 'ให้น้ำถั่วเหลืองระยะออกดอก', activityNote: 'ปล่อยน้ำเข้าร่องแปลงจากสระ', input: { notDone: true }, selfMade: { notDone: true }, water: { source: 'สระน้ำในไร่นา' }, worker: 'แรงงานในครัวเรือน (1 คน)', summary: 'ให้น้ำถั่วเหลือง', isSample: true },
+  { id: 'sample-f002-01', farmerId: 'f002', category: 'ACTIVITY', type: 'บันทึกกิจกรรมประจำวัน', time: '2026-12-05T00:20:00.000Z', plot: 'แปลง 1 (ข้าวหอมมะลิ 105)', activity: 'ตากข้าวบนลานตากปูผ้าใบ', activityNote: 'กลับข้าววันละ 3 รอบ ยังไม่ได้วัดความชื้น', input: { notDone: true }, selfMade: { notDone: true }, water: { notDone: true }, worker: 'แรงงานในครัวเรือน (2 คน)', summary: 'ตากข้าวบนลานตาก', isSample: true },
+];
+
+const buildGapItems = (farmerId) => {
+  const mock = GAP_MOCK_RESULTS[farmerId];
+  return GAP_TEMPLATE.map((item) => ({
+    ...item,
+    checked: Boolean(mock?.passed.includes(item.id)),
+    note: mock ? mock.notes[item.id] || '' : 'ยังไม่ได้ลงตรวจ',
+  }));
+};
+
+const summarizeGap = (items, farmerId) => {
+  const passed = items.filter((item) => item.checked).length;
+  const total = items.length;
+  const inspectedAt = GAP_MOCK_RESULTS[farmerId]?.inspectedAt || null;
+  if (passed === total) return { passed, total, inspectedAt, label: `GAP ผ่าน ${passed}/${total}`, tone: 'ok' };
+  if (passed === 0) return { passed, total, inspectedAt, label: 'ยังไม่ตรวจ GAP', tone: 'none' };
+  if (total - passed === 1) return { passed, total, inspectedAt, label: `GAP ขาด 1 หมวด`, tone: 'warn' };
+  return { passed, total, inspectedAt, label: `GAP ตรวจแล้ว ${passed}/${total}`, tone: 'warn' };
+};
+
 const TESTER_10_DAYS_LOGS = [
   { id: 'tester-log-10', farmerId: 'FRM-TESTER-01', category: 'ACTIVITY', type: 'บันทึกกิจกรรมประจำวัน', date: '20/11/2569', time: '2026-11-20T08:30:00.000Z', plot: 'แปลง A1 (ข้าวหอมมะลิ 105)', activity: 'ตรวจเช็กความชื้นก่อนเก็บเกี่ยว', activityNote: 'เมล็ดข้าวสุกเหลืองสม่ำเสมอเกิน 85% พร้อมเก็บเกี่ยว', input: { notDone: true }, selfMade: { notDone: true }, water: { source: 'ระบายน้ำออกแห้งสนิทแล้ว' }, worker: 'แรงงานในครัวเรือน (2 คน)', moisture: 14.5, summary: 'ตรวจเช็กความชื้นก่อนเก็บเกี่ยว (14.5%)' },
   { id: 'tester-log-09', farmerId: 'FRM-TESTER-01', category: 'ACTIVITY', type: 'บันทึกกิจกรรมประจำวัน', date: '19/11/2569', time: '2026-11-19T08:15:00.000Z', plot: 'แปลง A1 (ข้าวหอมมะลิ 105)', activity: 'ตรวจแปลงและสุ่มตรวจโรคพืชด้วย AI', activityNote: 'ไม่พบอาการโรคไหม้และใบจุด ต้นข้าวสมบูรณ์', input: { notDone: true }, selfMade: { notDone: true }, water: { source: 'แปลงแห้งพร้อมเกี่ยว' }, worker: 'แรงงานในครัวเรือน (1 คน)', moisture: 15.2, summary: 'สุ่มตรวจโรคพืชด้วย AI ไม่พบโรค' },
@@ -273,6 +333,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
   const effectiveLogs = [
     ...(Array.isArray(logs) ? logs : []),
     ...TESTER_10_DAYS_LOGS,
+    ...SAMPLE_FARMER_LOGS,
   ];
 
   // States สำหรับ GIS & GPS
@@ -297,13 +358,10 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
   const [sensorLoading, setSensorLoading] = useState(false);
 
   // GAP Checklist
-  const [gapItems, setGapItems] = useState([
-    { id: 1, title: '1. แหล่งน้ำสะอาด ไร้สารปนเปื้อน', checked: true },
-    { id: 2, title: '2. พื้นที่ปลูกไม่มีประวัติสารพิษตกค้าง', checked: true },
-    { id: 3, title: '3. วัตถุอันตรายจัดเก็บมิดชิด', checked: true },
-    { id: 4, title: '4. จัดการคุณภาพก่อนการเก็บเกี่ยว', checked: true },
-    { id: 5, title: '5. ภาชนะบรรจุและสถานที่พักสะอาด', checked: true },
-  ]);
+  // GAP Checklist แยกตามเกษตรกรแต่ละราย (เริ่มจากผลตรวจตัวอย่าง แล้วเจ้าหน้าที่ปรับได้)
+  const [gapByFarmer, setGapByFarmer] = useState({});
+  const gapItemsFor = (farmerId) => gapByFarmer[farmerId] || buildGapItems(farmerId);
+  const gapItems = gapItemsFor(selectedFarmer?.id);
 
   const [lotId, setLotId] = useState('');
 
@@ -316,7 +374,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
         groupName: 'กลุ่มวิสาหกิจชุมชน ต.ผักไหม อ.ห้วยทับทัน จ.ศรีสะเกษ',
         farmers,
         logs: effectiveLogs,
-        gapItems,
+        gapFor: (farmerId) => summarizeGap(gapItemsFor(farmerId), farmerId),
       });
     } catch (error) {
       Alert.alert('ออก PDF ไม่สำเร็จ', error?.message || 'ลองใหม่อีกครั้ง');
@@ -587,7 +645,13 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
   };
 
   const toggleGap = (id) => {
-    setGapItems(gapItems.map((item) => (item.id === id ? { ...item, checked: !item.checked } : item)));
+    const farmerId = selectedFarmer?.id;
+    if (!farmerId) return;
+    setLotId('');
+    setGapByFarmer((current) => ({
+      ...current,
+      [farmerId]: gapItemsFor(farmerId).map((item) => (item.id === id ? { ...item, checked: !item.checked } : item)),
+    }));
   };
 
   const handleConnectBluetooth = async () => {
@@ -1077,6 +1141,19 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                           ]}>
                             {check.hasMoisture ? '✓ ความชื้น' : '✗ ขาดความชื้น'}
                           </Text>
+                          {(() => {
+                            const gap = summarizeGap(gapItemsFor(farmer.id), farmer.id);
+                            const tone = {
+                              ok: { bg: '#e0f2fe', fg: '#0369a1' },
+                              warn: { bg: '#fff7ed', fg: '#c2410c' },
+                              none: { bg: '#f1f5f9', fg: '#64748b' },
+                            }[gap.tone];
+                            return (
+                              <Text style={[o.checkBadge, { backgroundColor: tone.bg, color: tone.fg }]}>
+                                {gap.tone === 'ok' ? '✓ ' : ''}{gap.label}
+                              </Text>
+                            );
+                          })()}
                         </View>
 
                         {recentLogs.length > 0 && (
@@ -1230,6 +1307,12 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                       <Text style={o.minimalCardTitle}>📋 ประเมินมาตรฐาน GAP · คุณ{selectedFarmer?.name}</Text>
                       <Text style={[o.minimalCardSub, { marginBottom: 10 }]}>
                         เปิด/ปิดสวิตช์ตามผลการตรวจจริงในแปลง
+                        {(() => {
+                          const gap = summarizeGap(gapItems, selectedFarmer?.id);
+                          return gap.inspectedAt
+                            ? ` · ตรวจล่าสุด ${new Date(gap.inspectedAt).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' })} · ผ่าน ${gap.passed}/${gap.total} หมวด`
+                            : ' · ยังไม่เคยลงตรวจ';
+                        })()}
                       </Text>
 
                       {gapItems.map((item) => (
@@ -1241,9 +1324,16 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                             activeThumbColor="#ffffff"
                             thumbColor="#ffffff"
                           />
-                          <Text style={{ fontSize: 12, color: '#1e293b', flex: 1, marginLeft: 10, fontWeight: '500' }}>
-                            {item.title}
-                          </Text>
+                          <View style={{ flex: 1, marginLeft: 10 }}>
+                            <Text style={{ fontSize: 12, color: '#1e293b', fontWeight: '500' }}>
+                              {item.title}
+                            </Text>
+                            {!item.checked && item.note !== '' && (
+                              <Text style={{ fontSize: 11, color: '#c2410c', marginTop: 2 }}>
+                                ⚠️ {item.note}
+                              </Text>
+                            )}
+                          </View>
                         </View>
                       ))}
 
