@@ -23,6 +23,7 @@ import FarmerNetworkScreen from './FarmerNetworkScreen';
 import { SharedBottomNav, SharedTabContent } from './SharedBottomTabs';
 import FloatingAssistantButton from '../components/FloatingAssistantButton';
 import { buildOfficerMapContext } from '../lib/officerMapContext';
+import { exportOfficerReport } from '../lib/reportPdf';
 import {
   FARMER_LOCATIONS_KEY,
   FARMER_VISITS_KEY,
@@ -306,76 +307,19 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
 
   const [lotId, setLotId] = useState('');
 
-  // 🟢 ฟังก์ชันส่งออกรายงานบันทึกกิจกรรมเกษตรกรทุกคนเป็น PDF
-  const handleExportPDF = () => {
-    if (Platform.OS === 'web') {
-      const printWindow = window.open('', '_blank');
-      const farmers = usersForDisplay.filter((u) => u.role === 'farmer');
-
-      const htmlContent = `
-        <html>
-          <head>
-            <title>รายงานการบันทึกกิจกรรมเกษตรกร - ต.ผักไหม</title>
-            <style>
-              body { font-family: 'Sarabun', Tahoma, sans-serif; padding: 20px; color: #333; }
-              h1 { color: #1b5e20; text-align: center; margin-bottom: 5px; }
-              p.sub { text-align: center; color: #666; font-size: 14px; margin-top: 0; }
-              table { width: 100%; border-collapse: collapse; margin-top: 20px; }
-              th, td { border: 1px solid #ddd; padding: 10px; text-align: left; font-size: 13px; }
-              th { background-color: #2e7d32; color: white; }
-              tr:nth-child(even) { background-color: #f9f9f9; }
-              .header-info { margin-bottom: 20px; padding: 10px; background: #e8f5e9; border-radius: 5px; }
-            </style>
-          </head>
-          <body>
-            <h1>🌾 รายงานการบันทึกกิจกรรมประจำวันของเกษตรกร</h1>
-            <p class="sub">กลุ่มวิสาหกิจชุมชน ต.ผักไหม | ข้อมูล ณ วันที่ ${new Date().toLocaleDateString('th-TH')}</p>
-            
-            <div class="header-info">
-              <strong>ผู้ออกรายงาน:</strong> เจ้าหน้าที่สมศรี (OFF-2026-0089)<br/>
-              <strong>จำนวนเกษตรกรทั้งหมด:</strong> ${farmers.length} ราย | <strong>จำนวนบันทึกกิจกรรมรวม:</strong> ${logs ? logs.length : 0} รายการ
-            </div>
-
-            <table>
-              <thead>
-                <tr>
-                  <th>วันที่/เวลา</th>
-                  <th>รหัส/ชื่อเกษตรกร</th>
-                  <th>ประเภทบันทึก</th>
-                  <th>แปลง</th>
-                  <th>กิจกรรม</th>
-                  <th>ปัจจัยที่ใช้/หมายเหตุ</th>
-                  <th>ความชื้น (%)</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${logs && logs.length > 0 ? logs.map((l) => {
-                  const farmer = farmers.find((f) => f.id === l.farmerId);
-                  return `
-                    <tr>
-                      <td>${new Date(l.time).toLocaleString('th-TH')}</td>
-                      <td>${l.farmerId} - คุณ${farmer ? farmer.name : 'ไม่ระบุ'}</td>
-                      <td>${l.type || '-'}</td>
-                      <td>${l.plot || '-'}</td>
-                      <td>${l.activity || '-'}</td>
-                      <td>${l.activityNote || l.input?.type || l.summary || '-'}</td>
-                      <td>${l.moisture !== undefined ? l.moisture + '%' : '-'}</td>
-                    </tr>
-                  `;
-                }).join('') : '<tr><td colspan="7" style="text-align:center;">ไม่มีข้อมูลการบันทึก</td></tr>'}
-              </tbody>
-            </table>
-            <script>
-              window.onload = function() { window.print(); }
-            </script>
-          </body>
-        </html>
-      `;
-
-      printWindow.document.write(htmlContent);
-      printWindow.document.close();
-    } else {
-      Alert.alert('ส่งออก PDF 📄', 'ระบบกำลังจัดทำไฟล์ PDF สำหรับอุปกรณ์เคลื่อนที่...');
+  // 🟢 ส่งออกรายงานสรุป (A4) — เว็บเปิดหน้าพิมพ์/บันทึกเป็น PDF, มือถือสร้างไฟล์ PDF แล้วแชร์
+  const handleExportPDF = async () => {
+    const farmers = usersForDisplay.filter((u) => u.role === 'farmer');
+    try {
+      await exportOfficerReport({
+        officerName: user?.name || 'เจ้าหน้าที่ตรวจภายใน',
+        groupName: 'กลุ่มวิสาหกิจชุมชน ต.ผักไหม อ.ห้วยทับทัน จ.ศรีสะเกษ',
+        farmers,
+        logs: effectiveLogs,
+        gapItems,
+      });
+    } catch (error) {
+      Alert.alert('ออก PDF ไม่สำเร็จ', error?.message || 'ลองใหม่อีกครั้ง');
     }
   };
 
