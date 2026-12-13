@@ -867,14 +867,14 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                 ))}
               </View>
 
-              {/* 🟢 แบนเนอร์หลัก: ตรวจแปลงเกษตรกร */}
+              {/* 🟢 แบนเนอร์หลัก: รายชื่อเกษตรกรและการตรวจแปลง (รวมเป็นทางเข้าเดียว) */}
               <TouchableOpacity style={q.banner} onPress={() => setHomeTab('farmers')} accessibilityLabel="รายชื่อเกษตรกรและการตรวจแปลง">
                 <Gradient colors={['#2589dc', '#1565c0']} />
                 <View style={{ flex: 1 }}>
-                  <Text style={q.bannerTitle}>ตรวจแปลงเกษตรกร</Text>
-                  <Text style={q.bannerSub}>{farmersList.length} ราย · ดูบันทึก กรอกฟอร์ม ตรวจประเมิน</Text>
+                  <Text style={q.bannerTitle}>รายชื่อเกษตรกร & ตรวจแปลง</Text>
+                  <Text style={q.bannerSub}>{farmersList.length} ราย · ความครบถ้วนของบันทึก · ลงตรวจแปลง ประเมิน GAP</Text>
                   <View style={q.bannerBtn}>
-                    <Text style={q.bannerBtnText}>ดูรายชื่อ →</Text>
+                    <Text style={q.bannerBtnText}>เริ่มตรวจแปลง →</Text>
                   </View>
                 </View>
                 <Sprout size={92} />
@@ -882,7 +882,6 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
 
               {/* 🟢 รายการลัด */}
               {[
-                { key: 'farmers', icon: '👨‍🌾', title: 'รายชื่อเกษตรกรและการตรวจแปลง', sub: 'ความครบถ้วนของบันทึก · ลงตรวจแปลง', onPress: () => setHomeTab('farmers') },
                 { key: 'map', icon: '🗺️', title: 'แผนที่พิกัดแปลง', sub: `${mapFarmersWithLocations.length} จุดที่มีพิกัด GPS`, onPress: () => setHomeTab('map') },
                 { key: 'network', icon: '🤝', title: 'เครือข่ายและกองกลาง', sub: 'สมาชิก · เชิญ · ราคาขายและแบ่งรายได้', onPress: () => setBottomTab('network') },
               ].map((item) => (
