@@ -18,6 +18,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { USERS } from '../data/users';
 import * as ImagePicker from 'expo-image-picker';
 import DailyLogScreen from './DailyLogScreen';
+import FarmerNetworkScreen from './FarmerNetworkScreen';
 import { SharedBottomNav, SharedTabContent } from './SharedBottomTabs';
 import FloatingAssistantButton from '../components/FloatingAssistantButton';
 import { buildOfficerMapContext } from '../lib/officerMapContext';
@@ -567,6 +568,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
     { key: 'sync', icon: '🔄', label: 'ซิงก์ข้อมูล', keywords: 'รีเฟรช อัปเดต', onPress: onRefresh },
     { key: 'map', icon: '🗺️', label: 'แผนที่พิกัดแปลง', keywords: 'gps หมุด พิกัด', onPress: () => { setCurrentPage('home'); setBottomTab('home'); setHomeTab('map'); } },
     ...AUDIT_MODULES.map((m) => ({ key: `audit-${m.key}`, icon: m.icon, label: m.title, hint: m.subtitle, keywords: 'ตรวจ ประเมิน แปลง', onPress: () => openAuditModule(m.key) })),
+    { key: 'network', icon: '🤝', label: 'เครือข่ายและสมาชิกกลุ่ม', keywords: 'สมาชิก เชิญ นำออก เครือข่าย วิสาหกิจ gap', onPress: () => setCurrentPage('network') },
     { key: 'tab-chat', icon: '💬', label: 'แชท/ปรึกษา (ผู้ช่วย AI)', keywords: 'ถาม คุย ai', onPress: () => openAssistantChat() },
     { key: 'tab-noti', icon: '🔔', label: 'แจ้งเตือน', keywords: 'เตือน', onPress: () => { setCurrentPage('home'); setBottomTab('notifications'); } },
     { key: 'tab-news', icon: '📈', label: 'ราคา/ข่าว', keywords: 'ราคา ข่าว ตลาด', onPress: () => { setCurrentPage('home'); setBottomTab('news'); } },
@@ -775,6 +777,23 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
     }
   };
 
+  if (currentPage === 'network') {
+    return (
+      <SafeAreaView style={o.safeArea}>
+        <StatusBar barStyle="dark-content" />
+        <View style={o.networkBar}>
+          <TouchableOpacity style={o.auditBackPill} onPress={() => setCurrentPage('home')}>
+            <Text style={o.auditBackPillText}>❮ หน้าหลัก</Text>
+          </TouchableOpacity>
+          <Text style={o.networkTitle} numberOfLines={1}>🤝 เครือข่ายและสมาชิกกลุ่ม</Text>
+        </View>
+        <View style={{ flex: 1 }}>
+          <FarmerNetworkScreen user={user} />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   if (currentPage === 'officer_form') {
     return (
       <DailyLogScreen
@@ -888,6 +907,15 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                   </TouchableOpacity>
                 ))}
               </View>
+
+              <TouchableOpacity style={o.networkEntry} onPress={() => setCurrentPage('network')}>
+                <Text style={{ fontSize: 22 }}>🤝</Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={o.networkEntryTitle}>เครือข่ายและสมาชิกกลุ่ม</Text>
+                  <Text style={o.networkEntrySub}>ดูสถิติการเกษตร · เชิญ · นำสมาชิกออก</Text>
+                </View>
+                <Text style={o.networkEntryChevron}>›</Text>
+              </TouchableOpacity>
 
               {/* 🟢 การ์ดแผนที่พิกัดแปลง */}
               {(homeTab === 'all' || homeTab === 'map') && (
@@ -2129,6 +2157,12 @@ const o = StyleSheet.create({
     paddingHorizontal: 12,
     borderRadius: 999,
   },
+  networkBar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#e2e8f0', backgroundColor: '#ffffff' },
+  networkTitle: { flex: 1, fontSize: 16, fontWeight: '800', color: '#0f172a' },
+  networkEntry: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#ffffff', borderRadius: 20, borderWidth: 1.5, borderColor: '#e2e8f0', paddingHorizontal: 14, paddingVertical: 14, marginTop: 10 },
+  networkEntryTitle: { fontSize: 15, fontWeight: '800', color: '#0f172a' },
+  networkEntrySub: { fontSize: 12, color: '#64748b' },
+  networkEntryChevron: { fontSize: 22, color: '#94a3b8', fontWeight: '700' },
   auditBackPillText: { color: '#1565c0', fontWeight: '700', fontSize: 12 },
   auditHeaderTitle: { color: '#0c2d57', fontWeight: '800', fontSize: 15 },
   auditHeaderSub: { color: '#4a6a8a', fontSize: 11, marginTop: 1 },

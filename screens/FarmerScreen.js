@@ -21,6 +21,7 @@ import PhotoScreen from './PhotoScreen';
 import PlotInfoScreen from './PlotInfoScreen';
 import YieldScreen from './YieldScreen';
 import AssistantScreen from './AssistantScreen';
+import FarmerNetworkScreen from './FarmerNetworkScreen';
 import { SharedBottomNav, SharedTabContent } from './SharedBottomTabs';
 import OfficialMarketWeatherCards from '../components/OfficialMarketWeatherCards';
 import { shouldRemindForDate } from '../lib/dailyLogReminderLogic';
@@ -228,6 +229,12 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onLogo
       <YieldScreen user={user} onSave={onLog} onClose={goHomeDaily} />
     );
   }
+  if (page === 'network') {
+    return renderSubPageWithBack(
+      '🤝 เครือข่ายเกษตรกร',
+      <FarmerNetworkScreen user={user} />
+    );
+  }
   if (page === 'assistant') {
     return renderSubPageWithBack(
       '🤖 ผู้ช่วยเกษตร AI',
@@ -364,11 +371,12 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onLogo
     { key: 'yield', icon: '📦', label: 'สรุปผลผลิต', bg: '#fffde7', onPress: () => setPage('yield') },
     { key: 'annual', icon: '🗓️', label: 'แผนรายปี', bg: '#e8f5e9', onPress: () => setRecordMode('annual') },
     { key: 'community', icon: '📊', label: 'แดชบอร์ดรวมของกลุ่ม', bg: '#e0f2f1', onPress: () => setRecordMode('community') },
+    { key: 'network', icon: '🤝', label: 'เครือข่ายเกษตรกร', bg: '#e8f5e9', onPress: () => setPage('network') },
     { key: 'profile', icon: '👤', label: 'โปรไฟล์ฉัน', bg: '#f1f8e9', onPress: () => setShowProfileModal(true) },
   ];
 
   const searchItems = [
-    ...quickMenuItems.map((it) => ({ ...it, keywords: it.key === 'form' ? 'บันทึก กิจกรรม รายวัน ปุ๋ย น้ำ' : it.key === 'plot' ? 'แปลง ที่ดิน ไร่ แผนที่' : it.key === 'yield' ? 'ผลผลิต เก็บเกี่ยว ข้าว' : it.key === 'photo' ? 'กล้อง รูป ภาพ gps พิกัด' : it.key === 'news' ? 'ราคา ข่าว ตลาด อากาศ' : it.key === 'annual' ? 'ปฏิทิน แผน ปี' : it.key === 'community' ? 'กลุ่ม แดชบอร์ด ชุมชน' : 'โปรไฟล์ บัญชี' })),
+    ...quickMenuItems.map((it) => ({ ...it, keywords: it.key === 'form' ? 'บันทึก กิจกรรม รายวัน ปุ๋ย น้ำ' : it.key === 'plot' ? 'แปลง ที่ดิน ไร่ แผนที่' : it.key === 'yield' ? 'ผลผลิต เก็บเกี่ยว ข้าว' : it.key === 'photo' ? 'กล้อง รูป ภาพ gps พิกัด' : it.key === 'news' ? 'ราคา ข่าว ตลาด อากาศ' : it.key === 'annual' ? 'ปฏิทิน แผน ปี' : it.key === 'community' ? 'กลุ่ม แดชบอร์ด ชุมชน' : it.key === 'network' ? 'สมาชิก เชิญ เครือข่าย วิสาหกิจ gap มาตรฐาน ล็อต' : 'โปรไฟล์ บัญชี' })),
     { key: 'assistant', icon: '🤖', label: 'ผู้ช่วย AI', keywords: 'ถาม แชท ช่วย ai', onPress: () => setPage('assistant') },
     { key: 'moisture', icon: '💧', label: 'วัดความชื้นดิน', keywords: 'ความชื้น เซนเซอร์ น้ำ', onPress: () => { setPage('home'); setRecordMode('daily'); setBottomTab('home'); } },
     { key: 'tab-chat', icon: '💬', label: 'แชท/ปรึกษา', keywords: 'คุย เจ้าหน้าที่', onPress: () => { setPage('home'); setBottomTab('chat'); } },
@@ -543,6 +551,14 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onLogo
               );
             })}
           </View>
+
+          {quickMenuItems.filter((item) => item.key === 'network').map((item) => (
+            <TouchableOpacity key={item.key} style={f.wideTile} onPress={item.onPress}>
+              <Text style={{ fontSize: 22 }}>{item.icon}</Text>
+              <Text style={f.wideLabel} numberOfLines={2}>{item.label} · ดูสมาชิกและเชิญเข้ากลุ่ม</Text>
+              <Text style={f.heroBtnChevron}>›</Text>
+            </TouchableOpacity>
+          ))}
 
           {/* 🟢 เส้นคั่นหัวข้อกลาง */}
           <View style={f.sectionDividerRow}>
