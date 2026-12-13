@@ -82,6 +82,8 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onLogo
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [showDailyTutorials, setShowDailyTutorials] = useState(false);
+  // หน้าหลักแสดงเฉพาะเมนูหลัก ส่วนบริการประจำวัน แผนรายปี และภาพรวมกลุ่ม อยู่ในหน้า "เมนูเพิ่มเติม"
+  const [showMore, setShowMore] = useState(false);
 
   const [isPlaying, setIsPlaying] = useState(false);
   const videoList = [
@@ -165,6 +167,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onLogo
   // 🟢 ฟังก์ชันย้อนกลับไปหน้าหลัก (บริการประจำวัน) สำหรับทุกปุ่ม
   const goHomeDaily = () => {
     setPage('home');
+    setShowMore(false);
     setRecordMode('daily');
     setBottomTab('home');
     setShowProfileModal(false);
@@ -227,12 +230,6 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onLogo
     return renderSubPageWithBack(
       '📦 สรุปผลผลิต',
       <YieldScreen user={user} onSave={onLog} onClose={goHomeDaily} />
-    );
-  }
-  if (page === 'network') {
-    return renderSubPageWithBack(
-      '🤝 เครือข่ายเกษตรกร',
-      <FarmerNetworkScreen user={user} />
     );
   }
   if (page === 'assistant') {
@@ -369,20 +366,20 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onLogo
     { key: 'news', icon: '📈', label: 'ราคา/ข่าว', bg: '#f1f8e9', onPress: () => { setPage('home'); setBottomTab('news'); } },
     { key: 'plot', icon: '🗺️', label: 'ข้อมูลแปลง', bg: '#e8f5e9', onPress: () => setPage('plot') },
     { key: 'yield', icon: '📦', label: 'สรุปผลผลิต', bg: '#fffde7', onPress: () => setPage('yield') },
-    { key: 'annual', icon: '🗓️', label: 'แผนรายปี', bg: '#e8f5e9', onPress: () => setRecordMode('annual') },
-    { key: 'community', icon: '📊', label: 'แดชบอร์ดรวมของกลุ่ม', bg: '#e0f2f1', onPress: () => setRecordMode('community') },
-    { key: 'network', icon: '🤝', label: 'เครือข่ายเกษตรกร', bg: '#e8f5e9', onPress: () => setPage('network') },
+    { key: 'annual', icon: '🗓️', label: 'แผนรายปี', bg: '#e8f5e9', onPress: () => { setPage('home'); setBottomTab('home'); setRecordMode('annual'); setShowMore(true); } },
+    { key: 'community', icon: '📊', label: 'แดชบอร์ดรวมของกลุ่ม', bg: '#e0f2f1', onPress: () => { setPage('home'); setBottomTab('home'); setRecordMode('community'); setShowMore(true); } },
+    { key: 'network', icon: '🤝', label: 'เครือข่ายเกษตรกร', bg: '#e8f5e9', onPress: () => { setPage('home'); setBottomTab('network'); } },
     { key: 'profile', icon: '👤', label: 'โปรไฟล์ฉัน', bg: '#f1f8e9', onPress: () => setShowProfileModal(true) },
   ];
 
   const searchItems = [
     ...quickMenuItems.map((it) => ({ ...it, keywords: it.key === 'form' ? 'บันทึก กิจกรรม รายวัน ปุ๋ย น้ำ' : it.key === 'plot' ? 'แปลง ที่ดิน ไร่ แผนที่' : it.key === 'yield' ? 'ผลผลิต เก็บเกี่ยว ข้าว' : it.key === 'photo' ? 'กล้อง รูป ภาพ gps พิกัด' : it.key === 'news' ? 'ราคา ข่าว ตลาด อากาศ' : it.key === 'annual' ? 'ปฏิทิน แผน ปี' : it.key === 'community' ? 'กลุ่ม แดชบอร์ด ชุมชน' : it.key === 'network' ? 'สมาชิก เชิญ เครือข่าย วิสาหกิจ gap มาตรฐาน ล็อต' : 'โปรไฟล์ บัญชี' })),
     { key: 'assistant', icon: '🤖', label: 'ผู้ช่วย AI', keywords: 'ถาม แชท ช่วย ai', onPress: () => setPage('assistant') },
-    { key: 'moisture', icon: '💧', label: 'วัดความชื้นดิน', keywords: 'ความชื้น เซนเซอร์ น้ำ', onPress: () => { setPage('home'); setRecordMode('daily'); setBottomTab('home'); } },
-    { key: 'tab-chat', icon: '💬', label: 'แชท/ปรึกษา', keywords: 'คุย เจ้าหน้าที่', onPress: () => { setPage('home'); setBottomTab('chat'); } },
+    { key: 'moisture', icon: '💧', label: 'วัดความชื้นดิน', keywords: 'ความชื้น เซนเซอร์ น้ำ', onPress: () => { setPage('home'); setRecordMode('daily'); setBottomTab('home'); setShowMore(true); } },
+    { key: 'tab-chat', icon: '💬', label: 'แชท/ปรึกษา (ผู้ช่วย AI)', keywords: 'คุย เจ้าหน้าที่ ai ถาม', onPress: () => { setPage('home'); setBottomTab('chat'); } },
     { key: 'tab-noti', icon: '🔔', label: 'แจ้งเตือน', keywords: 'เตือน ข่าวสาร', onPress: () => { setPage('home'); setBottomTab('notifications'); } },
     { key: 'tab-acc', icon: '⚙️', label: 'บัญชี / ตั้งค่า', keywords: 'ธีม ตัวอักษร ออกจากระบบ ตั้งค่า', onPress: () => { setPage('home'); setBottomTab('settings'); } },
-    ...videoList.map((v) => ({ key: `vid-${v.id}`, icon: v.icon, label: v.title, hint: v.desc, keywords: 'วิดีโอ สอน คู่มือ', onPress: () => { goHomeDaily(); setShowDailyTutorials(true); handleSelectVideo(v); } })),
+    ...videoList.map((v) => ({ key: `vid-${v.id}`, icon: v.icon, label: v.title, hint: v.desc, keywords: 'วิดีโอ สอน คู่มือ', onPress: () => { goHomeDaily(); setShowMore(true); setShowDailyTutorials(true); handleSelectVideo(v); } })),
   ];
 
   return (
@@ -419,7 +416,9 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onLogo
       <SearchResults query={searchQuery} items={searchItems} onPick={() => setSearchQuery('')} />
 
       {/* เนื้อหาหลัก */}
-      {bottomTab !== 'home' ? (
+      {bottomTab === 'network' ? (
+        <FarmerNetworkScreen user={user} />
+      ) : bottomTab !== 'home' ? (
         <SharedTabContent
           activeTab={bottomTab}
           user={user}
@@ -431,6 +430,8 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onLogo
         />
       ) : (
         <ScrollView contentContainerStyle={f.scrollContent} showsVerticalScrollIndicator={false}>
+          {!showMore && (
+          <>
           {/* 🟢 ทักทาย + โปรไฟล์ */}
           <View style={f.greetRow}>
             <TouchableOpacity style={f.greetAvatar} onPress={() => setShowProfileModal(true)}>
@@ -531,54 +532,41 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onLogo
             ))}
           </View>
 
-          {/* 🟢 ปุ่มแถบกว้าง */}
-          <View style={f.wideRow}>
-            {quickMenuItems.filter((item) => item.key === 'annual' || item.key === 'community').map((item) => {
-              const isActiveMode =
-                (item.key === 'annual' && recordMode === 'annual') ||
-                (item.key === 'community' && recordMode === 'community');
-              return (
-                <TouchableOpacity
-                  key={item.key}
-                  style={[f.wideTile, isActiveMode && f.wideTileActive]}
-                  onPress={item.onPress}
-                >
-                  <Text style={{ fontSize: 22 }}>{item.icon}</Text>
-                  <Text style={[f.wideLabel, isActiveMode && { color: '#1f8a4c' }]} numberOfLines={2}>
-                    {item.key === 'community' ? 'ภาพรวมกลุ่ม' : item.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-
-          {quickMenuItems.filter((item) => item.key === 'network').map((item) => (
-            <TouchableOpacity key={item.key} style={f.wideTile} onPress={item.onPress}>
-              <Text style={{ fontSize: 22 }}>{item.icon}</Text>
-              <Text style={f.wideLabel} numberOfLines={2}>{item.label} · ดูสมาชิกและเชิญเข้ากลุ่ม</Text>
-              <Text style={f.heroBtnChevron}>›</Text>
-            </TouchableOpacity>
-          ))}
-
-          {/* 🟢 เส้นคั่นหัวข้อกลาง */}
-          <View style={f.sectionDividerRow}>
-            <View style={f.dividerLine} />
-            <Text style={f.sectionDividerText}>
-              {recordMode === 'daily'
-                ? 'บริการประจำวัน'
-                : recordMode === 'annual'
-                  ? 'แผนการปลูกและรายปี'
-                  : 'แดชบอร์ดรวมของกลุ่ม'}
-            </Text>
-            <View style={f.dividerLine} />
-          </View>
-
-          {/* 🟢 ปุ่มย้อนกลับไปหน้าหลัก (บริการประจำวัน) เมื่ออยู่ในโหมดแผนรายปี หรือ แดชบอร์ดรวมของกลุ่ม */}
-          {recordMode !== 'daily' && (
-            <TouchableOpacity style={f.inlineBackBtn} onPress={goHomeDaily}>
-              <Text style={f.inlineBackBtnText}>❮ ย้อนกลับหน้าหลัก (บริการประจำวัน)</Text>
-            </TouchableOpacity>
+          {/* 🟢 ปุ่มเดียวเข้าหน้าเมนูเพิ่มเติม (บริการประจำวัน แผนรายปี ภาพรวมกลุ่ม) */}
+          <TouchableOpacity style={f.wideTile} onPress={() => { setRecordMode('daily'); setShowMore(true); }}>
+            <Text style={{ fontSize: 22 }}>🗓️</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={f.wideLabel} numberOfLines={1}>แผนรายปี · ภาพรวมกลุ่ม</Text>
+              <Text style={f.moreSub} numberOfLines={1}>วัดความชื้น · คลิปสอนใช้งาน · เมนูเพิ่มเติม</Text>
+            </View>
+            <Text style={f.heroBtnChevron}>›</Text>
+          </TouchableOpacity>
+          </>
           )}
+
+          {showMore && (
+          <>
+          <View style={f.moreHeader}>
+            <TouchableOpacity style={f.inlineBackBtn} onPress={goHomeDaily}>
+              <Text style={f.inlineBackBtnText}>❮ หน้าหลัก</Text>
+            </TouchableOpacity>
+            <Text style={f.moreTitle}>เมนูเพิ่มเติม</Text>
+          </View>
+          <View style={f.moreTabs}>
+            {[
+              { key: 'daily', label: 'บริการประจำวัน' },
+              { key: 'annual', label: 'แผนรายปี' },
+              { key: 'community', label: 'ภาพรวมกลุ่ม' },
+            ].map((item) => (
+              <TouchableOpacity
+                key={item.key}
+                style={[f.moreTab, recordMode === item.key && f.moreTabActive]}
+                onPress={() => setRecordMode(item.key)}
+              >
+                <Text style={[f.moreTabText, recordMode === item.key && f.moreTabTextActive]} numberOfLines={1}>{item.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
 
           {/* เนื้อหาตามแท็บที่เลือก */}
           {recordMode === 'daily' && (
@@ -847,6 +835,8 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onLogo
               </View>
             </>
           )}
+          </>
+          )}
         </ScrollView>
       )}
 
@@ -857,6 +847,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onLogo
           setBottomTab(tab);
           if (tab === 'home') {
             setRecordMode('daily');
+            setShowMore(false);
           }
         }}
         unreadCount={unreadReminderCount}
@@ -1079,6 +1070,14 @@ const f = StyleSheet.create({
   tile: { width: '48.5%', minHeight: 96, borderRadius: 24, padding: 12, justifyContent: 'space-between', borderBottomWidth: 4 },
   tileIcon: { width: 42, height: 42, borderRadius: 14, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center' },
   tileLabel: { color: '#ffffff', fontSize: 16, fontWeight: '700', marginTop: 8 },
+  moreSub: { fontSize: 12, color: '#5f6f66', marginTop: 2 },
+  moreHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  moreTitle: { fontSize: 18, fontWeight: '800', color: '#1d2a22' },
+  moreTabs: { flexDirection: 'row', backgroundColor: '#efeadc', borderRadius: 16, padding: 4, gap: 4 },
+  moreTab: { flex: 1, paddingVertical: 10, borderRadius: 12, alignItems: 'center' },
+  moreTabActive: { backgroundColor: '#1f8a4c' },
+  moreTabText: { fontSize: 14, fontWeight: '700', color: '#4b5b52' },
+  moreTabTextActive: { color: '#ffffff' },
   wideRow: { flexDirection: 'row', gap: 10 },
   wideTile: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#ffffff', borderRadius: 20, borderWidth: 1.5, borderColor: '#e2ddd0', paddingHorizontal: 14, paddingVertical: 14, minHeight: 60 },
   wideTileActive: { borderColor: '#1f8a4c', borderWidth: 2.5 },

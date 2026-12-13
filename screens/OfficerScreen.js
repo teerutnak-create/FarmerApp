@@ -169,7 +169,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
   const [currentPage, setCurrentPage] = useState('home');
   const themeMode = useThemeMode();
   const [searchQuery, setSearchQuery] = useState('');
-  const [homeTab, setHomeTab] = useState('all'); // 'all' | 'map' | 'farmers'
+  const [homeTab, setHomeTab] = useState('dash'); // 'dash' หน้าหลักแบบย่อ | 'map' แผนที่ | 'farmers' รายชื่อเกษตรกร
   const [bottomTab, setBottomTab] = useState('home');
   const [auditTab, setAuditTab] = useState(null); // null = แสดงเมนูแนวตั้ง 4 รายการก่อนเลือก
   const [aiCrop, setAiCrop] = useState(null); // null = เลือกพืช | 'rice' | 'soybean'
@@ -568,7 +568,8 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
     { key: 'sync', icon: '🔄', label: 'ซิงก์ข้อมูล', keywords: 'รีเฟรช อัปเดต', onPress: onRefresh },
     { key: 'map', icon: '🗺️', label: 'แผนที่พิกัดแปลง', keywords: 'gps หมุด พิกัด', onPress: () => { setCurrentPage('home'); setBottomTab('home'); setHomeTab('map'); } },
     ...AUDIT_MODULES.map((m) => ({ key: `audit-${m.key}`, icon: m.icon, label: m.title, hint: m.subtitle, keywords: 'ตรวจ ประเมิน แปลง', onPress: () => openAuditModule(m.key) })),
-    { key: 'network', icon: '🤝', label: 'เครือข่ายและสมาชิกกลุ่ม', keywords: 'สมาชิก เชิญ นำออก เครือข่าย วิสาหกิจ gap', onPress: () => setCurrentPage('network') },
+    { key: 'network', icon: '🤝', label: 'เครือข่ายและสมาชิกกลุ่ม', keywords: 'สมาชิก เชิญ นำออก เครือข่าย วิสาหกิจ gap กองกลาง ขาย', onPress: () => { setCurrentPage('home'); setBottomTab('network'); } },
+    { key: 'farmers', icon: '👨‍🌾', label: 'รายชื่อเกษตรกรและการตรวจแปลง', keywords: 'รายชื่อ เกษตรกร ตรวจ ประเมิน บันทึก', onPress: () => { setCurrentPage('home'); setBottomTab('home'); setHomeTab('farmers'); } },
     { key: 'tab-chat', icon: '💬', label: 'แชท/ปรึกษา (ผู้ช่วย AI)', keywords: 'ถาม คุย ai', onPress: () => openAssistantChat() },
     { key: 'tab-noti', icon: '🔔', label: 'แจ้งเตือน', keywords: 'เตือน', onPress: () => { setCurrentPage('home'); setBottomTab('notifications'); } },
     { key: 'tab-news', icon: '📈', label: 'ราคา/ข่าว', keywords: 'ราคา ข่าว ตลาด', onPress: () => { setCurrentPage('home'); setBottomTab('news'); } },
@@ -777,23 +778,6 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
     }
   };
 
-  if (currentPage === 'network') {
-    return (
-      <SafeAreaView style={o.safeArea}>
-        <StatusBar barStyle="dark-content" />
-        <View style={o.networkBar}>
-          <TouchableOpacity style={o.auditBackPill} onPress={() => setCurrentPage('home')}>
-            <Text style={o.auditBackPillText}>❮ หน้าหลัก</Text>
-          </TouchableOpacity>
-          <Text style={o.networkTitle} numberOfLines={1}>🤝 เครือข่ายและสมาชิกกลุ่ม</Text>
-        </View>
-        <View style={{ flex: 1 }}>
-          <FarmerNetworkScreen user={user} />
-        </View>
-      </SafeAreaView>
-    );
-  }
-
   if (currentPage === 'officer_form') {
     return (
       <DailyLogScreen
@@ -826,7 +810,14 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
       <View style={o.mainLayout}>
         {/* หน้าหลัก */}
         {currentPage === 'home' ? (
-          bottomTab !== 'home' ? (
+          bottomTab === 'network' ? (
+            <View style={{ flex: 1 }}>
+              <View style={o.networkBar}>
+                <Text style={o.networkTitle} numberOfLines={1}>🤝 เครือข่ายและสมาชิกกลุ่ม</Text>
+              </View>
+              <FarmerNetworkScreen user={user} />
+            </View>
+          ) : bottomTab !== 'home' ? (
             <SharedTabContent
               activeTab={bottomTab}
               user={user}
@@ -864,6 +855,19 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
             </View>
             <SearchResults query={searchQuery} items={searchItems} accent="#1565c0" onPick={() => setSearchQuery('')} />
             <ScrollView contentContainerStyle={o.minimalScrollContent} showsVerticalScrollIndicator={false}>
+              {homeTab !== 'dash' && (
+                <View style={o.subHeaderRow}>
+                  <TouchableOpacity style={o.auditBackPill} onPress={() => setHomeTab('dash')}>
+                    <Text style={o.auditBackPillText}>❮ หน้าหลัก</Text>
+                  </TouchableOpacity>
+                  <Text style={o.networkTitle} numberOfLines={1}>
+                    {homeTab === 'map' ? '🗺️ แผนที่พิกัดแปลง' : '👨‍🌾 รายชื่อเกษตรกร'}
+                  </Text>
+                </View>
+              )}
+
+              {homeTab === 'dash' && (
+              <>
               <View style={o.greetRow}>
                 <View style={o.greetAvatar}>
                   <Text style={o.greetAvatarText}>ส</Text>
@@ -893,7 +897,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                   { key: 'pdf', icon: '📄', label: 'ออก PDF', c: ['#2f6fd6', '#214f9c'], onPress: handleExportPDF },
                   { key: 'manage', icon: '⚙️', label: 'จัดการ', c: ['#7a4fd0', '#5836a0'], onPress: () => setShowManageModal(true) },
                   { key: 'sync', icon: '🔄', label: 'ซิงก์', c: ['#c2570c', '#93410a'], onPress: onRefresh },
-                  { key: 'map', icon: '🗺️', label: homeTab === 'map' ? 'ทั้งหมด' : 'แผนที่', c: ['#0f7f9c', '#0a5c73'], onPress: () => setHomeTab(homeTab === 'map' ? 'all' : 'map') },
+                  { key: 'map', icon: '🗺️', label: 'แผนที่', c: ['#0f7f9c', '#0a5c73'], onPress: () => setHomeTab('map') },
                 ].map((item) => (
                   <TouchableOpacity
                     key={item.key}
@@ -908,17 +912,19 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                 ))}
               </View>
 
-              <TouchableOpacity style={o.networkEntry} onPress={() => setCurrentPage('network')}>
-                <Text style={{ fontSize: 22 }}>🤝</Text>
+              <TouchableOpacity style={o.networkEntry} onPress={() => setHomeTab('farmers')}>
+                <Text style={{ fontSize: 22 }}>👨‍🌾</Text>
                 <View style={{ flex: 1 }}>
-                  <Text style={o.networkEntryTitle}>เครือข่ายและสมาชิกกลุ่ม</Text>
-                  <Text style={o.networkEntrySub}>ดูสถิติการเกษตร · เชิญ · นำสมาชิกออก</Text>
+                  <Text style={o.networkEntryTitle}>รายชื่อเกษตรกรและการตรวจแปลง</Text>
+                  <Text style={o.networkEntrySub}>{farmersList.length} ราย · ดูบันทึก กรอกฟอร์ม ตรวจประเมิน</Text>
                 </View>
                 <Text style={o.networkEntryChevron}>›</Text>
               </TouchableOpacity>
+              </>
+              )}
 
               {/* 🟢 การ์ดแผนที่พิกัดแปลง */}
-              {(homeTab === 'all' || homeTab === 'map') && (
+              {homeTab === 'map' && (
                 <View style={o.minimalCard}>
                   <View style={o.cardRowBetween}>
                     <View style={o.cardTitleGroup}>
@@ -1033,7 +1039,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
               )}
 
               {/* 🟢 รายชื่อเกษตรกรแบบมินิมอล */}
-              {(homeTab === 'all' || homeTab === 'farmers') && (
+              {homeTab === 'farmers' && (
                 <View style={o.minimalCard}>
                   <View style={o.cardRowBetween}>
                     <View style={o.cardTitleGroup}>
@@ -1864,7 +1870,15 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
         </Modal>
 
         {currentPage === 'home' && (
-          <SharedBottomNav role="officer" activeTab={bottomTab} onSelectTab={setBottomTab} unreadCount={0} />
+          <SharedBottomNav
+            role="officer"
+            activeTab={bottomTab}
+            onSelectTab={(tab) => {
+              setBottomTab(tab);
+              if (tab === 'home') setHomeTab('dash');
+            }}
+            unreadCount={0}
+          />
         )}
       </View>
       {currentPage === 'home' && bottomTab !== 'chat' && (
@@ -2157,6 +2171,7 @@ const o = StyleSheet.create({
     paddingHorizontal: 12,
     borderRadius: 999,
   },
+  subHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16 },
   networkBar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#e2e8f0', backgroundColor: '#ffffff' },
   networkTitle: { flex: 1, fontSize: 16, fontWeight: '800', color: '#0f172a' },
   networkEntry: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#ffffff', borderRadius: 20, borderWidth: 1.5, borderColor: '#e2e8f0', paddingHorizontal: 14, paddingVertical: 14, marginTop: 10 },

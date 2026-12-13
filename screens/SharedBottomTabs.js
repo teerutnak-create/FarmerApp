@@ -33,7 +33,7 @@ export function SharedBottomNav({ activeTab, onSelectTab, unreadCount = 0, role 
   const st = role === 'officer' ? officerSt : farmerSt;
   const tabs = [
     { key: 'home', icon: '🏠', label: 'หน้าหลัก' },
-    { key: 'chat', icon: '💬', label: 'แชท/ปรึกษา' },
+    { key: 'network', icon: '🤝', label: 'เครือข่าย' },
     { key: 'notifications', icon: '🔔', label: 'แจ้งเตือน', badge: unreadCount },
     { key: 'news', icon: '📈', label: 'ราคา/ข่าว' },
     { key: 'settings', icon: '⚙️', label: 'บัญชี' },
