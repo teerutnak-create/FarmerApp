@@ -112,6 +112,14 @@ const TESTER_10_DAYS_LOGS = [
   },
 ];
 
+const GAP_STANDARDS = [
+  '1. แหล่งน้ำสะอาด ไร้สารปนเปื้อน',
+  '2. พื้นที่ปลูกไม่มีประวัติสารพิษตกค้าง',
+  '3. วัตถุอันตรายจัดเก็บมิดชิด',
+  '4. จัดการคุณภาพก่อนการเก็บเกี่ยว',
+  '5. ภาชนะบรรจุและสถานที่พักสะอาด',
+];
+
 function escapeHtml(str = '') {
   return String(str)
     .replace(/&/g, '&amp;')
@@ -122,28 +130,104 @@ function escapeHtml(str = '') {
 }
 
 export default function handler(req, res) {
-  const requestedMode = req.query?.mode || 'demo';
-  if (requestedMode === 'cert') {
-    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-    return res.status(410).send('ยังไม่มีการเชื่อมต่อระบบออกใบรับรองจริง ข้อมูล Trace ที่มีเป็นข้อมูลสาธิตเท่านั้น');
-  }
-  if (requestedMode !== 'demo' && requestedMode !== 'logs') {
-    return res.status(404).send('ไม่พบข้อมูล Trace');
-  }
+  const {
+    mode: requestedMode = 'cert',
+    lot = 'PKM-20261120-089-A1',
+    farmer = 'ป้าเทสเตอร์',
+    farmerId = 'FRM-TESTER-01',
+    passed = '5',
+    total = '5',
+    days = '10',
+  } = req.query;
 
-  const safeLot = escapeHtml('DEMO-PKM-20261120-089-A1');
-  const safeFarmer = escapeHtml('เกษตรกรตัวอย่าง');
-  const safeFarmerId = escapeHtml('DEMO-FARMER-01');
+  // ลิงก์เก่าแบบ mode=demo ให้เปิดหน้าประวัติการบันทึก
+  const mode = requestedMode === 'demo' ? 'logs' : requestedMode;
+  const safeLot = escapeHtml(lot);
+  const safeFarmer = escapeHtml(farmer);
+  const safeFarmerId = escapeHtml(farmerId);
+  const safePassed = escapeHtml(passed);
+  const safeTotal = escapeHtml(total);
+  const safeDays = escapeHtml(days);
+
+  const today = new Date();
+  const issueDate = today.toLocaleDateString('th-TH', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+  const nextYear = new Date(today);
+  nextYear.setFullYear(today.getFullYear() + 1);
+  const expireDate = nextYear.toLocaleDateString('th-TH', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+
+  const baseQuery = `lot=${encodeURIComponent(lot)}&farmer=${encodeURIComponent(farmer)}&farmerId=${encodeURIComponent(farmerId)}&passed=${encodeURIComponent(passed)}&total=${encodeURIComponent(total)}&days=${encodeURIComponent(days)}`;
+  const certLink = `/api/trace?mode=cert&${baseQuery}`;
+  const logsLink = `/api/trace?mode=logs&${baseQuery}`;
+
+  const isCert = mode === 'cert';
+
+  const certBody = `
+    <div class="cert-card">
+      <div class="proto-banner">ต้นแบบ (Prototype) · ผลการตรวจภายในของกลุ่ม ไม่ใช่ใบรับรองจากหน่วยรับรอง</div>
+      <div class="cert-ribbon">✓ ผ่านการตรวจประเมินภายในกลุ่ม (ICS) ตามเกณฑ์ GAP</div>
+      <div class="cert-emblem">🌾</div>
+      <div class="cert-org">กลุ่มวิสาหกิจชุมชน ต.ผักไหม อ.ห้วยทับทัน จ.ศรีสะเกษ</div>
+      <h1 class="cert-title">หนังสือรับรองผลการตรวจประเมินภายใน (ตามเกณฑ์ GAP)</h1>
+      <p class="cert-sub">ออกโดยผู้ตรวจภายในของกลุ่มผ่านแอปแปลงใจ แสดงว่าแปลงนี้บันทึกกิจกรรมครบถ้วนและผ่านการตรวจภายใน เอกสารนี้ไม่ใช่ใบรับรองมาตรฐาน GAP ที่ออกโดยกรมการข้าวหรือหน่วยรับรอง</p>
+
+      <div class="farmer-highlight">
+        <div class="label">ชื่อเกษตรกรเจ้าของแปลง</div>
+        <div class="name">คุณ${safeFarmer}</div>
+        <div class="meta">รหัสเกษตรกร: ${safeFarmerId} · พันธุ์ข้าวหอมมะลิ 105</div>
+      </div>
+
+      <div class="info-grid">
+        <div class="info-box">
+          <div class="info-label">รหัสล็อตสินค้า (Lot ID)</div>
+          <div class="info-val green">${safeLot}</div>
+        </div>
+        <div class="info-box">
+          <div class="info-label">ผลการตรวจประเมิน</div>
+          <div class="info-val">ผ่าน ${safePassed}/${safeTotal} หมวด · บันทึกครบ ${safeDays} วัน</div>
+        </div>
+        <div class="info-box">
+          <div class="info-label">วันที่ตรวจประเมิน</div>
+          <div class="info-val">${issueDate}</div>
+        </div>
+        <div class="info-box">
+          <div class="info-label">ใช้อ้างอิงผลตรวจถึง</div>
+          <div class="info-val">${expireDate}</div>
+        </div>
+      </div>
+
+      <div class="section-title">หัวข้อตามเกณฑ์ GAP ที่ผ่านการตรวจภายใน</div>
+      <ul class="gap-list">
+        ${GAP_STANDARDS.map((item) => `<li><span class="check">✓</span><span>${item}</span></li>`).join('')}
+      </ul>
+
+      <div class="auditor-box">
+        <div>
+          <div class="info-label">ผู้ตรวจประเมินและอนุมัติ</div>
+          <div class="info-val">เจ้าหน้าที่สมศรี (OFF-2026-0089)</div>
+          <div class="auditor-role">ผู้ตรวจภายในของกลุ่ม (ICS) · ระบบตรวจสอบย้อนกลับแปลงใจ</div>
+        </div>
+        <div class="stamp">ICS<br/>2569</div>
+      </div>
+
+      <a class="cta-btn" href="${logsLink}">📅 ดูประวัติการบันทึกประจำวันย้อนหลัง (${TESTER_10_DAYS_LOGS.length} วัน) →</a>
+    </div>
+  `;
 
   const logsBody = `
-    <div class="demo-warning" role="note">
-      ข้อมูลสาธิตเท่านั้น — ไม่ใช่บันทึกของเกษตรกรจริง และไม่ใช่ใบรับรอง GAP
-    </div>
     <div class="logs-header">
-      <div class="pill-badge">📅 ระบบตรวจสอบย้อนกลับ (Traceability) · สาธิต</div>
+      <div class="pill-badge">📅 ระบบตรวจสอบย้อนกลับ (Traceability)</div>
       <h1>ประวัติการบันทึกประจำวัน</h1>
       <p>เกษตรกร: <strong>คุณ${safeFarmer}</strong> (${safeFarmerId})</p>
       <p class="lot-line">Lot ID: ${safeLot} · บันทึกต่อเนื่อง ${TESTER_10_DAYS_LOGS.length} วัน</p>
+      <p class="proto-note">ต้นแบบ: รายการด้านล่างเป็นข้อมูลตัวอย่าง ยังไม่ได้ดึงจากบันทึกจริงของเกษตรกร</p>
     </div>
 
     <div class="toolbar">
@@ -180,6 +264,8 @@ export default function handler(req, res) {
       ).join('')}
     </div>
 
+    <a class="cta-btn outline" href="${certLink}">🏅 ดูผลการตรวจประเมินภายในของล็อตนี้ →</a>
+
     <script>
       let allOpen = false;
       function toggleAll() {
@@ -197,7 +283,7 @@ export default function handler(req, res) {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ข้อมูลสาธิต Trace - ${safeFarmer}</title>
+  <title>${isCert ? `ผลตรวจภายใน (ICS) - คุณ${safeFarmer}` : `ประวัติการบันทึก - คุณ${safeFarmer}`}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -211,18 +297,133 @@ export default function handler(req, res) {
       line-height: 1.55;
     }
     .container { max-width: 540px; margin: 0 auto; }
-    .demo-warning {
-      background: #fff7ed;
-      border: 1px solid #fdba74;
-      border-radius: 12px;
-      color: #9a3412;
-      font-size: 13px;
-      font-weight: 600;
-      margin-bottom: 12px;
-      padding: 12px;
+    .cert-card {
+      background: #ffffff;
+      border-radius: 24px;
+      padding: 22px 18px;
+      border: 2px solid #bbf7d0;
+      box-shadow: 0 10px 28px rgba(20, 83, 45, 0.08);
       text-align: center;
     }
+    .proto-banner {
+      background: #fff7ed;
+      color: #9a3412;
+      border: 1px solid #fdba74;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 8px 10px;
+      margin-bottom: 12px;
+    }
+    .proto-note { font-size: 12px; color: #9a3412; margin-top: 6px; }
+    .cert-ribbon {
+      display: inline-block;
+      background: #dcfce7;
+      color: #15803d;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 14px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+    .cert-emblem { font-size: 40px; margin-bottom: 4px; }
+    .cert-org { font-size: 12px; color: #166534; font-weight: 600; }
+    .cert-title { font-size: 19px; color: #14532d; font-weight: 700; margin-top: 4px; }
+    .cert-sub { font-size: 12px; color: #64748b; margin-top: 6px; }
+    .farmer-highlight {
+      margin: 16px 0;
+      background: linear-gradient(135deg, #15803d, #16a34a);
+      color: #ffffff;
+      border-radius: 18px;
+      padding: 16px;
+    }
+    .farmer-highlight .label { font-size: 11px; opacity: 0.85; }
+    .farmer-highlight .name { font-size: 22px; font-weight: 700; margin-top: 2px; }
+    .farmer-highlight .meta { font-size: 12px; color: #dcfce7; margin-top: 4px; }
+    .info-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      text-align: left;
+      margin-bottom: 16px;
+    }
+    .info-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 10px 12px;
+    }
+    .info-label { font-size: 11px; color: #64748b; }
+    .info-val { font-size: 13px; font-weight: 600; color: #0f172a; margin-top: 2px; word-break: break-word; }
     .green { color: #15803d !important; }
+    .section-title {
+      text-align: left;
+      font-size: 13px;
+      font-weight: 700;
+      color: #14532d;
+      margin-bottom: 8px;
+    }
+    .gap-list {
+      list-style: none;
+      text-align: left;
+      background: #f0fdf4;
+      border: 1px solid #dcfce7;
+      border-radius: 16px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .gap-list li { display: flex; align-items: flex-start; gap: 8px; font-size: 12.5px; color: #1e293b; }
+    .gap-list .check {
+      flex-shrink: 0;
+      width: 20px; height: 20px;
+      border-radius: 999px;
+      background: #16a34a; color: #fff;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 700;
+    }
+    .auditor-box {
+      display: flex; justify-content: space-between; align-items: center;
+      text-align: left;
+      background: #f8fafc;
+      border: 1px dashed #86efac;
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 16px;
+      gap: 10px;
+    }
+    .auditor-role { font-size: 11px; color: #64748b; }
+    .stamp {
+      flex-shrink: 0;
+      border: 2px solid #15803d;
+      color: #15803d;
+      font-size: 10px; font-weight: 700;
+      padding: 6px 8px;
+      border-radius: 10px;
+      text-align: center;
+      transform: rotate(-6deg);
+    }
+    .cta-btn {
+      display: block;
+      width: 100%;
+      text-align: center;
+      text-decoration: none;
+      background: #16a34a;
+      color: #ffffff;
+      font-weight: 600;
+      font-size: 13.5px;
+      padding: 13px 16px;
+      border-radius: 999px;
+      margin-top: 8px;
+    }
+    .cta-btn.outline {
+      background: #ffffff;
+      color: #15803d;
+      border: 1.5px solid #16a34a;
+      margin-top: 18px;
+    }
     .logs-header {
       background: linear-gradient(135deg, #15803d, #16a34a);
       color: #ffffff;
@@ -298,7 +499,7 @@ export default function handler(req, res) {
 </head>
 <body>
   <div class="container">
-    ${logsBody}
+    ${isCert ? certBody : logsBody}
   </div>
 </body>
 </html>`;

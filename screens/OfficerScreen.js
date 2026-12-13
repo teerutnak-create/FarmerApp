@@ -75,7 +75,7 @@ const AUDIT_MODULES = [
     key: 'gap',
     icon: '📋',
     title: 'ประเมินมาตรฐาน GAP',
-    subtitle: 'ตรวจเช็ก 5 หมวดมาตรฐาน · ข้อมูลสาธิต ไม่ออกใบรับรอง',
+    subtitle: 'ตรวจเช็ก 5 หมวดมาตรฐาน & ออกรหัสล็อต QR ผลตรวจภายใน',
     badgeBg: '#e0f2fe',
     accent: '#0369a1',
   },
@@ -303,6 +303,8 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
     { id: 4, title: '4. จัดการคุณภาพก่อนการเก็บเกี่ยว', checked: true },
     { id: 5, title: '5. ภาชนะบรรจุและสถานที่พักสะอาด', checked: true },
   ]);
+
+  const [lotId, setLotId] = useState('');
 
   // 🟢 ฟังก์ชันส่งออกรายงานบันทึกกิจกรรมเกษตรกรทุกคนเป็น PDF
   const handleExportPDF = () => {
@@ -549,6 +551,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
 
   const handleSelectFarmer = (farmer) => {
     setSelectedFarmer(farmer);
+    setLotId(''); // เปลี่ยนเกษตรกรแล้วต้องอนุมัติล็อตใหม่
     setCurrentPage('audit');
     setAuditTab(null); // แสดงเมนูแนวตั้งให้เลือกก่อน
     setAiCrop(null);
@@ -696,11 +699,20 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
     }
   };
 
+  // อนุมัติล็อตเมื่อผ่านครบทุกหมวด แล้วออกรหัสล็อตกับ QR ผลการตรวจประเมินภายใน (ICS)
   const handleSubmitAudit = () => {
-    showAlert(
-      'ยังไม่สามารถออกใบรับรองได้',
-      'รายการตรวจในหน้านี้ยังไม่เชื่อมกับการอนุมัติจริง ข้อมูล Trace ที่แสดงเป็นข้อมูลสาธิตเท่านั้น'
-    );
+    const passedCount = gapItems.filter((item) => item.checked).length;
+    if (passedCount < gapItems.length) {
+      setLotId('');
+      showAlert('ยังอนุมัติล็อตไม่ได้', `ผ่าน ${passedCount}/${gapItems.length} หมวด ต้องผ่านครบทุกหมวดก่อนออกรหัสล็อตและ QR`);
+      return;
+    }
+    const now = new Date();
+    const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+    const farmerCode = String(selectedFarmer?.id || 'F000').replace(/[^a-zA-Z0-9]/g, '').slice(-4).toUpperCase();
+    const generatedLot = `PKM-${stamp}-${farmerCode}-A${Math.floor(Math.random() * 9 + 1)}`;
+    setLotId(generatedLot);
+    showAlert('อนุมัติสำเร็จ ✅', `รหัสล็อตสินค้า: ${generatedLot}`);
   };
 
   const handleScanAI = async () => {
@@ -1296,15 +1308,30 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                         style={[o.pillBtnPrimary, { marginTop: 14, paddingVertical: 12 }]}
                         onPress={handleSubmitAudit}
                       >
-                        <Text style={o.pillBtnPrimaryText}>ตรวจสอบการประเมิน (ไม่ออกใบรับรอง)</Text>
+                        <Text style={o.pillBtnPrimaryText}>อนุมัติปล่อยล็อตสินค้า & ออก QR ➔</Text>
                       </TouchableOpacity>
 
-                      {(() => {
+                      {lotId !== '' && (() => {
                         const baseUrl =
                           Platform.OS === 'web' && typeof window !== 'undefined'
                             ? window.location.origin
                             : FALLBACK_WEB_URL;
-                        const demoUrl = `${baseUrl}/api/trace?mode=demo`;
+                        const passedCount = gapItems.filter((i) => i.checked).length;
+                        const farmerLogsCount = effectiveLogs.filter(
+                          (l) => l.farmerId === selectedFarmer?.id
+                        ).length;
+
+                        const commonQuery = new URLSearchParams({
+                          lot: lotId,
+                          farmer: selectedFarmer?.name || 'ป้าเทสเตอร์',
+                          farmerId: selectedFarmer?.id || 'FRM-TESTER-01',
+                          passed: String(passedCount),
+                          total: String(gapItems.length),
+                          days: String(farmerLogsCount || 10),
+                        }).toString();
+
+                        const certUrl = `${baseUrl}/api/trace?mode=cert&${commonQuery}`;
+                        const logsUrl = `${baseUrl}/api/trace?mode=logs&${commonQuery}`;
 
                         const openTraceUrl = (url) => {
                           if (Platform.OS === 'web') {
@@ -1316,25 +1343,49 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
 
                         return (
                           <View style={{ marginTop: 14, gap: 12 }}>
-                            <View style={[o.qrBox, { backgroundColor: '#fff7ed', borderColor: '#fdba74' }]}>
+                            <View style={o.qrBox}>
                               <Text style={{ fontWeight: 'bold', color: '#0369a1', fontSize: 13 }}>
-                                📅 QR ข้อมูล Trace สาธิต
+                                🏅 QR 1: ผลการตรวจประเมินภายใน (ตามเกณฑ์ GAP)
                               </Text>
-                              <Text style={{ fontSize: 11, color: '#9a3412', marginTop: 2, marginBottom: 8 }}>
-                                ตัวอย่างคงไว้เพื่อสาธิตเท่านั้น ไม่ใช่ข้อมูลเกษตรกรจริงหรือใบรับรอง
+                              <Text style={{ fontSize: 11, color: '#475569', marginTop: 2, marginBottom: 8 }}>
+                                Lot ID: {lotId} · คุณ{selectedFarmer?.name}
                               </Text>
                               <Image
                                 source={{
-                                  uri: `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(demoUrl)}`,
+                                  uri: `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(certUrl)}`,
+                                }}
+                                style={{ width: 140, height: 140, borderRadius: 10, backgroundColor: '#fff' }}
+                              />
+                              <Text style={{ fontSize: 10.5, color: '#9a3412', marginTop: 8, textAlign: 'center' }}>
+                                ต้นแบบ: เป็นผลตรวจภายในของกลุ่ม ไม่ใช่ใบรับรอง GAP จากกรมการข้าว
+                              </Text>
+                              <TouchableOpacity
+                                style={[o.pillBtnOutline, { marginTop: 10, width: '100%' }]}
+                                onPress={() => openTraceUrl(certUrl)}
+                              >
+                                <Text style={o.pillBtnOutlineText}>👁️ เปิดดูหน้าผลการตรวจ ↗</Text>
+                              </TouchableOpacity>
+                            </View>
+
+                            <View style={[o.qrBox, { backgroundColor: '#f0f9ff', borderColor: '#bae6fd' }]}>
+                              <Text style={{ fontWeight: 'bold', color: '#0369a1', fontSize: 13 }}>
+                                📅 QR 2: ติดตามบันทึกประจำวันย้อนหลัง
+                              </Text>
+                              <Text style={{ fontSize: 11, color: '#475569', marginTop: 2, marginBottom: 8 }}>
+                                สแกนเพื่อเลื่อนดูรายการบันทึก {farmerLogsCount || 10} วันย้อนหลัง
+                              </Text>
+                              <Image
+                                source={{
+                                  uri: `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(logsUrl)}`,
                                 }}
                                 style={{ width: 140, height: 140, borderRadius: 10, backgroundColor: '#fff' }}
                               />
                               <TouchableOpacity
-                                style={[o.pillBtnOutline, { marginTop: 10, width: '100%', borderColor: '#fdba74' }]}
-                                onPress={() => openTraceUrl(demoUrl)}
+                                style={[o.pillBtnOutline, { marginTop: 10, width: '100%', borderColor: '#7dd3fc' }]}
+                                onPress={() => openTraceUrl(logsUrl)}
                               >
-                                <Text style={[o.pillBtnOutlineText, { color: '#9a3412' }]}>
-                                  👁️ เปิดดูข้อมูล Trace สาธิต ↗
+                                <Text style={[o.pillBtnOutlineText, { color: '#0369a1' }]}>
+                                  👁️ เปิดดูหน้าประวัติย้อนหลัง ↗
                                 </Text>
                               </TouchableOpacity>
                             </View>
