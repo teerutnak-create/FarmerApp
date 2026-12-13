@@ -237,21 +237,33 @@ export default function FarmerNetworkScreen({ user }) {
             <View style={n.stat}><Text style={n.statNum}>{farmer.rai}</Text><Text style={n.statLabel}>ไร่</Text></View>
             <View style={n.stat}><Text style={n.statNum}>{stats.avgKgPerRai}</Text><Text style={n.statLabel}>กก./ไร่ เฉลี่ย</Text></View>
             <View style={n.stat}><Text style={n.statNum}>{stats.lotCount}</Text><Text style={n.statLabel}>ล็อต</Text></View>
-            <View style={n.stat}><Text style={n.statNum}>{stats.gradeA}/{stats.lotCount}</Text><Text style={n.statLabel}>เกรด A</Text></View>
+            <View style={n.stat}><Text style={n.statNum}>{stats.avgMoisture}%</Text><Text style={n.statLabel}>ความชื้นเฉลี่ย</Text></View>
           </View>
-          <Text style={n.expandHint}>{expanded ? '▲ ซ่อนผลผลิตรายล็อต' : '▼ ดูผลผลิตรายล็อต'}</Text>
+          <View style={n.expandBtn}>
+            <Text style={n.expandBtnText}>{expanded ? '▲ ซ่อนผลผลิตรายล็อต' : '▼ ดูผลผลิตรายล็อต'}</Text>
+          </View>
         </TouchableOpacity>
 
         {expanded && (
-          <View style={n.lotBox}>
-            {farmer.gapUntil && <Text style={n.sub}>มาตรฐาน GAP ใช้ได้ถึง {farmer.gapUntil}</Text>}
+          <View style={n.detailBox}>
+            {farmer.gapUntil && (
+              <Text style={n.detailGap}>✓ มาตรฐาน GAP ใช้ได้ถึง {farmer.gapUntil}</Text>
+            )}
             {farmer.lots.map((lot) => (
-              <View key={lot.lot} style={n.lotRow}>
-                <Text style={n.lotId}>{lot.lot}</Text>
-                <Text style={n.lotText}>{lot.crop} · {lot.season}</Text>
-                <Text style={n.lotText}>
-                  {formatKg(lot.kg)} กก. · {lot.kgPerRai} กก./ไร่ · เกรด {lot.grade} · ความชื้น {lot.moisture}%
-                </Text>
+              <View key={lot.lot} style={n.detailLot}>
+                <Text style={n.detailTitle}>{lot.crop}</Text>
+                <Text style={n.detailSeason}>{lot.season}</Text>
+                {[
+                  ['น้ำหนักรวม', `${formatKg(lot.kg)} กก.`],
+                  ['ผลผลิตต่อไร่', `${lot.kgPerRai} กก./ไร่`],
+                  ['ความชื้น', `${lot.moisture}%`],
+                ].map(([label, value]) => (
+                  <View key={label} style={n.detailRow}>
+                    <Text style={n.detailLabel}>{label}</Text>
+                    <Text style={n.detailValue}>{value}</Text>
+                  </View>
+                ))}
+                <Text style={n.detailLotId}>เลขล็อต {lot.lot}</Text>
               </View>
             ))}
           </View>
@@ -587,6 +599,17 @@ const n = StyleSheet.create({
   statNum: { fontSize: 16, fontWeight: '800', color: '#1d2a22' },
   statLabel: { fontSize: 11, color: '#5f6f66', textAlign: 'center' },
   expandHint: { fontSize: 12, color: '#1f8a4c', fontWeight: '700', marginTop: 8, textAlign: 'center' },
+  expandBtn: { marginTop: 10, borderRadius: 14, borderWidth: 1.5, borderColor: '#1f8a4c', paddingVertical: 12, alignItems: 'center' },
+  expandBtnText: { fontSize: 17, fontWeight: '800', color: '#1f8a4c' },
+  detailBox: { gap: 10 },
+  detailGap: { fontSize: 17, fontWeight: '800', color: '#166534' },
+  detailLot: { backgroundColor: '#f6f3ea', borderRadius: 16, padding: 14, gap: 6 },
+  detailTitle: { fontSize: 20, fontWeight: '800', color: '#1d2a22' },
+  detailSeason: { fontSize: 16, color: '#3f4f46', marginBottom: 4 },
+  detailRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6, borderTopWidth: 1, borderTopColor: '#e2ddd0' },
+  detailLabel: { fontSize: 17, color: '#3f4f46' },
+  detailValue: { fontSize: 19, fontWeight: '800', color: '#1d2a22' },
+  detailLotId: { fontSize: 14, color: '#5f6f66', marginTop: 4 },
   lotBox: { backgroundColor: '#f6f3ea', borderRadius: 14, padding: 10, gap: 8 },
   lotRow: { gap: 2 },
   lotId: { fontSize: 13, fontWeight: '800', color: '#1d2a22' },

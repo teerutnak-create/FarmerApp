@@ -34,8 +34,10 @@ export const summarizeFarmer = (farmer) => {
   const avgKgPerRai = lots.length
     ? Math.round(lots.reduce((sum, lot) => sum + lot.kgPerRai, 0) / lots.length)
     : 0;
-  const gradeA = lots.filter((lot) => lot.grade === 'A').length;
-  return { lotCount: lots.length, totalKg, avgKgPerRai, gradeA };
+  const avgMoisture = lots.length
+    ? Math.round((lots.reduce((sum, lot) => sum + lot.moisture, 0) / lots.length) * 10) / 10
+    : 0;
+  return { lotCount: lots.length, totalKg, avgKgPerRai, avgMoisture };
 };
 
 export const summarizeGroup = (memberIds) => {
