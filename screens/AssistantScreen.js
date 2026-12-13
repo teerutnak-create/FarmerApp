@@ -519,11 +519,11 @@ export default function AssistantScreen(props) {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#f4f1ea',
+    backgroundColor: '#f5f8f4',
   },
   container: {
     flex: 1,
-    backgroundColor: '#f4f1ea',
+    backgroundColor: '#f5f8f4',
   },
   header: {
     boxShadow: '0 6px 18px rgba(34, 94, 52, 0.10)',
@@ -610,7 +610,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
     borderBottomLeftRadius: 4,
     borderWidth: 1,
-    borderColor: '#e2ddd0',
+    borderColor: '#e3ebe4',
   },
   errorBubble: {
     backgroundColor: '#ffebee',

@@ -11,13 +11,13 @@ const THEME_KEY = 'plangjai_theme_mode';
 const readInitialMode = () => {
   try {
     if (Platform.OS === 'web' && typeof window !== 'undefined' && window.localStorage) {
-      // ค่าเริ่มต้นเป็นธีมมืด ใช้ธีมสว่างเฉพาะเมื่อผู้ใช้เคยเลือกไว้
-      return window.localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark';
+      // ค่าเริ่มต้นเป็นธีมสว่าง ใช้ธีมมืดเฉพาะเมื่อผู้ใช้เคยเลือกไว้
+      return window.localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light';
     }
   } catch (error) {
     console.warn('Unable to read theme setting:', error);
   }
-  return 'dark';
+  return 'light';
 };
 
 let currentMode = readInitialMode();
@@ -89,7 +89,7 @@ const PAGE_DARK = '#0d1a14';
 const CARD_DARK = '#16291f';
 // สีพื้นหลังหน้าจอทั้งหน้าที่ใช้ในแอป (จะเป็นสีมืดที่สุด)
 const PAGE_COLORS = new Set([
-  '#f4f1ea', '#f3faec', '#eff7ff', '#f4f7f2', '#f0f4f0', '#f1f8e9', '#f0f9ff', '#f1faf4', '#f4f9f5', '#f0fdf4', '#f6f3ec',
+  '#f4f1ea', '#f5f8f4', '#f3faec', '#eff7ff', '#f4f7f2', '#f0f4f0', '#f1f8e9', '#f0f9ff', '#f1faf4', '#f4f9f5', '#f0fdf4', '#f6f3ec',
 ]);
 
 const parseColor = (color) => {

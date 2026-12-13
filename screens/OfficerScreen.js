@@ -12,6 +12,7 @@ import { View, ScrollView, SafeAreaView, Switch } from '../components/ui/Primiti
 import { TouchableOpacity } from '../components/ui/Touch';
 import { Text, TextInput } from '../components/ui/Typography';
 import { GRADIENTS, Gradient, HeaderDecor } from '../components/ui/Decor';
+import Sprout from '../components/ui/Sprout';
 import { toggleThemeMode, useThemeMode } from '../components/ui/theme';
 import SearchResults from '../components/ui/SearchResults';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -828,30 +829,34 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
             />
           ) : (
             <>
-            <View style={o.topBar}>
-              <View style={o.logoBadge}>
-                <Text style={{ fontSize: 20 }}>🌿</Text>
-              </View>
-              <View style={o.searchPill}>
-                <Text style={{ fontSize: 14, marginRight: 6 }}>🔍</Text>
-                <TextInput
-                  style={o.searchInputMinimal}
-                  placeholder="ค้นหาชื่อ, รหัส หรือเบอร์เกษตรกร..."
-                  placeholderTextColor="#64748b"
-                  value={searchQuery}
-                  onChangeText={setSearchQuery}
-                />
+            <View style={q.header}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={q.hello} numberOfLines={1}>สวัสดีครับ</Text>
+                <Text style={q.name} numberOfLines={1}>{user?.name || 'เจ้าหน้าที่สมศรี'}</Text>
               </View>
               <TouchableOpacity
-                style={o.headerIconBtn}
+                style={q.iconBtn}
                 onPress={toggleThemeMode}
                 accessibilityLabel={themeMode === 'dark' ? 'เปลี่ยนเป็นธีมสว่าง' : 'เปลี่ยนเป็นธีมมืด'}
               >
-                <Text style={{ fontSize: 18 }}>{themeMode === 'dark' ? '☀️' : '🌙'}</Text>
+                <Text style={{ fontSize: 20 }}>{themeMode === 'dark' ? '☀️' : '🌙'}</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={o.headerIconBtn} onPress={onLogout}>
-                <Text style={{ fontSize: 18 }}>🚪</Text>
+              <TouchableOpacity style={q.iconBtn} onPress={() => setBottomTab('notifications')} accessibilityLabel="แจ้งเตือน">
+                <Text style={{ fontSize: 20 }}>🔔</Text>
               </TouchableOpacity>
+              <TouchableOpacity style={q.avatar} onPress={() => setBottomTab('settings')} accessibilityLabel="บัญชีและตั้งค่า">
+                <Text style={q.avatarText}>{(user?.name || 'ส').replace(/^เจ้าหน้าที่/, '').charAt(0) || 'ส'}</Text>
+              </TouchableOpacity>
+            </View>
+            <View style={q.searchPill}>
+              <Text style={{ fontSize: 16, marginRight: 8 }}>🔍</Text>
+              <TextInput
+                style={q.searchInput}
+                placeholder="ค้นหาชื่อ รหัส หรือเบอร์เกษตรกร..."
+                placeholderTextColor="#7b8aa0"
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+              />
             </View>
             <SearchResults query={searchQuery} items={searchItems} accent="#1565c0" onPick={() => setSearchQuery('')} />
             <ScrollView contentContainerStyle={o.minimalScrollContent} showsVerticalScrollIndicator={false}>
@@ -868,58 +873,72 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
 
               {homeTab === 'dash' && (
               <>
-              <View style={o.greetRow}>
-                <View style={o.greetAvatar}>
-                  <Text style={o.greetAvatarText}>ส</Text>
-                </View>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={o.greetSub}>FIELD OFFICER · ● ออนไลน์</Text>
-                  <Text style={o.greetName}>เจ้าหน้าที่สมศรี</Text>
-                  <Text style={o.greetSub}>OFF-2026-0089 · Senior GAP Auditor</Text>
-                </View>
-              </View>
-
-              <View style={o.kpiRow}>
-                {[
-                  { n: farmersList.length, l: 'เกษตรกร' },
-                  { n: logs ? logs.length : 0, l: 'บันทึกรวม' },
-                  { n: mapFarmersWithLocations.length, l: 'พิกัด GPS' },
-                ].map((k) => (
-                  <View key={k.l} style={o.kpiCard}>
-                    <Text style={o.kpiNum}>{k.n}</Text>
-                    <Text style={o.kpiLabel}>{k.l}</Text>
-                  </View>
-                ))}
-              </View>
-
-              <View style={o.tileGrid}>
-                {[
-                  { key: 'pdf', icon: '📄', label: 'ออก PDF', c: ['#2f6fd6', '#214f9c'], onPress: handleExportPDF },
-                  { key: 'manage', icon: '⚙️', label: 'จัดการ', c: ['#7a4fd0', '#5836a0'], onPress: () => setShowManageModal(true) },
-                  { key: 'sync', icon: '🔄', label: 'ซิงก์', c: ['#c2570c', '#93410a'], onPress: onRefresh },
-                  { key: 'map', icon: '🗺️', label: 'แผนที่', c: ['#0f7f9c', '#0a5c73'], onPress: () => setHomeTab('map') },
-                ].map((item) => (
-                  <TouchableOpacity
-                    key={item.key}
-                    style={[o.tile, { backgroundColor: item.c[0], borderBottomColor: item.c[1] }]}
-                    onPress={item.onPress}
-                  >
-                    <View style={o.tileIcon}>
-                      <Text style={{ fontSize: 24 }}>{item.icon}</Text>
+              {/* 🟢 การ์ดหลักสีฟ้า: ข้อมูลเจ้าหน้าที่และตัวเลขสรุป */}
+              <View style={q.hero}>
+                <Gradient colors={GRADIENTS.officer} />
+                <Text style={q.heroLabel}>FIELD OFFICER · ● ออนไลน์</Text>
+                <Text style={q.heroTitle}>กลุ่มวิสาหกิจชุมชน ต.ผักไหม</Text>
+                <Text style={q.heroSub}>OFF-2026-0089 · Senior GAP Auditor</Text>
+                <View style={q.heroStats}>
+                  {[
+                    { n: farmersList.length, l: 'เกษตรกร' },
+                    { n: logs ? logs.length : 0, l: 'บันทึกรวม' },
+                    { n: mapFarmersWithLocations.length, l: 'พิกัด GPS' },
+                  ].map((k) => (
+                    <View key={k.l} style={q.heroStat}>
+                      <Text style={q.heroStatValue}>{k.n}</Text>
+                      <Text style={q.heroStatLabel}>{k.l}</Text>
                     </View>
-                    <Text style={o.tileLabel}>{item.label}</Text>
+                  ))}
+                </View>
+              </View>
+
+              {/* 🟢 เมนูลัด: ไอคอนวงกลม */}
+              <View style={q.quickRow}>
+                {[
+                  { key: 'pdf', icon: '📄', label: 'ออก PDF', onPress: handleExportPDF },
+                  { key: 'manage', icon: '⚙️', label: 'จัดการ', onPress: () => setShowManageModal(true) },
+                  { key: 'sync', icon: '🔄', label: 'ซิงก์', onPress: onRefresh },
+                  { key: 'map', icon: '🗺️', label: 'แผนที่', onPress: () => setHomeTab('map') },
+                  { key: 'network', icon: '🤝', label: 'เครือข่าย', onPress: () => setBottomTab('network') },
+                ].map((item) => (
+                  <TouchableOpacity key={item.key} style={q.quickItem} onPress={item.onPress}>
+                    <View style={q.quickCircle}>
+                      <Text style={{ fontSize: 26 }}>{item.icon}</Text>
+                    </View>
+                    <Text style={q.quickLabel} numberOfLines={1}>{item.label}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
 
-              <TouchableOpacity style={o.networkEntry} onPress={() => setHomeTab('farmers')}>
-                <Text style={{ fontSize: 22 }}>👨‍🌾</Text>
+              {/* 🟢 แบนเนอร์หลัก: ตรวจแปลงเกษตรกร */}
+              <TouchableOpacity style={q.banner} onPress={() => setHomeTab('farmers')} accessibilityLabel="รายชื่อเกษตรกรและการตรวจแปลง">
+                <Gradient colors={['#2589dc', '#1565c0']} />
                 <View style={{ flex: 1 }}>
-                  <Text style={o.networkEntryTitle}>รายชื่อเกษตรกรและการตรวจแปลง</Text>
-                  <Text style={o.networkEntrySub}>{farmersList.length} ราย · ดูบันทึก กรอกฟอร์ม ตรวจประเมิน</Text>
+                  <Text style={q.bannerTitle}>ตรวจแปลงเกษตรกร</Text>
+                  <Text style={q.bannerSub}>{farmersList.length} ราย · ดูบันทึก กรอกฟอร์ม ตรวจประเมิน</Text>
+                  <View style={q.bannerBtn}>
+                    <Text style={q.bannerBtnText}>ดูรายชื่อ →</Text>
+                  </View>
                 </View>
-                <Text style={o.networkEntryChevron}>›</Text>
+                <Sprout size={92} />
               </TouchableOpacity>
+
+              {/* 🟢 รายการลัด */}
+              {[
+                { key: 'farmers', icon: '👨‍🌾', title: 'รายชื่อเกษตรกรและการตรวจแปลง', sub: 'ความครบถ้วนของบันทึก · ลงตรวจแปลง', onPress: () => setHomeTab('farmers') },
+                { key: 'map', icon: '🗺️', title: 'แผนที่พิกัดแปลง', sub: `${mapFarmersWithLocations.length} จุดที่มีพิกัด GPS`, onPress: () => setHomeTab('map') },
+                { key: 'network', icon: '🤝', title: 'เครือข่ายและกองกลาง', sub: 'สมาชิก · เชิญ · ราคาขายและแบ่งรายได้', onPress: () => setBottomTab('network') },
+              ].map((item) => (
+                <TouchableOpacity key={item.key} style={q.listRow} onPress={item.onPress}>
+                  <View style={q.listIcon}><Text style={{ fontSize: 22 }}>{item.icon}</Text></View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={q.listTitle} numberOfLines={1}>{item.title}</Text>
+                    <Text style={q.listSub} numberOfLines={1}>{item.sub}</Text>
+                  </View>
+                  <Text style={q.chevron}>›</Text>
+                </TouchableOpacity>
+              ))}
               </>
               )}
 
@@ -2310,4 +2329,38 @@ const o = StyleSheet.create({
     padding: 16,
   },
   modalTitle: { fontSize: 15, fontWeight: '800', color: '#0c4a6e' },
+});
+
+// สไตล์หน้าหลักเจ้าหน้าที่แบบใหม่: พื้นฟ้าอ่อน การ์ดขาวมุมมน เงาอ่อน สีฟ้าเป็นหลัก
+const q = StyleSheet.create({
+  header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18, paddingTop: 14, paddingBottom: 8, backgroundColor: '#eff7ff' },
+  hello: { fontSize: 14, color: '#5b6b80' },
+  name: { fontSize: 22, fontWeight: '800', color: '#0f172a' },
+  iconBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 8px rgba(21,101,192,0.10)' },
+  avatar: { width: 46, height: 46, borderRadius: 23, backgroundColor: '#1565c0', alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: '#d6e8fb' },
+  avatarText: { color: '#ffffff', fontSize: 19, fontWeight: '800' },
+  searchPill: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 18, marginBottom: 6, backgroundColor: '#ffffff', borderRadius: 18, paddingHorizontal: 14, height: 48, boxShadow: '0 2px 10px rgba(21,101,192,0.08)' },
+  searchInput: { flex: 1, fontSize: 15, color: '#0f172a', paddingVertical: 0 },
+  hero: { marginHorizontal: 16, borderRadius: 26, padding: 18, overflow: 'hidden', gap: 2, boxShadow: '0 8px 22px rgba(21,101,192,0.28)' },
+  heroLabel: { color: '#e0f0ff', fontSize: 12, fontWeight: '700' },
+  heroTitle: { color: '#ffffff', fontSize: 21, fontWeight: '800', marginTop: 2 },
+  heroSub: { color: '#e0f0ff', fontSize: 13 },
+  heroStats: { flexDirection: 'row', gap: 10, marginTop: 14 },
+  heroStat: { flex: 1, backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: 18, paddingVertical: 12, alignItems: 'center' },
+  heroStatValue: { color: '#ffffff', fontSize: 26, fontWeight: '800' },
+  heroStatLabel: { color: '#e0f0ff', fontSize: 12, fontWeight: '600' },
+  quickRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 4, marginHorizontal: 16 },
+  quickItem: { flex: 1, alignItems: 'center', gap: 6 },
+  quickCircle: { width: 58, height: 58, borderRadius: 29, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: '#d6e8fb', boxShadow: '0 3px 10px rgba(21,101,192,0.10)' },
+  quickLabel: { fontSize: 12.5, fontWeight: '700', color: '#1e293b', textAlign: 'center' },
+  banner: { marginHorizontal: 16, flexDirection: 'row', alignItems: 'center', borderRadius: 24, paddingLeft: 18, paddingRight: 8, paddingVertical: 16, overflow: 'hidden', boxShadow: '0 8px 20px rgba(21,101,192,0.25)' },
+  bannerTitle: { color: '#ffffff', fontSize: 22, fontWeight: '800' },
+  bannerSub: { color: '#e0f0ff', fontSize: 13, marginTop: 2 },
+  bannerBtn: { alignSelf: 'flex-start', backgroundColor: '#ffffff', borderRadius: 16, paddingHorizontal: 16, paddingVertical: 8, marginTop: 12 },
+  bannerBtnText: { color: '#1565c0', fontSize: 15, fontWeight: '800' },
+  listRow: { marginHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#ffffff', borderRadius: 20, padding: 14, boxShadow: '0 3px 12px rgba(21,101,192,0.08)' },
+  listIcon: { width: 46, height: 46, borderRadius: 16, backgroundColor: '#e0f2fe', alignItems: 'center', justifyContent: 'center' },
+  listTitle: { fontSize: 16, fontWeight: '800', color: '#0f172a' },
+  listSub: { fontSize: 12.5, color: '#5b6b80', marginTop: 2 },
+  chevron: { fontSize: 24, color: '#94a3b8', fontWeight: '700' },
 });
