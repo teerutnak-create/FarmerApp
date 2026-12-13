@@ -59,6 +59,15 @@ const confirmAction = (title, message, onConfirm) => {
   ]);
 };
 
+// เครื่องหมายยืนยัน (คล้ายติ๊กฟ้าของ Instagram) = ผ่านมาตรฐาน GAP แล้ว
+function VerifiedTick() {
+  return (
+    <View style={n.tick} accessibilityLabel="ผ่านมาตรฐาน GAP แล้ว" accessible>
+      <Text style={n.tickText}>✓</Text>
+    </View>
+  );
+}
+
 export default function FarmerNetworkScreen({ user }) {
   const isOfficer = user?.role === 'officer';
   const [state, setState] = useState(null);
@@ -212,7 +221,11 @@ export default function FarmerNetworkScreen({ user }) {
           <View style={n.cardHead}>
             <View style={n.avatar}><Text style={n.avatarText}>{farmer.name.replace(/^(นาย|นางสาว|นาง|ลุง|ป้า)/, '').charAt(0)}</Text></View>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={n.name} numberOfLines={1}>{farmer.name}{isSelf ? ' (คุณ)' : ''}</Text>
+              <View style={n.nameRow}>
+                <Text style={[n.name, n.nameShrink]} numberOfLines={1}>{farmer.name}</Text>
+                {farmer.gap === 'passed' && <VerifiedTick />}
+                {isSelf && <Text style={n.name}> (คุณ)</Text>}
+              </View>
               <Text style={n.sub} numberOfLines={1}>📍 {farmer.area}</Text>
               <Text style={n.sub} numberOfLines={1}>🌾 {farmer.crops.join(' · ')}</Text>
             </View>
@@ -482,7 +495,10 @@ export default function FarmerNetworkScreen({ user }) {
             value={query}
             onChangeText={setQuery}
           />
-          <Text style={n.note}>เกษตรกรนอกกลุ่ม · ส่งคำเชิญได้เฉพาะคนที่ผ่านมาตรฐาน GAP</Text>
+          <View style={n.nameRow}>
+            <VerifiedTick />
+            <Text style={[n.note, n.nameShrink]}>= ผ่านมาตรฐาน GAP แล้ว · ส่งคำเชิญได้เฉพาะคนที่มีเครื่องหมายนี้</Text>
+          </View>
           {outsiders.length === 0
             ? <Text style={n.empty}>ไม่พบเกษตรกรที่ตรงกับคำค้นหา</Text>
             : outsiders.map((farmer) => renderFarmerCard(farmer, 'outsider'))}
@@ -497,7 +513,10 @@ export default function FarmerNetworkScreen({ user }) {
             const status = INVITE_STATUS[invite.status];
             return (
               <View key={invite.id} style={n.card}>
-                <Text style={n.name}>{target?.name || invite.toId}</Text>
+                <View style={n.nameRow}>
+                  <Text style={[n.name, n.nameShrink]} numberOfLines={1}>{target?.name || invite.toId}</Text>
+                  {target?.gap === 'passed' && <VerifiedTick />}
+                </View>
                 <Text style={n.sub}>📍 {target?.area || '-'}</Text>
                 <Text style={n.sub}>เชิญโดย {invite.fromName} · {new Date(invite.createdAt).toLocaleDateString('th-TH')}</Text>
                 <Text style={[n.inviteStatus, { color: status.fg }]}>{status.label}</Text>
@@ -587,6 +606,10 @@ const n = StyleSheet.create({
   simAccept: { backgroundColor: '#1f8a4c', borderColor: '#1f8a4c' },
   simAcceptText: { color: '#ffffff', fontWeight: '700' },
   simText: { color: '#1d2a22', fontWeight: '700' },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 5, minWidth: 0 },
+  nameShrink: { flexShrink: 1 },
+  tick: { width: 18, height: 18, borderRadius: 9, backgroundColor: '#1d9bf0', alignItems: 'center', justifyContent: 'center' },
+  tickText: { color: '#ffffff', fontSize: 11, fontWeight: '900', lineHeight: 14 },
   addHint: { fontSize: 13, fontWeight: '700', color: '#1f8a4c' },
   chipRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
   chip: { borderRadius: 20, borderWidth: 1.5, borderColor: '#e2ddd0', backgroundColor: '#ffffff', paddingHorizontal: 14, paddingVertical: 8 },
