@@ -16,7 +16,7 @@ import { hasSelectionOrVoice } from '../utils/hasSelectionOrVoice';
 export default function DailyLogScreen({ onSave, onClose, isOfficer = false, targetFarmer = null, initialData = null }) {
   // 🟢 ธีมสีสลับตาม Role
   const cardStyle = [styles.card, isOfficer && styles.cardOfficer];
-  const themeBg = isOfficer ? '#f0f9ff' : '#f4f1ea';
+  const themeBg = isOfficer ? '#f0f9ff' : '#f5f8f4';
   const themePrimary = isOfficer ? '#0284c7' : '#1b5e20';
   const themeSecondary = isOfficer ? '#0ea5e9' : '#16a34a';
   const themeLight = isOfficer ? '#e0f2fe' : '#e8f5e9';
@@ -1072,14 +1072,14 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f4f1ea' },
+  container: { flex: 1, backgroundColor: '#f5f8f4' },
   content: { padding: 14, gap: 14, paddingBottom: 40 },
   header: { flexDirection: 'row', alignItems: 'center', marginBottom: 4 },
   backBtn: { backgroundColor: '#e8f5e9', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, marginRight: 10 },
   backText: { color: '#15693a', fontWeight: 'bold', fontSize: 14 },
   headerTitle: { fontSize: 18, fontWeight: 'bold', color: '#1d2a22' },
 
-  card: { boxShadow: '0 6px 18px rgba(34, 94, 52, 0.10)', borderColor: '#e2ddd0', borderWidth: 1, backgroundColor: '#ffffff', borderRadius: 22, padding: 16,},
+  card: { boxShadow: '0 6px 18px rgba(34, 94, 52, 0.10)', borderColor: '#e3ebe4', borderWidth: 1, backgroundColor: '#ffffff', borderRadius: 22, padding: 16,},
   cardOfficer: { borderColor: '#dbeafa', boxShadow: '0 6px 18px rgba(30, 80, 140, 0.10)' },
   headerTextBox: { flex: 1 },
   sectionTitle: { fontSize: 16, fontWeight: 'bold', color: '#1d2a22' },

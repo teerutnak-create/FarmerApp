@@ -12,15 +12,18 @@ import { View, ScrollView, SafeAreaView, Switch } from '../components/ui/Primiti
 import { TouchableOpacity } from '../components/ui/Touch';
 import { Text, TextInput } from '../components/ui/Typography';
 import { GRADIENTS, Gradient, HeaderDecor } from '../components/ui/Decor';
+import Sprout from '../components/ui/Sprout';
 import { toggleThemeMode, useThemeMode } from '../components/ui/theme';
 import SearchResults from '../components/ui/SearchResults';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { USERS } from '../data/users';
 import * as ImagePicker from 'expo-image-picker';
 import DailyLogScreen from './DailyLogScreen';
+import FarmerNetworkScreen from './FarmerNetworkScreen';
 import { SharedBottomNav, SharedTabContent } from './SharedBottomTabs';
 import FloatingAssistantButton from '../components/FloatingAssistantButton';
 import { buildOfficerMapContext } from '../lib/officerMapContext';
+import { exportOfficerReport } from '../lib/reportPdf';
 import {
   FARMER_LOCATIONS_KEY,
   FARMER_VISITS_KEY,
@@ -73,7 +76,7 @@ const AUDIT_MODULES = [
     key: 'gap',
     icon: '📋',
     title: 'ประเมินมาตรฐาน GAP',
-    subtitle: 'ตรวจเช็ก 5 หมวดมาตรฐาน · ข้อมูลสาธิต ไม่ออกใบรับรอง',
+    subtitle: 'ตรวจเช็ก 5 หมวดมาตรฐาน & ออกรหัสล็อต QR ผลตรวจภายใน',
     badgeBg: '#e0f2fe',
     accent: '#0369a1',
   },
@@ -168,7 +171,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
   const [currentPage, setCurrentPage] = useState('home');
   const themeMode = useThemeMode();
   const [searchQuery, setSearchQuery] = useState('');
-  const [homeTab, setHomeTab] = useState('all'); // 'all' | 'map' | 'farmers'
+  const [homeTab, setHomeTab] = useState('dash'); // 'dash' หน้าหลักแบบย่อ | 'map' แผนที่ | 'farmers' รายชื่อเกษตรกร
   const [bottomTab, setBottomTab] = useState('home');
   const [auditTab, setAuditTab] = useState(null); // null = แสดงเมนูแนวตั้ง 4 รายการก่อนเลือก
   const [aiCrop, setAiCrop] = useState(null); // null = เลือกพืช | 'rice' | 'soybean'
@@ -302,76 +305,21 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
     { id: 5, title: '5. ภาชนะบรรจุและสถานที่พักสะอาด', checked: true },
   ]);
 
-  // 🟢 ฟังก์ชันส่งออกรายงานบันทึกกิจกรรมเกษตรกรทุกคนเป็น PDF
-  const handleExportPDF = () => {
-    if (Platform.OS === 'web') {
-      const printWindow = window.open('', '_blank');
-      const farmers = usersForDisplay.filter((u) => u.role === 'farmer');
+  const [lotId, setLotId] = useState('');
 
-      const htmlContent = `
-        <html>
-          <head>
-            <title>รายงานการบันทึกกิจกรรมเกษตรกร - ต.ผักไหม</title>
-            <style>
-              body { font-family: 'Sarabun', Tahoma, sans-serif; padding: 20px; color: #333; }
-              h1 { color: #1b5e20; text-align: center; margin-bottom: 5px; }
-              p.sub { text-align: center; color: #666; font-size: 14px; margin-top: 0; }
-              table { width: 100%; border-collapse: collapse; margin-top: 20px; }
-              th, td { border: 1px solid #ddd; padding: 10px; text-align: left; font-size: 13px; }
-              th { background-color: #2e7d32; color: white; }
-              tr:nth-child(even) { background-color: #f9f9f9; }
-              .header-info { margin-bottom: 20px; padding: 10px; background: #e8f5e9; border-radius: 5px; }
-            </style>
-          </head>
-          <body>
-            <h1>🌾 รายงานการบันทึกกิจกรรมประจำวันของเกษตรกร</h1>
-            <p class="sub">กลุ่มวิสาหกิจชุมชน ต.ผักไหม | ข้อมูล ณ วันที่ ${new Date().toLocaleDateString('th-TH')}</p>
-            
-            <div class="header-info">
-              <strong>ผู้ออกรายงาน:</strong> เจ้าหน้าที่สมศรี (OFF-2026-0089)<br/>
-              <strong>จำนวนเกษตรกรทั้งหมด:</strong> ${farmers.length} ราย | <strong>จำนวนบันทึกกิจกรรมรวม:</strong> ${logs ? logs.length : 0} รายการ
-            </div>
-
-            <table>
-              <thead>
-                <tr>
-                  <th>วันที่/เวลา</th>
-                  <th>รหัส/ชื่อเกษตรกร</th>
-                  <th>ประเภทบันทึก</th>
-                  <th>แปลง</th>
-                  <th>กิจกรรม</th>
-                  <th>ปัจจัยที่ใช้/หมายเหตุ</th>
-                  <th>ความชื้น (%)</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${logs && logs.length > 0 ? logs.map((l) => {
-                  const farmer = farmers.find((f) => f.id === l.farmerId);
-                  return `
-                    <tr>
-                      <td>${new Date(l.time).toLocaleString('th-TH')}</td>
-                      <td>${l.farmerId} - คุณ${farmer ? farmer.name : 'ไม่ระบุ'}</td>
-                      <td>${l.type || '-'}</td>
-                      <td>${l.plot || '-'}</td>
-                      <td>${l.activity || '-'}</td>
-                      <td>${l.activityNote || l.input?.type || l.summary || '-'}</td>
-                      <td>${l.moisture !== undefined ? l.moisture + '%' : '-'}</td>
-                    </tr>
-                  `;
-                }).join('') : '<tr><td colspan="7" style="text-align:center;">ไม่มีข้อมูลการบันทึก</td></tr>'}
-              </tbody>
-            </table>
-            <script>
-              window.onload = function() { window.print(); }
-            </script>
-          </body>
-        </html>
-      `;
-
-      printWindow.document.write(htmlContent);
-      printWindow.document.close();
-    } else {
-      Alert.alert('ส่งออก PDF 📄', 'ระบบกำลังจัดทำไฟล์ PDF สำหรับอุปกรณ์เคลื่อนที่...');
+  // 🟢 ส่งออกรายงานสรุป (A4) — เว็บเปิดหน้าพิมพ์/บันทึกเป็น PDF, มือถือสร้างไฟล์ PDF แล้วแชร์
+  const handleExportPDF = async () => {
+    const farmers = usersForDisplay.filter((u) => u.role === 'farmer');
+    try {
+      await exportOfficerReport({
+        officerName: user?.name || 'เจ้าหน้าที่ตรวจภายใน',
+        groupName: 'กลุ่มวิสาหกิจชุมชน ต.ผักไหม อ.ห้วยทับทัน จ.ศรีสะเกษ',
+        farmers,
+        logs: effectiveLogs,
+        gapItems,
+      });
+    } catch (error) {
+      Alert.alert('ออก PDF ไม่สำเร็จ', error?.message || 'ลองใหม่อีกครั้ง');
     }
   };
 
@@ -547,6 +495,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
 
   const handleSelectFarmer = (farmer) => {
     setSelectedFarmer(farmer);
+    setLotId(''); // เปลี่ยนเกษตรกรแล้วต้องอนุมัติล็อตใหม่
     setCurrentPage('audit');
     setAuditTab(null); // แสดงเมนูแนวตั้งให้เลือกก่อน
     setAiCrop(null);
@@ -567,6 +516,8 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
     { key: 'sync', icon: '🔄', label: 'ซิงก์ข้อมูล', keywords: 'รีเฟรช อัปเดต', onPress: onRefresh },
     { key: 'map', icon: '🗺️', label: 'แผนที่พิกัดแปลง', keywords: 'gps หมุด พิกัด', onPress: () => { setCurrentPage('home'); setBottomTab('home'); setHomeTab('map'); } },
     ...AUDIT_MODULES.map((m) => ({ key: `audit-${m.key}`, icon: m.icon, label: m.title, hint: m.subtitle, keywords: 'ตรวจ ประเมิน แปลง', onPress: () => openAuditModule(m.key) })),
+    { key: 'network', icon: '🤝', label: 'เครือข่ายและสมาชิกกลุ่ม', keywords: 'สมาชิก เชิญ นำออก เครือข่าย วิสาหกิจ gap กองกลาง ขาย', onPress: () => { setCurrentPage('home'); setBottomTab('network'); } },
+    { key: 'farmers', icon: '👨‍🌾', label: 'รายชื่อเกษตรกรและการตรวจแปลง', keywords: 'รายชื่อ เกษตรกร ตรวจ ประเมิน บันทึก', onPress: () => { setCurrentPage('home'); setBottomTab('home'); setHomeTab('farmers'); } },
     { key: 'tab-chat', icon: '💬', label: 'แชท/ปรึกษา (ผู้ช่วย AI)', keywords: 'ถาม คุย ai', onPress: () => openAssistantChat() },
     { key: 'tab-noti', icon: '🔔', label: 'แจ้งเตือน', keywords: 'เตือน', onPress: () => { setCurrentPage('home'); setBottomTab('notifications'); } },
     { key: 'tab-news', icon: '📈', label: 'ราคา/ข่าว', keywords: 'ราคา ข่าว ตลาด', onPress: () => { setCurrentPage('home'); setBottomTab('news'); } },
@@ -692,11 +643,20 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
     }
   };
 
+  // อนุมัติล็อตเมื่อผ่านครบทุกหมวด แล้วออกรหัสล็อตกับ QR ผลการตรวจประเมินภายใน (ICS)
   const handleSubmitAudit = () => {
-    showAlert(
-      'ยังไม่สามารถออกใบรับรองได้',
-      'รายการตรวจในหน้านี้ยังไม่เชื่อมกับการอนุมัติจริง ข้อมูล Trace ที่แสดงเป็นข้อมูลสาธิตเท่านั้น'
-    );
+    const passedCount = gapItems.filter((item) => item.checked).length;
+    if (passedCount < gapItems.length) {
+      setLotId('');
+      showAlert('ยังอนุมัติล็อตไม่ได้', `ผ่าน ${passedCount}/${gapItems.length} หมวด ต้องผ่านครบทุกหมวดก่อนออกรหัสล็อตและ QR`);
+      return;
+    }
+    const now = new Date();
+    const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+    const farmerCode = String(selectedFarmer?.id || 'F000').replace(/[^a-zA-Z0-9]/g, '').slice(-4).toUpperCase();
+    const generatedLot = `PKM-${stamp}-${farmerCode}-A${Math.floor(Math.random() * 9 + 1)}`;
+    setLotId(generatedLot);
+    showAlert('อนุมัติสำเร็จ ✅', `รหัสล็อตสินค้า: ${generatedLot}`);
   };
 
   const handleScanAI = async () => {
@@ -807,7 +767,14 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
       <View style={o.mainLayout}>
         {/* หน้าหลัก */}
         {currentPage === 'home' ? (
-          bottomTab !== 'home' ? (
+          bottomTab === 'network' ? (
+            <View style={{ flex: 1 }}>
+              <View style={o.networkBar}>
+                <Text style={o.networkTitle} numberOfLines={1}>🤝 เครือข่ายและสมาชิกกลุ่ม</Text>
+              </View>
+              <FarmerNetworkScreen user={user} />
+            </View>
+          ) : bottomTab !== 'home' ? (
             <SharedTabContent
               activeTab={bottomTab}
               user={user}
@@ -818,79 +785,120 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
             />
           ) : (
             <>
-            <View style={o.topBar}>
-              <View style={o.logoBadge}>
-                <Text style={{ fontSize: 20 }}>🌿</Text>
-              </View>
-              <View style={o.searchPill}>
-                <Text style={{ fontSize: 14, marginRight: 6 }}>🔍</Text>
-                <TextInput
-                  style={o.searchInputMinimal}
-                  placeholder="ค้นหาชื่อ, รหัส หรือเบอร์เกษตรกร..."
-                  placeholderTextColor="#64748b"
-                  value={searchQuery}
-                  onChangeText={setSearchQuery}
-                />
+            <View style={q.header}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={q.hello} numberOfLines={1}>สวัสดีครับ</Text>
+                <Text style={q.name} numberOfLines={1}>{user?.name || 'เจ้าหน้าที่สมศรี'}</Text>
               </View>
               <TouchableOpacity
-                style={o.headerIconBtn}
+                style={q.iconBtn}
                 onPress={toggleThemeMode}
                 accessibilityLabel={themeMode === 'dark' ? 'เปลี่ยนเป็นธีมสว่าง' : 'เปลี่ยนเป็นธีมมืด'}
               >
-                <Text style={{ fontSize: 18 }}>{themeMode === 'dark' ? '☀️' : '🌙'}</Text>
+                <Text style={{ fontSize: 20 }}>{themeMode === 'dark' ? '☀️' : '🌙'}</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={o.headerIconBtn} onPress={onLogout}>
-                <Text style={{ fontSize: 18 }}>🚪</Text>
+              <TouchableOpacity style={q.iconBtn} onPress={() => setBottomTab('notifications')} accessibilityLabel="แจ้งเตือน">
+                <Text style={{ fontSize: 20 }}>🔔</Text>
               </TouchableOpacity>
+              <TouchableOpacity style={q.avatar} onPress={() => setBottomTab('settings')} accessibilityLabel="บัญชีและตั้งค่า">
+                <Text style={q.avatarText}>{(user?.name || 'ส').replace(/^เจ้าหน้าที่/, '').charAt(0) || 'ส'}</Text>
+              </TouchableOpacity>
+            </View>
+            <View style={q.searchPill}>
+              <Text style={{ fontSize: 16, marginRight: 8 }}>🔍</Text>
+              <TextInput
+                style={q.searchInput}
+                placeholder="ค้นหาชื่อ รหัส หรือเบอร์เกษตรกร..."
+                placeholderTextColor="#7b8aa0"
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+              />
             </View>
             <SearchResults query={searchQuery} items={searchItems} accent="#1565c0" onPick={() => setSearchQuery('')} />
             <ScrollView contentContainerStyle={o.minimalScrollContent} showsVerticalScrollIndicator={false}>
-              <View style={o.greetRow}>
-                <View style={o.greetAvatar}>
-                  <Text style={o.greetAvatarText}>ส</Text>
+              {homeTab !== 'dash' && (
+                <View style={o.subHeaderRow}>
+                  <TouchableOpacity style={o.auditBackPill} onPress={() => setHomeTab('dash')}>
+                    <Text style={o.auditBackPillText}>❮ หน้าหลัก</Text>
+                  </TouchableOpacity>
+                  <Text style={o.networkTitle} numberOfLines={1}>
+                    {homeTab === 'map' ? '🗺️ แผนที่พิกัดแปลง' : '👨‍🌾 รายชื่อเกษตรกร'}
+                  </Text>
                 </View>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={o.greetSub}>FIELD OFFICER · ● ออนไลน์</Text>
-                  <Text style={o.greetName}>เจ้าหน้าที่สมศรี</Text>
-                  <Text style={o.greetSub}>OFF-2026-0089 · Senior GAP Auditor</Text>
-                </View>
-              </View>
+              )}
 
-              <View style={o.kpiRow}>
-                {[
-                  { n: farmersList.length, l: 'เกษตรกร' },
-                  { n: logs ? logs.length : 0, l: 'บันทึกรวม' },
-                  { n: mapFarmersWithLocations.length, l: 'พิกัด GPS' },
-                ].map((k) => (
-                  <View key={k.l} style={o.kpiCard}>
-                    <Text style={o.kpiNum}>{k.n}</Text>
-                    <Text style={o.kpiLabel}>{k.l}</Text>
-                  </View>
-                ))}
-              </View>
-
-              <View style={o.tileGrid}>
-                {[
-                  { key: 'pdf', icon: '📄', label: 'ออก PDF', c: ['#2f6fd6', '#214f9c'], onPress: handleExportPDF },
-                  { key: 'manage', icon: '⚙️', label: 'จัดการ', c: ['#7a4fd0', '#5836a0'], onPress: () => setShowManageModal(true) },
-                  { key: 'sync', icon: '🔄', label: 'ซิงก์', c: ['#c2570c', '#93410a'], onPress: onRefresh },
-                  { key: 'map', icon: '🗺️', label: homeTab === 'map' ? 'ทั้งหมด' : 'แผนที่', c: ['#0f7f9c', '#0a5c73'], onPress: () => setHomeTab(homeTab === 'map' ? 'all' : 'map') },
-                ].map((item) => (
-                  <TouchableOpacity
-                    key={item.key}
-                    style={[o.tile, { backgroundColor: item.c[0], borderBottomColor: item.c[1] }]}
-                    onPress={item.onPress}
-                  >
-                    <View style={o.tileIcon}>
-                      <Text style={{ fontSize: 24 }}>{item.icon}</Text>
+              {homeTab === 'dash' && (
+              <>
+              {/* 🟢 การ์ดหลักสีฟ้า: ข้อมูลเจ้าหน้าที่และตัวเลขสรุป */}
+              <View style={q.hero}>
+                <Gradient colors={GRADIENTS.officer} />
+                <Text style={q.heroLabel}>FIELD OFFICER · ● ออนไลน์</Text>
+                <Text style={q.heroTitle}>กลุ่มวิสาหกิจชุมชน ต.ผักไหม</Text>
+                <Text style={q.heroSub}>OFF-2026-0089 · Senior GAP Auditor</Text>
+                <View style={q.heroStats}>
+                  {[
+                    { n: farmersList.length, l: 'เกษตรกร' },
+                    { n: logs ? logs.length : 0, l: 'บันทึกรวม' },
+                    { n: mapFarmersWithLocations.length, l: 'พิกัด GPS' },
+                  ].map((k) => (
+                    <View key={k.l} style={q.heroStat}>
+                      <Text style={q.heroStatValue}>{k.n}</Text>
+                      <Text style={q.heroStatLabel}>{k.l}</Text>
                     </View>
-                    <Text style={o.tileLabel}>{item.label}</Text>
+                  ))}
+                </View>
+              </View>
+
+              {/* 🟢 เมนูลัด: ไอคอนวงกลม */}
+              <View style={q.quickRow}>
+                {[
+                  { key: 'pdf', icon: '📄', label: 'ออก PDF', onPress: handleExportPDF },
+                  { key: 'manage', icon: '⚙️', label: 'จัดการ', onPress: () => setShowManageModal(true) },
+                  { key: 'sync', icon: '🔄', label: 'ซิงก์', onPress: onRefresh },
+                  { key: 'map', icon: '🗺️', label: 'แผนที่', onPress: () => setHomeTab('map') },
+                  { key: 'network', icon: '🤝', label: 'เครือข่าย', onPress: () => setBottomTab('network') },
+                ].map((item) => (
+                  <TouchableOpacity key={item.key} style={q.quickItem} onPress={item.onPress}>
+                    <View style={q.quickCircle}>
+                      <Text style={{ fontSize: 26 }}>{item.icon}</Text>
+                    </View>
+                    <Text style={q.quickLabel} numberOfLines={1}>{item.label}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
 
+              {/* 🟢 แบนเนอร์หลัก: รายชื่อเกษตรกรและการตรวจแปลง (รวมเป็นทางเข้าเดียว) */}
+              <TouchableOpacity style={q.banner} onPress={() => setHomeTab('farmers')} accessibilityLabel="รายชื่อเกษตรกรและการตรวจแปลง">
+                <Gradient colors={['#2589dc', '#1565c0']} />
+                <View style={{ flex: 1 }}>
+                  <Text style={q.bannerTitle}>รายชื่อเกษตรกร & ตรวจแปลง</Text>
+                  <Text style={q.bannerSub}>{farmersList.length} ราย · ความครบถ้วนของบันทึก · ลงตรวจแปลง ประเมิน GAP</Text>
+                  <View style={q.bannerBtn}>
+                    <Text style={q.bannerBtnText}>เริ่มตรวจแปลง →</Text>
+                  </View>
+                </View>
+                <Sprout size={92} />
+              </TouchableOpacity>
+
+              {/* 🟢 รายการลัด */}
+              {[
+                { key: 'map', icon: '🗺️', title: 'แผนที่พิกัดแปลง', sub: `${mapFarmersWithLocations.length} จุดที่มีพิกัด GPS`, onPress: () => setHomeTab('map') },
+                { key: 'network', icon: '🤝', title: 'เครือข่ายและกองกลาง', sub: 'สมาชิก · เชิญ · ราคาขายและแบ่งรายได้', onPress: () => setBottomTab('network') },
+              ].map((item) => (
+                <TouchableOpacity key={item.key} style={q.listRow} onPress={item.onPress}>
+                  <View style={q.listIcon}><Text style={{ fontSize: 22 }}>{item.icon}</Text></View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={q.listTitle} numberOfLines={1}>{item.title}</Text>
+                    <Text style={q.listSub} numberOfLines={1}>{item.sub}</Text>
+                  </View>
+                  <Text style={q.chevron}>›</Text>
+                </TouchableOpacity>
+              ))}
+              </>
+              )}
+
               {/* 🟢 การ์ดแผนที่พิกัดแปลง */}
-              {(homeTab === 'all' || homeTab === 'map') && (
+              {homeTab === 'map' && (
                 <View style={o.minimalCard}>
                   <View style={o.cardRowBetween}>
                     <View style={o.cardTitleGroup}>
@@ -1005,7 +1013,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
               )}
 
               {/* 🟢 รายชื่อเกษตรกรแบบมินิมอล */}
-              {(homeTab === 'all' || homeTab === 'farmers') && (
+              {homeTab === 'farmers' && (
                 <View style={o.minimalCard}>
                   <View style={o.cardRowBetween}>
                     <View style={o.cardTitleGroup}>
@@ -1243,15 +1251,30 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                         style={[o.pillBtnPrimary, { marginTop: 14, paddingVertical: 12 }]}
                         onPress={handleSubmitAudit}
                       >
-                        <Text style={o.pillBtnPrimaryText}>ตรวจสอบการประเมิน (ไม่ออกใบรับรอง)</Text>
+                        <Text style={o.pillBtnPrimaryText}>อนุมัติปล่อยล็อตสินค้า & ออก QR ➔</Text>
                       </TouchableOpacity>
 
-                      {(() => {
+                      {lotId !== '' && (() => {
                         const baseUrl =
                           Platform.OS === 'web' && typeof window !== 'undefined'
                             ? window.location.origin
                             : FALLBACK_WEB_URL;
-                        const demoUrl = `${baseUrl}/api/trace?mode=demo`;
+                        const passedCount = gapItems.filter((i) => i.checked).length;
+                        const farmerLogsCount = effectiveLogs.filter(
+                          (l) => l.farmerId === selectedFarmer?.id
+                        ).length;
+
+                        const commonQuery = new URLSearchParams({
+                          lot: lotId,
+                          farmer: selectedFarmer?.name || 'ป้าเทสเตอร์',
+                          farmerId: selectedFarmer?.id || 'FRM-TESTER-01',
+                          passed: String(passedCount),
+                          total: String(gapItems.length),
+                          days: String(farmerLogsCount || 10),
+                        }).toString();
+
+                        const certUrl = `${baseUrl}/api/trace?mode=cert&${commonQuery}`;
+                        const logsUrl = `${baseUrl}/api/trace?mode=logs&${commonQuery}`;
 
                         const openTraceUrl = (url) => {
                           if (Platform.OS === 'web') {
@@ -1263,25 +1286,49 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
 
                         return (
                           <View style={{ marginTop: 14, gap: 12 }}>
-                            <View style={[o.qrBox, { backgroundColor: '#fff7ed', borderColor: '#fdba74' }]}>
+                            <View style={o.qrBox}>
                               <Text style={{ fontWeight: 'bold', color: '#0369a1', fontSize: 13 }}>
-                                📅 QR ข้อมูล Trace สาธิต
+                                🏅 QR 1: ผลการตรวจประเมินภายใน (ตามเกณฑ์ GAP)
                               </Text>
-                              <Text style={{ fontSize: 11, color: '#9a3412', marginTop: 2, marginBottom: 8 }}>
-                                ตัวอย่างคงไว้เพื่อสาธิตเท่านั้น ไม่ใช่ข้อมูลเกษตรกรจริงหรือใบรับรอง
+                              <Text style={{ fontSize: 11, color: '#475569', marginTop: 2, marginBottom: 8 }}>
+                                Lot ID: {lotId} · คุณ{selectedFarmer?.name}
                               </Text>
                               <Image
                                 source={{
-                                  uri: `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(demoUrl)}`,
+                                  uri: `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(certUrl)}`,
+                                }}
+                                style={{ width: 140, height: 140, borderRadius: 10, backgroundColor: '#fff' }}
+                              />
+                              <Text style={{ fontSize: 10.5, color: '#9a3412', marginTop: 8, textAlign: 'center' }}>
+                                ต้นแบบ: เป็นผลตรวจภายในของกลุ่ม ไม่ใช่ใบรับรอง GAP จากกรมการข้าว
+                              </Text>
+                              <TouchableOpacity
+                                style={[o.pillBtnOutline, { marginTop: 10, width: '100%' }]}
+                                onPress={() => openTraceUrl(certUrl)}
+                              >
+                                <Text style={o.pillBtnOutlineText}>👁️ เปิดดูหน้าผลการตรวจ ↗</Text>
+                              </TouchableOpacity>
+                            </View>
+
+                            <View style={[o.qrBox, { backgroundColor: '#f0f9ff', borderColor: '#bae6fd' }]}>
+                              <Text style={{ fontWeight: 'bold', color: '#0369a1', fontSize: 13 }}>
+                                📅 QR 2: ติดตามบันทึกประจำวันย้อนหลัง
+                              </Text>
+                              <Text style={{ fontSize: 11, color: '#475569', marginTop: 2, marginBottom: 8 }}>
+                                สแกนเพื่อเลื่อนดูรายการบันทึก {farmerLogsCount || 10} วันย้อนหลัง
+                              </Text>
+                              <Image
+                                source={{
+                                  uri: `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(logsUrl)}`,
                                 }}
                                 style={{ width: 140, height: 140, borderRadius: 10, backgroundColor: '#fff' }}
                               />
                               <TouchableOpacity
-                                style={[o.pillBtnOutline, { marginTop: 10, width: '100%', borderColor: '#fdba74' }]}
-                                onPress={() => openTraceUrl(demoUrl)}
+                                style={[o.pillBtnOutline, { marginTop: 10, width: '100%', borderColor: '#7dd3fc' }]}
+                                onPress={() => openTraceUrl(logsUrl)}
                               >
-                                <Text style={[o.pillBtnOutlineText, { color: '#9a3412' }]}>
-                                  👁️ เปิดดูข้อมูล Trace สาธิต ↗
+                                <Text style={[o.pillBtnOutlineText, { color: '#0369a1' }]}>
+                                  👁️ เปิดดูหน้าประวัติย้อนหลัง ↗
                                 </Text>
                               </TouchableOpacity>
                             </View>
@@ -1836,7 +1883,15 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
         </Modal>
 
         {currentPage === 'home' && (
-          <SharedBottomNav role="officer" activeTab={bottomTab} onSelectTab={setBottomTab} unreadCount={0} />
+          <SharedBottomNav
+            role="officer"
+            activeTab={bottomTab}
+            onSelectTab={(tab) => {
+              setBottomTab(tab);
+              if (tab === 'home') setHomeTab('dash');
+            }}
+            unreadCount={0}
+          />
         )}
       </View>
       {currentPage === 'home' && bottomTab !== 'chat' && (
@@ -2129,6 +2184,13 @@ const o = StyleSheet.create({
     paddingHorizontal: 12,
     borderRadius: 999,
   },
+  subHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16 },
+  networkBar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#e2e8f0', backgroundColor: '#ffffff' },
+  networkTitle: { flex: 1, fontSize: 16, fontWeight: '800', color: '#0f172a' },
+  networkEntry: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#ffffff', borderRadius: 20, borderWidth: 1.5, borderColor: '#e2e8f0', paddingHorizontal: 14, paddingVertical: 14, marginTop: 10 },
+  networkEntryTitle: { fontSize: 15, fontWeight: '800', color: '#0f172a' },
+  networkEntrySub: { fontSize: 12, color: '#64748b' },
+  networkEntryChevron: { fontSize: 22, color: '#94a3b8', fontWeight: '700' },
   auditBackPillText: { color: '#1565c0', fontWeight: '700', fontSize: 12 },
   auditHeaderTitle: { color: '#0c2d57', fontWeight: '800', fontSize: 15 },
   auditHeaderSub: { color: '#4a6a8a', fontSize: 11, marginTop: 1 },
@@ -2261,4 +2323,38 @@ const o = StyleSheet.create({
     padding: 16,
   },
   modalTitle: { fontSize: 15, fontWeight: '800', color: '#0c4a6e' },
+});
+
+// สไตล์หน้าหลักเจ้าหน้าที่แบบใหม่: พื้นฟ้าอ่อน การ์ดขาวมุมมน เงาอ่อน สีฟ้าเป็นหลัก
+const q = StyleSheet.create({
+  header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18, paddingTop: 14, paddingBottom: 8, backgroundColor: '#eff7ff' },
+  hello: { fontSize: 14, color: '#5b6b80' },
+  name: { fontSize: 22, fontWeight: '800', color: '#0f172a' },
+  iconBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 8px rgba(21,101,192,0.10)' },
+  avatar: { width: 46, height: 46, borderRadius: 23, backgroundColor: '#1565c0', alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: '#d6e8fb' },
+  avatarText: { color: '#ffffff', fontSize: 19, fontWeight: '800' },
+  searchPill: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 18, marginBottom: 6, backgroundColor: '#ffffff', borderRadius: 18, paddingHorizontal: 14, height: 48, boxShadow: '0 2px 10px rgba(21,101,192,0.08)' },
+  searchInput: { flex: 1, fontSize: 15, color: '#0f172a', paddingVertical: 0 },
+  hero: { marginHorizontal: 16, borderRadius: 26, padding: 18, overflow: 'hidden', gap: 2, boxShadow: '0 8px 22px rgba(21,101,192,0.28)' },
+  heroLabel: { color: '#e0f0ff', fontSize: 12, fontWeight: '700' },
+  heroTitle: { color: '#ffffff', fontSize: 21, fontWeight: '800', marginTop: 2 },
+  heroSub: { color: '#e0f0ff', fontSize: 13 },
+  heroStats: { flexDirection: 'row', gap: 10, marginTop: 14 },
+  heroStat: { flex: 1, backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: 18, paddingVertical: 12, alignItems: 'center' },
+  heroStatValue: { color: '#ffffff', fontSize: 26, fontWeight: '800' },
+  heroStatLabel: { color: '#e0f0ff', fontSize: 12, fontWeight: '600' },
+  quickRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 4, marginHorizontal: 16 },
+  quickItem: { flex: 1, alignItems: 'center', gap: 6 },
+  quickCircle: { width: 58, height: 58, borderRadius: 29, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: '#d6e8fb', boxShadow: '0 3px 10px rgba(21,101,192,0.10)' },
+  quickLabel: { fontSize: 12.5, fontWeight: '700', color: '#1e293b', textAlign: 'center' },
+  banner: { marginHorizontal: 16, flexDirection: 'row', alignItems: 'center', borderRadius: 24, paddingLeft: 18, paddingRight: 8, paddingVertical: 16, overflow: 'hidden', boxShadow: '0 8px 20px rgba(21,101,192,0.25)' },
+  bannerTitle: { color: '#ffffff', fontSize: 22, fontWeight: '800' },
+  bannerSub: { color: '#e0f0ff', fontSize: 13, marginTop: 2 },
+  bannerBtn: { alignSelf: 'flex-start', backgroundColor: '#ffffff', borderRadius: 16, paddingHorizontal: 16, paddingVertical: 8, marginTop: 12 },
+  bannerBtnText: { color: '#1565c0', fontSize: 15, fontWeight: '800' },
+  listRow: { marginHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#ffffff', borderRadius: 20, padding: 14, boxShadow: '0 3px 12px rgba(21,101,192,0.08)' },
+  listIcon: { width: 46, height: 46, borderRadius: 16, backgroundColor: '#e0f2fe', alignItems: 'center', justifyContent: 'center' },
+  listTitle: { fontSize: 16, fontWeight: '800', color: '#0f172a' },
+  listSub: { fontSize: 12.5, color: '#5b6b80', marginTop: 2 },
+  chevron: { fontSize: 24, color: '#94a3b8', fontWeight: '700' },
 });

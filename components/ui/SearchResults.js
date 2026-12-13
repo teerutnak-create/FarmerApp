@@ -48,7 +48,7 @@ const s = StyleSheet.create({
     backgroundColor: '#ffffff',
     borderRadius: 18,
     borderWidth: 1.5,
-    borderColor: '#e2ddd0',
+    borderColor: '#e3ebe4',
     paddingVertical: 4,
     boxShadow: '0 6px 18px rgba(29, 42, 34, 0.10)',
   },

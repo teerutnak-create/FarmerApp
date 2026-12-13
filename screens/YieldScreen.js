@@ -239,7 +239,7 @@ export default function YieldScreen({ user, onSave, onClose }) {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#f4f1ea', // สีเขียวอ่อนมินิมอลสบายตา
+    backgroundColor: '#f5f8f4', // สีเขียวอ่อนมินิมอลสบายตา
   },
   topBar: {
     boxShadow: '0 6px 18px rgba(34, 94, 52, 0.10)',
@@ -279,7 +279,7 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#e2ddd0',
+    borderColor: '#e3ebe4',
   },
   cardTitle: {
     fontSize: 16,
@@ -326,7 +326,7 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 22,
     borderWidth: 1,
-    borderColor: '#e2ddd0',
+    borderColor: '#e3ebe4',
   },
   stepBtn: {
     borderBottomColor: '#1f7a41',

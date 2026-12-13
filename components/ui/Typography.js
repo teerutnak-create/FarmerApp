@@ -1,5 +1,5 @@
 // Text และ TextInput ของแอป
-// - ใช้ฟอนต์ Mali (ตัวกลม อ่านง่าย) ตามน้ำหนักตัวอักษร
+// - ใช้ฟอนต์ IBM Plex Sans Thai Looped (เรียบ ทันสมัย และเป็นแบบมีหัว ผู้สูงอายุอ่านง่าย) ตามน้ำหนักตัวอักษร
 // - อีโมจิในข้อความจะแสดงเป็นไอคอนของแอปแทน โดยตัวข้อความในโค้ดไม่เปลี่ยน
 import { Fragment, createContext, forwardRef, useContext } from 'react';
 import { Platform, StyleSheet, Text as RNText, TextInput as RNTextInput, View } from 'react-native';
@@ -7,15 +7,15 @@ import AppIcon, { ICON_NAMES } from './AppIcon';
 import { mapColor, mapStyle, useThemeMode } from './theme';
 
 export const FONT = {
-  regular: 'Mali_400Regular',
-  semiBold: 'Mali_600SemiBold',
-  bold: 'Mali_700Bold',
+  regular: 'IBMPlexSansThaiLooped_400Regular',
+  semiBold: 'IBMPlexSansThaiLooped_600SemiBold',
+  bold: 'IBMPlexSansThaiLooped_700Bold',
 };
 
 export const FONT_FILES = {
-  [FONT.regular]: require('@expo-google-fonts/mali/400Regular/Mali_400Regular.ttf'),
-  [FONT.semiBold]: require('@expo-google-fonts/mali/600SemiBold/Mali_600SemiBold.ttf'),
-  [FONT.bold]: require('@expo-google-fonts/mali/700Bold/Mali_700Bold.ttf'),
+  [FONT.regular]: require('@expo-google-fonts/ibm-plex-sans-thai-looped/400Regular/IBMPlexSansThaiLooped_400Regular.ttf'),
+  [FONT.semiBold]: require('@expo-google-fonts/ibm-plex-sans-thai-looped/600SemiBold/IBMPlexSansThaiLooped_600SemiBold.ttf'),
+  [FONT.bold]: require('@expo-google-fonts/ibm-plex-sans-thai-looped/700Bold/IBMPlexSansThaiLooped_700Bold.ttf'),
 };
 
 const familyFor = (weight) => {

@@ -345,7 +345,7 @@ export default function PhotoScreen({ onSave, onClose }) {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#f4f1ea', // สีเขียวอ่อนมินิมอลสบายตา
+    backgroundColor: '#f5f8f4', // สีเขียวอ่อนมินิมอลสบายตา
   },
   header: {
     boxShadow: '0 6px 18px rgba(34, 94, 52, 0.10)',
@@ -385,7 +385,7 @@ const styles = StyleSheet.create({
     padding: 16,
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: '#e2ddd0',
+    borderColor: '#e3ebe4',
   },
   cardTitle: {
     fontSize: 16,

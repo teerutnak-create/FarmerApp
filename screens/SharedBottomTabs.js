@@ -33,7 +33,7 @@ export function SharedBottomNav({ activeTab, onSelectTab, unreadCount = 0, role 
   const st = role === 'officer' ? officerSt : farmerSt;
   const tabs = [
     { key: 'home', icon: '🏠', label: 'หน้าหลัก' },
-    { key: 'chat', icon: '💬', label: 'แชท/ปรึกษา' },
+    { key: 'network', icon: '🤝', label: 'เครือข่าย' },
     { key: 'notifications', icon: '🔔', label: 'แจ้งเตือน', badge: unreadCount },
     { key: 'news', icon: '📈', label: 'ราคา/ข่าว' },
     { key: 'settings', icon: '⚙️', label: 'บัญชี' },
@@ -50,7 +50,7 @@ export function SharedBottomNav({ activeTab, onSelectTab, unreadCount = 0, role 
             onPress={() => onSelectTab(tab.key)}
           >
             <View style={[st.bottomNavPill, isActive && st.bottomNavPillActive]}>
-              <View style={{ position: 'relative' }}>
+              <View style={[st.bottomNavIconWrap, isActive && st.bottomNavIconWrapActive]}>
                 <Text style={[st.bottomNavIcon, isActive && st.bottomNavActive]}>
                   {tab.icon}
                 </Text>
@@ -730,28 +730,30 @@ export function SharedTabContent({
 }
 
 const farmerSt = StyleSheet.create({
+  // แถบล่างแบบเรียบ: พื้นขาว ไอคอนที่เลือกอยู่มีวงพื้นอ่อน และตัวอักษรสีเขียว
   bottomNav: {
-    boxShadow: '0 -6px 18px rgba(34, 94, 52, 0.10)',
-    borderTopRightRadius: 26,
-    borderTopLeftRadius: 26,
+    boxShadow: '0 -4px 16px rgba(20, 60, 35, 0.08)',
     flexDirection: 'row',
     backgroundColor: '#ffffff',
     borderTopWidth: 1,
-    borderTopColor: '#e2ddd0',
-    paddingVertical: 8,
-    paddingHorizontal: 6,
+    borderTopColor: '#eef2ee',
+    paddingTop: 6,
+    paddingBottom: 8,
+    paddingHorizontal: 4,
   },
-  bottomNavPill: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8, paddingVertical: 6, borderRadius: 20, minWidth: 58 },
-  bottomNavPillActive: { backgroundColor: '#1f8a4c' },
+  bottomNavPill: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, paddingVertical: 2, minWidth: 58 },
+  bottomNavPillActive: {},
   bottomNavItem: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  bottomNavIcon: { fontSize: 21, opacity: 0.65},
+  bottomNavIconWrap: { width: 44, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  bottomNavIconWrapActive: { backgroundColor: '#e3f4e6' },
+  bottomNavIcon: { fontSize: 21, opacity: 0.6 },
   bottomNavActive: { opacity: 1 },
-  bottomNavText: { fontSize: 10, color: '#6b7280', marginTop: 2, fontWeight: '600' },
-  bottomNavTextActive: { color: '#ffffff', fontWeight: 'bold' },
+  bottomNavText: { fontSize: 11, color: '#7b8a80', marginTop: 2, fontWeight: '600' },
+  bottomNavTextActive: { color: '#1f8a4c', fontWeight: 'bold' },
   badgeDot: {
     position: 'absolute',
-    top: -4,
-    right: -8,
+    top: -3,
+    right: 2,
     backgroundColor: '#ef4444',
     borderRadius: 8,
     minWidth: 16,
@@ -763,11 +765,11 @@ const farmerSt = StyleSheet.create({
   badgeText: { color: '#fff', fontSize: 9, fontWeight: 'bold' },
 
   scrollPad: { padding: 14, gap: 12, paddingBottom: 24 },
-  card: { boxShadow: '0 6px 18px rgba(34, 94, 52, 0.10)', borderColor: '#e2ddd0', borderWidth: 1, backgroundColor: '#ffffff', borderRadius: 22, padding: 16,},
+  card: { boxShadow: '0 6px 18px rgba(34, 94, 52, 0.10)', borderColor: '#e3ebe4', borderWidth: 1, backgroundColor: '#ffffff', borderRadius: 22, padding: 16,},
   sectionTitle: { fontSize: 14, fontWeight: 'bold', color: '#1d2a22', marginBottom: 10 },
 
   // Chat
-  chatContainer: { flex: 1, backgroundColor: '#f4f1ea' },
+  chatContainer: { flex: 1, backgroundColor: '#f5f8f4' },
   chatMessages: { flex: 1, minHeight: 0 },
   chatHeader: {
     flexDirection: 'row',
@@ -802,7 +804,7 @@ const farmerSt = StyleSheet.create({
   stopIcon: { width: 12, height: 12, borderRadius: 2, backgroundColor: '#ffffff' },
 
   // Alerts
-  alertCard: { boxShadow: '0 6px 18px rgba(34, 94, 52, 0.10)', borderColor: '#e2ddd0', borderWidth: 1, flexDirection: 'row', backgroundColor: '#ffffff', padding: 12, borderRadius: 20, gap: 12, alignItems: 'center',},
+  alertCard: { boxShadow: '0 6px 18px rgba(34, 94, 52, 0.10)', borderColor: '#e3ebe4', borderWidth: 1, flexDirection: 'row', backgroundColor: '#ffffff', padding: 12, borderRadius: 20, gap: 12, alignItems: 'center',},
   alertIconBox: { width: 46, height: 46, borderRadius: 18, justifyContent: 'center', alignItems: 'center' },
   alertTitle: { fontSize: 13, fontWeight: 'bold', color: '#1f2937' },
   alertTime: { fontSize: 10, color: '#9ca3af' },
@@ -827,8 +829,9 @@ const farmerSt = StyleSheet.create({
 
 // โทนฟ้าของเจ้าหน้าที่: ใช้โครงเดียวกับเกษตรกร เปลี่ยนเฉพาะสี
 const OFFICER_COLORS = {
-  bottomNavPillActive: { backgroundColor: '#1565c0' },
-  bottomNav: { borderTopColor: '#dbeafa' },
+  bottomNavIconWrapActive: { backgroundColor: '#dcecfd' },
+  bottomNavTextActive: { color: '#1565c0', fontWeight: 'bold' },
+  bottomNav: { borderTopColor: '#e3eefa' },
   card: { borderColor: '#dbeafa' },
   alertCard: { borderColor: '#dbeafa' },
   sectionTitle: { color: '#0c4a6e' },
