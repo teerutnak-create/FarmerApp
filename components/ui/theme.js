@@ -11,12 +11,13 @@ const THEME_KEY = 'plangjai_theme_mode';
 const readInitialMode = () => {
   try {
     if (Platform.OS === 'web' && typeof window !== 'undefined' && window.localStorage) {
-      return window.localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light';
+      // ค่าเริ่มต้นเป็นธีมมืด ใช้ธีมสว่างเฉพาะเมื่อผู้ใช้เคยเลือกไว้
+      return window.localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark';
     }
   } catch (error) {
     console.warn('Unable to read theme setting:', error);
   }
-  return 'light';
+  return 'dark';
 };
 
 let currentMode = readInitialMode();
