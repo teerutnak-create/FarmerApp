@@ -7,15 +7,15 @@ import AppIcon, { ICON_NAMES } from './AppIcon';
 import { mapColor, mapStyle, useThemeMode } from './theme';
 
 export const FONT = {
-  regular: 'IBMPlexSansThaiLooped_400Regular',
-  semiBold: 'IBMPlexSansThaiLooped_600SemiBold',
-  bold: 'IBMPlexSansThaiLooped_700Bold',
+  regular: 'Anuphan_400Regular',
+  semiBold: 'Anuphan_600SemiBold',
+  bold: 'Anuphan_700Bold',
 };
 
 export const FONT_FILES = {
-  [FONT.regular]: require('@expo-google-fonts/ibm-plex-sans-thai-looped/400Regular/IBMPlexSansThaiLooped_400Regular.ttf'),
-  [FONT.semiBold]: require('@expo-google-fonts/ibm-plex-sans-thai-looped/600SemiBold/IBMPlexSansThaiLooped_600SemiBold.ttf'),
-  [FONT.bold]: require('@expo-google-fonts/ibm-plex-sans-thai-looped/700Bold/IBMPlexSansThaiLooped_700Bold.ttf'),
+  [FONT.regular]: require('@expo-google-fonts/anuphan/400Regular/Anuphan_400Regular.ttf'),
+  [FONT.semiBold]: require('@expo-google-fonts/anuphan/600SemiBold/Anuphan_600SemiBold.ttf'),
+  [FONT.bold]: require('@expo-google-fonts/anuphan/700Bold/Anuphan_700Bold.ttf'),
 };
 
 const familyFor = (weight) => {

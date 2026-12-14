@@ -286,11 +286,11 @@ export default function handler(req, res) {
   <title>${isCert ? `ผลตรวจภายใน (ICS) - คุณ${safeFarmer}` : `ประวัติการบันทึก - คุณ${safeFarmer}`}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: 'Prompt', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-family: 'Anuphan', -apple-system, BlinkMacSystemFont, sans-serif;
       background: #f4f9f5;
       color: #0f172a;
       padding: 16px 14px 40px;

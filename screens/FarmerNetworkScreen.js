@@ -23,10 +23,37 @@ import {
   summarizePool,
 } from '../services/farmerNetworkService';
 
+// สีแท่งกองกลาง: ข้าว = เขียว, ถั่วเหลือง = เหลืองอำพัน (แยกด้วยสีให้เห็นชัด)
+const POOL_BAR_COLORS = {
+  rice: { fill: '#1f8a4c', track: '#d9eadf' },
+  soy: { fill: '#d08a12', track: '#f6e7c8' },
+};
+
 const GAP_BADGE = {
   passed: { label: 'ผ่าน GAP ✓', bg: '#dcfce7', fg: '#166534' },
   pending: { label: 'รอตรวจ GAP', bg: '#fef3c7', fg: '#92400e' },
   expired: { label: 'GAP หมดอายุ', bg: '#fee2e2', fg: '#991b1b' },
+  renewing: { label: 'รอต่ออายุ GAP', bg: '#ffedd5', fg: '#9a3412' },
+};
+
+const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+// '2024-09' -> 'ก.ย. 2567'
+const formatYearMonth = (value) => {
+  const [year, month] = String(value || '').split('-').map(Number);
+  if (!year || !month) return '-';
+  return `${TH_MONTHS[month - 1]} ${year + 543}`;
+};
+const formatThaiDate = (value) => {
+  const [year, month, day] = String(value || '').split('-').map(Number);
+  if (!year || !month || !day) return '-';
+  return `${day} ${TH_MONTHS[month - 1]} ${year + 543}`;
+};
+const gapStatusKey = (farmer) => (farmer.gap === 'expired' && farmer.renewal ? 'renewing' : farmer.gap);
+const gapCredit = (farmer) => {
+  const passedRounds = (farmer.gapHistory || []).filter((item) => item.result === 'passed');
+  if (passedRounds.length === 0) return null;
+  const firstYear = Math.min(...passedRounds.map((item) => Number(item.from.slice(0, 4)))) + 543;
+  return { rounds: passedRounds.length, firstYear };
 };
 
 const INVITE_STATUS = {
@@ -74,6 +101,7 @@ export default function FarmerNetworkScreen({ user }) {
   const [tab, setTab] = useState('members');
   const [query, setQuery] = useState('');
   const [expandedId, setExpandedId] = useState(null);
+  const [historyId, setHistoryId] = useState(null);
   const [poolKey, setPoolKey] = useState(POOLS[0].key);
   const [priceText, setPriceText] = useState('');
   const [soldKgText, setSoldKgText] = useState('');
@@ -111,7 +139,7 @@ export default function FarmerNetworkScreen({ user }) {
     return NETWORK_FARMERS
       .filter((farmer) => !state.memberIds.includes(farmer.id))
       .filter((farmer) => !q || `${farmer.name} ${farmer.area} ${farmer.crops.join(' ')}`.toLowerCase().includes(q))
-      .sort((a, b) => Number(canInvite(b)) - Number(canInvite(a)));
+      .sort((a, b) => Number(canInvite(b)) - Number(canInvite(a)) || a.distanceKm - b.distanceKm);
   }, [state, query]);
 
   if (!state) {
@@ -212,8 +240,10 @@ export default function FarmerNetworkScreen({ user }) {
 
   const renderFarmerCard = (farmer, mode) => {
     const stats = summarizeFarmer(farmer);
-    const badge = GAP_BADGE[farmer.gap];
+    const badge = GAP_BADGE[gapStatusKey(farmer)];
     const expanded = expandedId === farmer.id;
+    const showHistory = historyId === farmer.id;
+    const credit = gapCredit(farmer);
     const isSelf = farmer.id === user?.id;
     return (
       <View key={farmer.id} style={[n.card, isSelf && n.cardSelf]}>
@@ -227,7 +257,15 @@ export default function FarmerNetworkScreen({ user }) {
                 {isSelf && <Text style={n.name}> (คุณ)</Text>}
               </View>
               <Text style={n.sub} numberOfLines={1}>📍 {farmer.area}</Text>
+              <Text style={n.distance} numberOfLines={1}>
+                {farmer.distanceKm > 3 ? `🚜 ห่างศูนย์กลุ่มราว ${farmer.distanceKm} กม.` : '🏠 อยู่ในพื้นที่ศูนย์กลุ่ม'}
+              </Text>
               <Text style={n.sub} numberOfLines={1}>🌾 {farmer.crops.join(' · ')}</Text>
+              {credit && (
+                <Text style={n.creditLine} numberOfLines={2}>
+                  🏅 เคยผ่าน GAP {credit.rounds} รอบ (ตั้งแต่ {credit.firstYear})
+                </Text>
+              )}
             </View>
             <View style={[n.badge, { backgroundColor: badge.bg }]}>
               <Text style={[n.badgeText, { color: badge.fg }]}>{badge.label}</Text>
@@ -244,10 +282,64 @@ export default function FarmerNetworkScreen({ user }) {
           </View>
         </TouchableOpacity>
 
+        <TouchableOpacity
+          style={n.historyBtn}
+          onPress={() => setHistoryId(showHistory ? null : farmer.id)}
+          accessibilityLabel={`ประวัติการรับรอง GAP ของ ${farmer.name}`}
+        >
+          <Text style={n.historyBtnText}>
+            {showHistory ? '▲ ซ่อนประวัติการรับรอง' : `📜 ประวัติการรับรอง GAP (${(farmer.gapHistory || []).length} รอบ)`}
+          </Text>
+        </TouchableOpacity>
+
+        {showHistory && (
+          <View style={n.detailBox}>
+            {farmer.renewal && (
+              <View style={n.renewBox}>
+                <Text style={n.renewTitle}>⏳ ยื่นต่ออายุแล้ว รอการรับรองรอบใหม่</Text>
+                <Text style={n.renewText}>ยื่นคำขอเมื่อ {formatThaiDate(farmer.renewal.submittedAt)}</Text>
+                <Text style={n.renewText}>{farmer.renewal.stage}</Text>
+                <Text style={n.renewNote}>ยังเป็นสมาชิกกลุ่มได้ตามปกติระหว่างรอผล</Text>
+              </View>
+            )}
+            {farmer.gap === 'expired' && !farmer.renewal && (
+              <View style={[n.renewBox, n.expiredBox]}>
+                <Text style={[n.renewTitle, { color: '#991b1b' }]}>หมดอายุเมื่อ {formatYearMonth(farmer.gapUntil)}</Text>
+                <Text style={n.renewText}>ยังไม่ได้ยื่นต่ออายุ</Text>
+              </View>
+            )}
+            {credit && (
+              <Text style={n.creditSummary}>
+                🏅 ผ่านมาตรฐานมาแล้ว {credit.rounds} รอบ ไม่เคยถูกพักหรือเพิกถอน
+              </Text>
+            )}
+            {(farmer.gapHistory || []).map((item, index) => {
+              const isCurrent = index === 0 && farmer.gap === 'passed';
+              return (
+                <View key={item.certNo} style={[n.historyItem, isCurrent && n.historyItemCurrent]}>
+                  <View style={n.historyHead}>
+                    <Text style={n.historyRound}>รอบที่ {item.round}</Text>
+                    <View style={[n.historyChip, { backgroundColor: isCurrent ? '#dcfce7' : '#e9eef0' }]}>
+                      <Text style={[n.historyChipText, { color: isCurrent ? '#166534' : '#475569' }]}>
+                        {isCurrent ? '✓ ใช้งานอยู่' : '✓ ผ่าน · ครบอายุแล้ว'}
+                      </Text>
+                    </View>
+                  </View>
+                  <Text style={n.historyPeriod}>{formatYearMonth(item.from)} – {formatYearMonth(item.until)}</Text>
+                  <Text style={n.historyCert}>เลขที่ใบรับรอง {item.certNo} (ตัวอย่าง)</Text>
+                </View>
+              );
+            })}
+            {(farmer.gapHistory || []).length === 0 && (
+              <Text style={n.renewText}>ยังไม่เคยได้รับการรับรอง GAP</Text>
+            )}
+          </View>
+        )}
+
         {expanded && (
           <View style={n.detailBox}>
-            {farmer.gapUntil && (
-              <Text style={n.detailGap}>✓ มาตรฐาน GAP ใช้ได้ถึง {farmer.gapUntil}</Text>
+            {farmer.gap === 'passed' && farmer.gapUntil && (
+              <Text style={n.detailGap}>✓ มาตรฐาน GAP ใช้ได้ถึง {formatYearMonth(farmer.gapUntil)}</Text>
             )}
             {farmer.lots.map((lot) => (
               <View key={lot.lot} style={n.detailLot}>
@@ -321,7 +413,10 @@ export default function FarmerNetworkScreen({ user }) {
 
       <View style={n.groupCard}>
         <Text style={n.groupName}>{HOME_GROUP.name}</Text>
-        <Text style={n.sub}>{HOME_GROUP.area}</Text>
+        <Text style={n.sub}>🏠 ศูนย์กลุ่ม {HOME_GROUP.hq}</Text>
+        <Text style={n.reachLine}>
+          🗺️ สมาชิกมาจาก {group.districtCount} อำเภอ{group.provinceCount > 1 ? ` · ${group.provinceCount} จังหวัด` : ''} · รวมผลผลิตเป็นกองใหญ่ เพิ่มอำนาจต่อรอง
+        </Text>
         <View style={n.statRow}>
           <View style={n.stat}><Text style={n.statNum}>{group.memberCount}</Text><Text style={n.statLabel}>สมาชิก</Text></View>
           <View style={n.stat}><Text style={n.statNum}>{group.gapPassed}</Text><Text style={n.statLabel}>ผ่าน GAP</Text></View>
@@ -329,12 +424,21 @@ export default function FarmerNetworkScreen({ user }) {
         </View>
         {POOLS.map((item) => {
           const summary = summarizePool(state.memberIds, item);
+          const barColor = POOL_BAR_COLORS[item.key] || POOL_BAR_COLORS.rice;
           return (
-            <View key={item.key} style={{ gap: 4, marginTop: 4 }}>
-              <Text style={n.quotaLabel}>
-                {item.icon} กอง{item.crop} ปี {POOL_SEASON_YEAR}: {(summary.totalKg / 1000).toFixed(1)} / {item.targetTons} ตัน
+            <View key={item.key} style={n.quotaBlock}>
+              <View style={n.quotaHead}>
+                <Text style={n.quotaLabel} numberOfLines={1}>
+                  {item.icon} กอง{item.crop}
+                </Text>
+                <Text style={[n.quotaPct, { color: barColor.fill }]}>{Math.round(summary.progressPct)}%</Text>
+              </View>
+              <View style={[n.quotaTrack, { backgroundColor: barColor.track }]}>
+                <View style={[n.quotaFill, { width: `${Math.max(summary.progressPct, summary.totalKg > 0 ? 3 : 0)}%`, backgroundColor: barColor.fill }]} />
+              </View>
+              <Text style={n.quotaSub}>
+                {(summary.totalKg / 1000).toFixed(1)} / {item.targetTons} ตัน · ปี {POOL_SEASON_YEAR}
               </Text>
-              <View style={n.quotaTrack}><View style={[n.quotaFill, { width: `${summary.progressPct}%` }]} /></View>
             </View>
           );
         })}
@@ -507,6 +611,12 @@ export default function FarmerNetworkScreen({ user }) {
             value={query}
             onChangeText={setQuery}
           />
+          <View style={n.reachBox}>
+            <Text style={n.reachTitle}>🤝 ชวนได้ทุกพื้นที่ ไม่จำกัดตำบล</Text>
+            <Text style={n.reachText}>
+              แปลงอยู่ อำเภอหรือจังหวัดไหนก็เข้ากลุ่มได้ ขอแค่ผ่าน GAP · ผลผลิตยิ่งรวมมาก กองกลางยิ่งใหญ่ ต่อรองราคาได้มากขึ้น
+            </Text>
+          </View>
           <View style={n.nameRow}>
             <VerifiedTick />
             <Text style={[n.note, n.nameShrink]}>= ผ่านมาตรฐาน GAP แล้ว · ส่งคำเชิญได้เฉพาะคนที่มีเครื่องหมายนี้</Text>
@@ -573,9 +683,13 @@ const n = StyleSheet.create({
   protoText: { color: '#9a3412', fontSize: 13, fontWeight: '600' },
   groupCard: { backgroundColor: '#ffffff', borderRadius: 22, padding: 16, borderWidth: 1.5, borderColor: '#e3ebe4', gap: 6 },
   groupName: { fontSize: 18, fontWeight: '800', color: '#1d2a22' },
-  quotaLabel: { fontSize: 13, color: '#1d2a22', fontWeight: '600', marginTop: 4 },
-  quotaTrack: { height: 10, backgroundColor: '#e3ebe4', borderRadius: 6, overflow: 'hidden' },
-  quotaFill: { height: 10, backgroundColor: '#1f8a4c', borderRadius: 6 },
+  quotaBlock: { gap: 5, marginTop: 8 },
+  quotaHead: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 8 },
+  quotaLabel: { flex: 1, fontSize: 13, color: '#5b6b61', fontWeight: '500' },
+  quotaPct: { fontSize: 18, fontWeight: '800' },
+  quotaSub: { fontSize: 12, color: '#7a887f' },
+  quotaTrack: { height: 18, borderRadius: 9, overflow: 'hidden' },
+  quotaFill: { height: 18, borderRadius: 9 },
   tabs: { flexDirection: 'row', backgroundColor: '#eaf2ea', borderRadius: 16, padding: 4, gap: 4 },
   tab: { flex: 1, paddingVertical: 10, borderRadius: 12, alignItems: 'center' },
   tabActive: { backgroundColor: '#1f8a4c' },
@@ -602,6 +716,28 @@ const n = StyleSheet.create({
   expandBtn: { marginTop: 10, borderRadius: 14, borderWidth: 1.5, borderColor: '#1f8a4c', paddingVertical: 12, alignItems: 'center' },
   expandBtnText: { fontSize: 17, fontWeight: '800', color: '#1f8a4c' },
   detailBox: { gap: 10 },
+  reachLine: { fontSize: 13, color: '#1f6f43', fontWeight: '600', marginTop: 2 },
+  distance: { fontSize: 13, color: '#5b6b61' },
+  reachBox: { backgroundColor: '#eef7f0', borderRadius: 16, padding: 12, gap: 2, borderWidth: 1, borderColor: '#cfe6d4' },
+  reachTitle: { fontSize: 15, fontWeight: '800', color: '#1f6f43' },
+  reachText: { fontSize: 13, color: '#3f4f46' },
+  creditLine: { fontSize: 13, color: '#8a5a00', fontWeight: '700', marginTop: 2 },
+  historyBtn: { borderRadius: 14, backgroundColor: '#fff8e6', borderWidth: 1.5, borderColor: '#f3d58b', paddingVertical: 12, alignItems: 'center' },
+  historyBtnText: { fontSize: 17, fontWeight: '800', color: '#8a5a00' },
+  renewBox: { backgroundColor: '#fff7ed', borderRadius: 16, padding: 14, gap: 4, borderWidth: 1.5, borderColor: '#fed7aa' },
+  expiredBox: { backgroundColor: '#fef2f2', borderColor: '#fecaca' },
+  renewTitle: { fontSize: 18, fontWeight: '800', color: '#9a3412' },
+  renewText: { fontSize: 16, color: '#3f4f46' },
+  renewNote: { fontSize: 15, fontWeight: '700', color: '#166534', marginTop: 4 },
+  creditSummary: { fontSize: 16, fontWeight: '700', color: '#8a5a00' },
+  historyItem: { backgroundColor: '#f8faf9', borderRadius: 16, padding: 14, gap: 4, borderWidth: 1.5, borderColor: '#e3ebe4' },
+  historyItemCurrent: { backgroundColor: '#f0fbf3', borderColor: '#9fd8b0' },
+  historyHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  historyRound: { fontSize: 19, fontWeight: '800', color: '#1d2a22' },
+  historyChip: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  historyChipText: { fontSize: 13, fontWeight: '800' },
+  historyPeriod: { fontSize: 18, fontWeight: '700', color: '#1d2a22' },
+  historyCert: { fontSize: 14, color: '#64748b' },
   detailGap: { fontSize: 17, fontWeight: '800', color: '#166534' },
   detailLot: { backgroundColor: '#f1f6f0', borderRadius: 16, padding: 14, gap: 6 },
   detailTitle: { fontSize: 20, fontWeight: '800', color: '#1d2a22' },

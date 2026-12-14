@@ -32,6 +32,38 @@ export function Gradient({ colors, diagonal = true }) {
   );
 }
 
+// มิติสำหรับการ์ดไล่สี: เงามันด้านบน วงกลมโปร่งแสงที่มุม จุดลาย และกรอบเส้นในอีกชั้น
+// วางต่อจาก <Gradient /> ในกล่องที่มี overflow: 'hidden'; radius = มุมโค้งของกล่อง
+export function CardShine({ radius = 24, ring = true, dots = true }) {
+  const id = `s${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  return (
+    <View style={styles.fill}>
+      <Svg width="100%" height="100%" preserveAspectRatio="none">
+        <Defs>
+          <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="#ffffff" stopOpacity="0.22" />
+            <Stop offset="0.45" stopColor="#ffffff" stopOpacity="0.04" />
+            <Stop offset="1" stopColor="#000000" stopOpacity="0.10" />
+          </LinearGradient>
+        </Defs>
+        <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${id})`} />
+      </Svg>
+      <View style={[styles.blob, styles.blobTop]} />
+      <View style={[styles.blob, styles.blobBottom]} />
+      {dots && (
+        <Svg style={styles.dots} width="84" height="48" viewBox="0 0 84 48">
+          {[0, 1, 2, 3].map((row) =>
+            [0, 1, 2, 3, 4, 5, 6].map((col) => (
+              <Circle key={`${row}-${col}`} cx={6 + col * 12} cy={6 + row * 12} r="1.8" fill="#ffffff" opacity={0.28 - row * 0.05} />
+            ))
+          )}
+        </Svg>
+      )}
+      {ring && <View style={[styles.ring, { borderRadius: Math.max(radius - 5, 8) }]} />}
+    </View>
+  );
+}
+
 const useSway = (duration) => {
   const [value] = useState(() => new Animated.Value(0));
   useEffect(() => {
@@ -119,4 +151,9 @@ const styles = StyleSheet.create({
   fill: { ...FILL, zIndex: -1, pointerEvents: 'none' },
   decor: { ...FILL, zIndex: -1, overflow: 'hidden', pointerEvents: 'none' },
   hills: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  blob: { position: 'absolute', borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.10)' },
+  blobTop: { width: 190, height: 190, top: -90, right: -60 },
+  blobBottom: { width: 140, height: 140, bottom: -80, left: -40, backgroundColor: 'rgba(255,255,255,0.07)' },
+  dots: { position: 'absolute', top: 12, right: 14 },
+  ring: { position: 'absolute', top: 5, left: 5, right: 5, bottom: 5, borderWidth: 1, borderColor: 'rgba(255,255,255,0.30)' },
 });

@@ -765,7 +765,7 @@ const farmerSt = StyleSheet.create({
   badgeText: { color: '#fff', fontSize: 9, fontWeight: 'bold' },
 
   scrollPad: { padding: 14, gap: 12, paddingBottom: 24 },
-  card: { boxShadow: '0 6px 18px rgba(34, 94, 52, 0.10)', borderColor: '#e3ebe4', borderWidth: 1, backgroundColor: '#ffffff', borderRadius: 22, padding: 16,},
+  card: { boxShadow: '0 8px 20px rgba(34, 94, 52, 0.10)', borderColor: '#dcebdf', borderWidth: 1, borderBottomWidth: 3, borderBottomColor: '#c6dfcc', backgroundColor: '#ffffff', borderRadius: 22, padding: 16,},
   sectionTitle: { fontSize: 14, fontWeight: 'bold', color: '#1d2a22', marginBottom: 10 },
 
   // Chat
@@ -804,8 +804,8 @@ const farmerSt = StyleSheet.create({
   stopIcon: { width: 12, height: 12, borderRadius: 2, backgroundColor: '#ffffff' },
 
   // Alerts
-  alertCard: { boxShadow: '0 6px 18px rgba(34, 94, 52, 0.10)', borderColor: '#e3ebe4', borderWidth: 1, flexDirection: 'row', backgroundColor: '#ffffff', padding: 12, borderRadius: 20, gap: 12, alignItems: 'center',},
-  alertIconBox: { width: 46, height: 46, borderRadius: 18, justifyContent: 'center', alignItems: 'center' },
+  alertCard: { boxShadow: '0 8px 20px rgba(34, 94, 52, 0.10)', borderColor: '#dcebdf', borderWidth: 1, borderBottomWidth: 3, borderBottomColor: '#c6dfcc', flexDirection: 'row', backgroundColor: '#ffffff', padding: 12, borderRadius: 20, gap: 12, alignItems: 'center',},
+  alertIconBox: { width: 46, height: 46, borderRadius: 18, justifyContent: 'center', alignItems: 'center', borderWidth: 1.5, borderColor: 'rgba(20,60,35,0.10)' },
   alertTitle: { fontSize: 13, fontWeight: 'bold', color: '#1f2937' },
   alertTime: { fontSize: 10, color: '#9ca3af' },
   alertDesc: { fontSize: 12, color: '#4b5563', marginTop: 2 },
@@ -832,8 +832,8 @@ const OFFICER_COLORS = {
   bottomNavIconWrapActive: { backgroundColor: '#dcecfd' },
   bottomNavTextActive: { color: '#1565c0', fontWeight: 'bold' },
   bottomNav: { borderTopColor: '#e3eefa' },
-  card: { borderColor: '#dbeafa' },
-  alertCard: { borderColor: '#dbeafa' },
+  card: { borderColor: '#d9e8f8', borderBottomColor: '#c2d9f2' },
+  alertCard: { borderColor: '#d9e8f8', borderBottomColor: '#c2d9f2' },
   sectionTitle: { color: '#0c4a6e' },
   chatContainer: { backgroundColor: '#eff7ff' },
   chatSpeakButton: { backgroundColor: '#e0f2fe' },

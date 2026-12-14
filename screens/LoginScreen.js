@@ -14,7 +14,7 @@ import {
 import { TouchableOpacity } from '../components/ui/Touch';
 import { FONT, Text, TextInput } from '../components/ui/Typography';
 import DateTimePickerModal from 'react-native-modal-datetime-picker';
-import { signIn, signUp } from '../services/localAuthService';
+import { signIn, signUp } from '../services/accountService';
 import {
   GlowCard,
   IntroTitle,
@@ -45,7 +45,6 @@ export default function LoginScreen({ onLogin }) {
   const [dob, setDob] = useState(''); // เก็บวันที่ในรูปแบบข้อความ (เช่น 15/08/2535)
   const [isDatePickerVisible, setDatePickerVisibility] = useState(false); // ควบคุมเปิด/ปิด Modal ปฏิทิน
   const [newPin, setNewPin] = useState('');
-  const [role, setRole] = useState('farmer'); // 'farmer' | 'officer'
 
   const [error, setError] = useState('');
 
@@ -194,11 +193,7 @@ export default function LoginScreen({ onLogin }) {
       setError('');
       onLogin(user);
     } catch (authError) {
-      setError(
-        authError.code === 'invalid_credentials' || authError.message === 'Invalid login credentials'
-          ? 'เบอร์โทร/รหัสเจ้าหน้าที่ หรือรหัสผ่านไม่ถูกต้อง'
-          : authError.message || 'เข้าสู่ระบบไม่สำเร็จ กรุณาลองอีกครั้ง'
-      );
+      setError(authError.message || 'เข้าสู่ระบบไม่สำเร็จ กรุณาลองอีกครั้ง');
     }
   };
 
@@ -229,16 +224,11 @@ export default function LoginScreen({ onLogin }) {
         phone: phone.trim(),
         dob: normalizedDob,
         password: newPin,
-        role,
       });
       setError('');
       onLogin(user);
     } catch (authError) {
-      setError(
-        authError.code === '23505'
-          ? 'เบอร์โทร/รหัสนี้มีอยู่ในระบบแล้ว'
-          : authError.message || 'สมัครสมาชิกไม่สำเร็จ กรุณาลองอีกครั้ง'
-      );
+      setError(authError.message || 'สมัครสมาชิกไม่สำเร็จ กรุณาลองอีกครั้ง');
     }
   };
 
@@ -402,41 +392,10 @@ export default function LoginScreen({ onLogin }) {
                     placeholderTextColor="#5f7f69"
                   />
 
-                  <Text style={styles.inputLabel}>ประเภทบัญชี</Text>
-                  <View style={styles.roleContainer}>
-                    <TouchableOpacity
-                      style={[
-                        styles.roleOption,
-                        role === 'farmer' && styles.roleOptionActive,
-                      ]}
-                      onPress={() => setRole('farmer')}
-                    >
-                      <Text
-                        style={[
-                          styles.roleText,
-                          role === 'farmer' && styles.roleTextActive,
-                        ]}
-                      >
-                        เกษตรกร
-                      </Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                      style={[
-                        styles.roleOption,
-                        role === 'officer' && styles.roleOptionActive,
-                      ]}
-                      onPress={() => setRole('officer')}
-                    >
-                      <Text
-                        style={[
-                          styles.roleText,
-                          role === 'officer' && styles.roleTextActive,
-                        ]}
-                      >
-                        เจ้าหน้าที่
-                      </Text>
-                    </TouchableOpacity>
+                  <View style={styles.roleNote}>
+                    <Text style={styles.roleNoteText}>
+                      🌾 สมัครเป็นบัญชีเกษตรกร · บัญชีเจ้าหน้าที่ ผู้ดูแลกลุ่มเป็นผู้เปิดสิทธิ์ให้
+                    </Text>
                   </View>
 
                   {error !== '' && <Text style={styles.errorText}>{error}</Text>}
@@ -553,34 +512,21 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#12301f',
   },
-  // --- Role Selector ---
-  roleContainer: {
-    flexDirection: 'row',
+  // --- หมายเหตุประเภทบัญชี ---
+  roleNote: {
     width: '100%',
-    gap: 10,
+    backgroundColor: '#eef7e8',
+    borderRadius: 16,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
     marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#cfe6c2',
   },
-  roleOption: {
-    flex: 1,
-    height: 44,
-    backgroundColor: '#ffffff',
-    borderRadius: 22,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1.5,
-    borderColor: '#bfe0ae',
-  },
-  roleOptionActive: {
-    backgroundColor: '#e3f4d8',
-    borderColor: '#1f7437',
-  },
-  roleText: {
-    color: '#3d6450',
-    fontWeight: '600',
-  },
-  roleTextActive: {
-    color: '#1b5e30',
-    fontWeight: 'bold',
+  roleNoteText: {
+    color: '#2f5a3e',
+    fontSize: 13,
+    textAlign: 'center',
   },
   // --- สลับหน้า ---
   switchContainer: {
