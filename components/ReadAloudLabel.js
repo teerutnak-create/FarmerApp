@@ -4,6 +4,7 @@ import { View } from './ui/Primitives';
 import { TouchableOpacity } from './ui/Touch';
 import { Text } from './ui/Typography';
 import { playSpeech } from '../lib/speechPlayback';
+import { buildReadAloudText } from '../lib/readAloudText';
 
 function getTextFromChildren(children) {
   if (children == null || typeof children === 'boolean') return '';
@@ -17,11 +18,13 @@ function getTextFromChildren(children) {
 
 export default function ReadAloudLabel({
   children,
+  text,
   color = '#166534',
   textStyle,
   containerStyle,
 }) {
-  const spokenText = getTextFromChildren(children);
+  const spokenLabel = getTextFromChildren(children);
+  const spokenText = buildReadAloudText(spokenLabel, text);
   const playbackId = useId();
   const [speechNotice, setSpeechNotice] = useState('');
 
