@@ -972,7 +972,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                         <Text style={{ fontSize: 14 }}>🗺️</Text>
                       </View>
                       <View>
-                        <Text style={o.minimalCardTitle}>พิกัดแปลง ต.ผักไหม</Text>
+                        <Text style={o.minimalCardTitle}>พิกัดแปลงสมาชิก</Text>
                         <Text style={o.minimalCardSub}>หมุดตัวอย่างไม่ใช่ GPS จริง · กดที่หมุดหรือชื่อเพื่อดู</Text>
                       </View>
                     </View>
@@ -1583,7 +1583,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                           <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#075985' }}>
                             {aiCrop === 'soybean'
                               ? 'ถ่ายหรือเลือกรูปภาพใบถั่วเหลือง'
-                              : 'ถ่ายหรือเลือกรูปภาพใบข้าวแปลงผักไหม'}
+                              : 'ถ่ายหรือเลือกรูปภาพใบข้าวในแปลง'}
                           </Text>
 
                           <TouchableOpacity

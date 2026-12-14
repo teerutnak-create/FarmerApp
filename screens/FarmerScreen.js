@@ -23,6 +23,16 @@ import PlotInfoScreen from './PlotInfoScreen';
 import YieldScreen from './YieldScreen';
 import AssistantScreen from './AssistantScreen';
 import FarmerNetworkScreen from './FarmerNetworkScreen';
+import { formatPlace } from '../data/farmerNetwork';
+import { getFarmer } from '../services/farmerNetworkService';
+
+// สถานะ GAP ของเกษตรกรสำหรับหน้าแรก (จากข้อมูลตัวอย่างของเครือข่าย)
+const GAP_HOME_LABEL = {
+  passed: { icon: '✅', value: 'ผ่าน', profile: 'ผ่านการรับรอง', color: '#15693a' },
+  renewing: { icon: '⏳', value: 'รอต่ออายุ', profile: 'หมดอายุ · ยื่นต่ออายุแล้ว รอผล', color: '#b45309' },
+  expired: { icon: '⚠️', value: 'หมดอายุ', profile: 'หมดอายุ', color: '#b91c1c' },
+  pending: { icon: '⏳', value: 'รอตรวจ', profile: 'รอการตรวจประเมิน', color: '#b45309' },
+};
 import { SharedBottomNav, SharedTabContent } from './SharedBottomTabs';
 import OfficialMarketWeatherCards from '../components/OfficialMarketWeatherCards';
 import { shouldRemindForDate } from '../lib/dailyLogReminderLogic';
@@ -79,6 +89,11 @@ const TILE_COLORS = {
 };
 
 export default function FarmerScreen({ user, logs, reminderStatus, onLog, onLogout }) {
+  // ที่ตั้งแปลงและสถานะของเกษตรกรคนนี้ (ไม่ผูกกับ ต.ผักไหม — ขึ้นกับแปลงของแต่ละคน)
+  const farmProfile = getFarmer(user?.id);
+  const farmGap = farmProfile
+    ? GAP_HOME_LABEL[farmProfile.gap === 'expired' && farmProfile.renewal ? 'renewing' : farmProfile.gap]
+    : null;
   const [recordMode, setRecordMode] = useState('daily');
   const [bottomTab, setBottomTab] = useState('home');
   const [showProfileModal, setShowProfileModal] = useState(false);
@@ -432,7 +447,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onLogo
           {unreadReminderCount > 0 && <View style={h.bellDot} />}
         </TouchableOpacity>
         <TouchableOpacity style={h.avatar} onPress={() => setShowProfileModal(true)} accessibilityLabel="โปรไฟล์ของฉัน">
-          <Text style={h.avatarText}>{user?.name ? user.name.charAt(0) : 'ก'}</Text>
+          <Text style={h.avatarText}>{(user?.name || '').replace(/^(คุณ|นางสาว|นาย|นาง|ลุง|ป้า|ยาย|ตา)/, '').charAt(0) || 'ก'}</Text>
         </TouchableOpacity>
       </View>
       <View style={h.searchPill}>
@@ -474,7 +489,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onLogo
             <View style={h.heroTop}>
               <View style={{ flex: 1 }}>
                 <Text style={h.heroLabel}>
-                  📍 ต.ผักไหม จ.{liveWeather?.province || 'ศรีสะเกษ'}
+                  📍 {farmProfile?.place ? formatPlace(farmProfile.place, { short: true }) : `จ.${liveWeather?.province || 'ศรีสะเกษ'}`}
                 </Text>
                 <Text style={h.heroTemp}>
                   {todayForecast?.maximumTemperature !== null && todayForecast?.maximumTemperature !== undefined
@@ -580,8 +595,12 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onLogo
           </View>
           <View style={h.statRow}>
             {[
-              { icon: '✅', value: 'ผ่าน', label: 'มาตรฐาน GAP' },
-              { icon: '🗺️', value: '2 แปลง', label: 'พื้นที่ 5 ไร่' },
+              { icon: farmGap?.icon || '🛡️', value: farmGap?.value || 'ยังไม่ระบุ', label: 'มาตรฐาน GAP' },
+              {
+                icon: '🗺️',
+                value: farmProfile ? `${farmProfile.plots} แปลง` : 'ยังไม่ระบุ',
+                label: farmProfile ? `พื้นที่ ${farmProfile.rai} ไร่` : 'ข้อมูลแปลง',
+              },
               { icon: '📝', value: `${logs?.length || 0}`, label: 'รายการที่บันทึก' },
             ].map((item) => (
               <View key={item.label} style={h.statCard}>
@@ -637,7 +656,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onLogo
                   <ReadAloudLabel
                     text="วัดและบันทึกความชื้นดิน ใช้ค่าจากเซนเซอร์หรือกรอกค่าที่วัดได้ แล้วกดบันทึก"
                     textStyle={[f.cardTitle, { marginBottom: 0 }]}
-                    containerStyle={{ flex: 1, marginBottom: 8 }}
+                    containerStyle={{ flexGrow: 1, flexShrink: 1, minWidth: 210, marginBottom: 8 }}
                   >
                     💧 วัดและบันทึกความชื้นดิน
                   </ReadAloudLabel>
@@ -948,15 +967,15 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onLogo
             </View>
             <View style={f.infoRow}>
               <Text style={f.infoLabel}>🏞️ แปลงที่ครอบครอง:</Text>
-              <Text style={f.infoValue}>2 แปลง (5 ไร่)</Text>
+              <Text style={f.infoValue}>{farmProfile ? `${farmProfile.plots} แปลง (${farmProfile.rai} ไร่)` : 'ยังไม่ระบุ'}</Text>
             </View>
             <View style={f.infoRow}>
               <Text style={f.infoLabel}>📍 ที่ตั้งแปลงหลัก:</Text>
-              <Text style={f.infoValue}>ต.ผักไหม อ.ห้วยทับทัน</Text>
+              <Text style={f.infoValue}>{farmProfile?.place ? formatPlace(farmProfile.place) : 'ยังไม่ระบุ (ถ่ายรูปแปลงเพื่อบันทึก GPS)'}</Text>
             </View>
             <View style={f.infoRow}>
               <Text style={f.infoLabel}>🛡️ สถานะ GAP:</Text>
-              <Text style={[f.infoValue, { color: '#15693a' }]}>ผ่านการรับรอง</Text>
+              <Text style={[f.infoValue, { color: farmGap?.color || '#52645a' }]}>{farmGap?.profile || 'ยังไม่ระบุ'}</Text>
             </View>
 
             <TouchableOpacity style={f.closeModalBtn} onPress={goHomeDaily}>
@@ -1196,7 +1215,7 @@ const f = StyleSheet.create({
     borderRadius: 22,
     padding: 16,
   },
-  cardHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+  cardHeaderRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', columnGap: 8, marginBottom: 8 },
   cardTitle: { fontSize: 15, fontWeight: 'bold', color: '#1d2a22', marginBottom: 8 },
   inputCaption: { fontSize: 12, color: '#4b5563', fontWeight: '600', marginBottom: 6 },
 

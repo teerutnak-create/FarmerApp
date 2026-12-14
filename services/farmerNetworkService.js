@@ -46,6 +46,8 @@ export const summarizeGroup = (memberIds) => {
     memberCount: members.length,
     totalRai: members.reduce((sum, farmer) => sum + farmer.rai, 0),
     gapPassed: members.filter((farmer) => farmer.gap === 'passed').length,
+    districtCount: new Set(members.map((farmer) => `${farmer.place?.district}|${farmer.place?.province}`)).size,
+    provinceCount: new Set(members.map((farmer) => farmer.place?.province)).size,
   };
 };
 

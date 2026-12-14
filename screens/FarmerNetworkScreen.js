@@ -139,7 +139,7 @@ export default function FarmerNetworkScreen({ user }) {
     return NETWORK_FARMERS
       .filter((farmer) => !state.memberIds.includes(farmer.id))
       .filter((farmer) => !q || `${farmer.name} ${farmer.area} ${farmer.crops.join(' ')}`.toLowerCase().includes(q))
-      .sort((a, b) => Number(canInvite(b)) - Number(canInvite(a)));
+      .sort((a, b) => Number(canInvite(b)) - Number(canInvite(a)) || a.distanceKm - b.distanceKm);
   }, [state, query]);
 
   if (!state) {
@@ -257,6 +257,9 @@ export default function FarmerNetworkScreen({ user }) {
                 {isSelf && <Text style={n.name}> (คุณ)</Text>}
               </View>
               <Text style={n.sub} numberOfLines={1}>📍 {farmer.area}</Text>
+              <Text style={n.distance} numberOfLines={1}>
+                {farmer.distanceKm > 3 ? `🚜 ห่างศูนย์กลุ่มราว ${farmer.distanceKm} กม.` : '🏠 อยู่ในพื้นที่ศูนย์กลุ่ม'}
+              </Text>
               <Text style={n.sub} numberOfLines={1}>🌾 {farmer.crops.join(' · ')}</Text>
               {credit && (
                 <Text style={n.creditLine} numberOfLines={2}>
@@ -410,7 +413,10 @@ export default function FarmerNetworkScreen({ user }) {
 
       <View style={n.groupCard}>
         <Text style={n.groupName}>{HOME_GROUP.name}</Text>
-        <Text style={n.sub}>{HOME_GROUP.area}</Text>
+        <Text style={n.sub}>🏠 ศูนย์กลุ่ม {HOME_GROUP.hq}</Text>
+        <Text style={n.reachLine}>
+          🗺️ สมาชิกมาจาก {group.districtCount} อำเภอ{group.provinceCount > 1 ? ` · ${group.provinceCount} จังหวัด` : ''} · รวมผลผลิตเป็นกองใหญ่ เพิ่มอำนาจต่อรอง
+        </Text>
         <View style={n.statRow}>
           <View style={n.stat}><Text style={n.statNum}>{group.memberCount}</Text><Text style={n.statLabel}>สมาชิก</Text></View>
           <View style={n.stat}><Text style={n.statNum}>{group.gapPassed}</Text><Text style={n.statLabel}>ผ่าน GAP</Text></View>
@@ -605,6 +611,12 @@ export default function FarmerNetworkScreen({ user }) {
             value={query}
             onChangeText={setQuery}
           />
+          <View style={n.reachBox}>
+            <Text style={n.reachTitle}>🤝 ชวนได้ทุกพื้นที่ ไม่จำกัดตำบล</Text>
+            <Text style={n.reachText}>
+              แปลงอยู่ อำเภอหรือจังหวัดไหนก็เข้ากลุ่มได้ ขอแค่ผ่าน GAP · ผลผลิตยิ่งรวมมาก กองกลางยิ่งใหญ่ ต่อรองราคาได้มากขึ้น
+            </Text>
+          </View>
           <View style={n.nameRow}>
             <VerifiedTick />
             <Text style={[n.note, n.nameShrink]}>= ผ่านมาตรฐาน GAP แล้ว · ส่งคำเชิญได้เฉพาะคนที่มีเครื่องหมายนี้</Text>
@@ -704,6 +716,11 @@ const n = StyleSheet.create({
   expandBtn: { marginTop: 10, borderRadius: 14, borderWidth: 1.5, borderColor: '#1f8a4c', paddingVertical: 12, alignItems: 'center' },
   expandBtnText: { fontSize: 17, fontWeight: '800', color: '#1f8a4c' },
   detailBox: { gap: 10 },
+  reachLine: { fontSize: 13, color: '#1f6f43', fontWeight: '600', marginTop: 2 },
+  distance: { fontSize: 13, color: '#5b6b61' },
+  reachBox: { backgroundColor: '#eef7f0', borderRadius: 16, padding: 12, gap: 2, borderWidth: 1, borderColor: '#cfe6d4' },
+  reachTitle: { fontSize: 15, fontWeight: '800', color: '#1f6f43' },
+  reachText: { fontSize: 13, color: '#3f4f46' },
   creditLine: { fontSize: 13, color: '#8a5a00', fontWeight: '700', marginTop: 2 },
   historyBtn: { borderRadius: 14, backgroundColor: '#fff8e6', borderWidth: 1.5, borderColor: '#f3d58b', paddingVertical: 12, alignItems: 'center' },
   historyBtnText: { fontSize: 17, fontWeight: '800', color: '#8a5a00' },
