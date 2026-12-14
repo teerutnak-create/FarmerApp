@@ -15,7 +15,7 @@ import SearchResults from '../components/ui/SearchResults';
 import Svg, { Circle } from 'react-native-svg';
 import { toggleThemeMode, useThemeMode } from '../components/ui/theme';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { fetchLiveMoisture } from '../utils/notify';
+import { fetchLiveMoistureStatus } from '../utils/notify';
 import { s } from '../styles';
 import DailyLogScreen from './DailyLogScreen';
 import PhotoScreen from './PhotoScreen';
@@ -29,6 +29,7 @@ import { shouldRemindForDate } from '../lib/dailyLogReminderLogic';
 import { USERS as DEFAULT_USERS } from '../data/users';
 import ReadAloudLabel from '../components/ReadAloudLabel';
 import FloatingAssistantButton from '../components/FloatingAssistantButton';
+import useOfficialDashboardData from '../hooks/useOfficialDashboardData';
 
 const HARVEST = 'เกี่ยวข้าวเสร็จแล้ว';
 const DRY_HOURS = 24;
@@ -112,7 +113,25 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onLogo
 
   const [moisture, setMoisture] = useState('');
   const [isLiveMoisture, setIsLiveMoisture] = useState(true);
+  const [sensorConnected, setSensorConnected] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  const dashboardData = useOfficialDashboardData();
+  const liveWeather = dashboardData?.weatherStatus === 'live' ? dashboardData.weather : null;
+  const livePrices = dashboardData?.priceStatus === 'live' ? dashboardData.prices : [];
+  const todayForecast = liveWeather?.forecasts?.[0] || null;
+  const weatherRain = todayForecast?.rainProbability;
+  const weatherSub =
+    todayForecast
+      ? `อากาศวันนี้ · ฝน ${weatherRain ?? 0}%`
+      : 'กำลังดึงข้อมูลอากาศจริง';
+  const liveRicePrice = livePrices.find((price) =>
+    /ข้าวเปลือกหอมมะลิ/.test(String(price.name))
+  ) || livePrices[0];
+  const ricePriceValue = liveRicePrice
+    ? liveRicePrice.average !== null && liveRicePrice.average !== undefined
+      ? liveRicePrice.average
+      : Math.round((liveRicePrice.minimum + liveRicePrice.maximum) / 2)
+    : null;
   const reminderNow = new Date(now);
   const unreadReminderCount =
     reminderNow.getHours() >= 17 && shouldRemindForDate(logs, reminderNow) ? 1 : 0;
@@ -131,10 +150,16 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onLogo
     let timeout;
     const poll = async () => {
       try {
-        const liveValue = await fetchLiveMoisture();
-        if (active && liveValue !== null) setMoisture(String(liveValue));
+        const sensorStatus = await fetchLiveMoistureStatus();
+        if (!active) return;
+        setSensorConnected(sensorStatus.connected);
+        setMoisture(sensorStatus.value || '');
       } catch (error) {
         console.error('Polling live sensor failed:', error);
+        if (active) {
+          setSensorConnected(false);
+          setMoisture('');
+        }
       } finally {
         if (active) timeout = setTimeout(poll, 10000);
       }
@@ -248,7 +273,6 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onLogo
     const v = parseFloat(moisture);
     if (isNaN(v)) return;
     onLog('วัดความชื้น', { moisture: v, category: 'SENSOR' });
-    setMoisture('');
     Alert.alert('บันทึกแล้ว ✅', 'ความชื้น ' + v + '%');
   };
 
@@ -448,9 +472,15 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onLogo
             <Gradient colors={GRADIENTS.farmer} />
             <View style={h.heroTop}>
               <View style={{ flex: 1 }}>
-                <Text style={h.heroLabel}>📍 ต.ผักไหม จ.ศรีสะเกษ</Text>
-                <Text style={h.heroTemp}>29°C</Text>
-                <Text style={h.heroSub}>อากาศวันนี้ · ฝน 60% วันเสาร์</Text>
+                <Text style={h.heroLabel}>
+                  📍 ต.ผักไหม จ.{liveWeather?.province || 'ศรีสะเกษ'}
+                </Text>
+                <Text style={h.heroTemp}>
+                  {todayForecast?.maximumTemperature !== null && todayForecast?.maximumTemperature !== undefined
+                    ? `${todayForecast.maximumTemperature}°C`
+                    : '--°C'}
+                </Text>
+                <Text style={h.heroSub}>{weatherSub}</Text>
               </View>
               <Text style={h.heroIcon}>🌤️</Text>
             </View>
@@ -472,15 +502,35 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onLogo
                 </Svg>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={h.heroStatLabel} numberOfLines={1}>ความชื้นดิน</Text>
-                  <Text style={h.heroStatValue}>{moisture ? moisture : '--'}%</Text>
-                  <Text style={h.heroStatHint} numberOfLines={1}>{isLiveMoisture ? 'อ่านสดจากเซนเซอร์' : 'กรอกเอง'}</Text>
+                  <Text style={h.heroStatValue}>
+                    {isLiveMoisture
+                      ? sensorConnected && moisture
+                        ? `${moisture}%`
+                        : 'รอการเชื่อมต่อเซนเซอร์'
+                      : moisture
+                        ? `${moisture}%`
+                        : 'กรอกค่าด้วยตนเอง'}
+                  </Text>
+                  <Text style={h.heroStatHint} numberOfLines={1}>
+                    {isLiveMoisture
+                      ? sensorConnected
+                        ? 'อ่านสดจากเซนเซอร์'
+                        : 'ยังไม่ได้เชื่อมต่อเซนเซอร์'
+                      : 'กรอกเอง'}
+                  </Text>
                 </View>
               </View>
               <View style={h.heroStat}>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={h.heroStatLabel} numberOfLines={1}>ข้าวหอมมะลิ/ตัน</Text>
-                  <Text style={h.heroStatValue}>15,200</Text>
-                  <Text style={h.heroStatHint}>บาท</Text>
+                  <Text style={h.heroStatValue}>
+                    {ricePriceValue !== null
+                      ? Number(ricePriceValue).toLocaleString('th-TH')
+                      : 'รอข้อมูลจริง'}
+                  </Text>
+                  <Text style={h.heroStatHint}>
+                    {liveRicePrice ? 'บาท/100 กก. • ราคาขายส่ง' : 'จากกรมการค้าภายใน'}
+                  </Text>
                 </View>
               </View>
             </View>
@@ -590,8 +640,18 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onLogo
                     style={f.liveBadge}
                     onPress={() => setIsLiveMoisture(!isLiveMoisture)}
                   >
-                    <View style={[f.liveDot, { backgroundColor: isLiveMoisture ? '#22c55e' : '#ef4444' }]} />
-                    <Text style={f.liveBadgeText}>{isLiveMoisture ? 'เรียลไทม์' : 'พิมพ์เอง'}</Text>
+                    <View style={[
+                      f.liveDot,
+                      { backgroundColor: isLiveMoisture
+                        ? sensorConnected ? '#22c55e' : '#f59e0b'
+                        : '#ef4444'
+                      },
+                    ]} />
+                    <Text style={f.liveBadgeText}>
+                      {isLiveMoisture
+                        ? sensorConnected ? 'เชื่อมต่อเซนเซอร์แล้ว' : 'รอการเชื่อมต่อ'
+                        : 'พิมพ์เอง'}
+                    </Text>
                   </TouchableOpacity>
                 </View>
 
@@ -611,7 +671,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onLogo
                       setIsLiveMoisture(false);
                     }}
                     keyboardType="numeric"
-                    placeholder="กำลังดึงข้อมูล..."
+                    placeholder={isLiveMoisture ? 'รอการเชื่อมต่อเซนเซอร์' : 'กรอกค่าความชื้น'}
                     placeholderTextColor="#9ca3af"
                   />
                   <TouchableOpacity style={f.saveMoistureBtn} onPress={saveMoisture}>
