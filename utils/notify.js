@@ -16,6 +16,11 @@ export function notify(title, message, onOk) {
 
 // ดึงค่าความชื้นล่าสุดจากเซนเซอร์ผ่าน API
 export async function fetchLiveMoisture() {
+  const status = await fetchLiveMoistureStatus();
+  return status.value;
+}
+
+export async function fetchLiveMoistureStatus() {
   const configuredUrl = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/+$/, '');
   const fallbackUrl = Platform.OS === 'web'
     ? ''
@@ -39,11 +44,19 @@ export async function fetchLiveMoisture() {
       const data = await response.json();
       const value = data.moisture ?? data.humidity;
       const moisture = Number(value);
-      if (Number.isFinite(moisture)) return moisture.toFixed(1);
+      if (Number.isFinite(moisture)) {
+        const recordedAt = data.recordedAt ? new Date(data.recordedAt).getTime() : 0;
+        const isFresh = recordedAt > 0 && Date.now() - recordedAt <= 2 * 60 * 1000;
+        return {
+          value: isFresh ? moisture.toFixed(1) : null,
+          recordedAt: recordedAt || null,
+          connected: isFresh,
+        };
+      }
     } catch (error) {
       console.error('Error fetching live moisture:', error);
     }
   }
 
-  return null;
+  return { value: null, recordedAt: null, connected: false };
 }
