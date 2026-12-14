@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Alert,
   Image,
@@ -29,8 +29,24 @@ import {
   FARMER_VISITS_KEY,
   hasValidGpsCoordinates,
 } from '../utils/farmerMapData';
+import { hasSelectionOrVoice } from '../utils/hasSelectionOrVoice';
+import {
+  createFarmerFollowUp,
+  listFarmerFollowUpState,
+  updateFarmerFollowUp,
+} from '../services/farmerFollowUpService';
+import {
+  formatIsoDateForThaiInput,
+  getDaysSinceLastActivity,
+  getDaysUntilFollowUp,
+  getLastActivityDate,
+  parseActivityLogDate,
+  parseThaiDateInput,
+  wasFollowUpCheckedRecently,
+} from '../lib/farmerFollowUpLogic';
 
 const USERS_KEY = 'registered_users';
+const INACTIVITY_THRESHOLD_DAYS = 7;
 
 const FALLBACK_WEB_URL = 'https://farmerapp-ashy.vercel.app'; // ลิงก์ Vercel จริงสำหรับเทสบนมือถือ
 
@@ -42,6 +58,12 @@ const TESTER_FARMER = {
   age: 61,
   role: 'farmer',
 };
+const DEMO_FARMER_IDS = new Set([
+  ...USERS.filter((candidate) => candidate.role === 'farmer').map((farmer) => farmer.id),
+  TESTER_FARMER.id,
+]);
+
+const isDemoFarmer = (farmer) => Boolean(farmer?.isDemo || DEMO_FARMER_IDS.has(farmer?.id));
 
 // 🟢 เกณฑ์ GAP 5 หมวด และผลตรวจตัวอย่างของเกษตรกรแต่ละราย (ข้อมูลจำลองให้เห็นสถานะที่ต่างกัน)
 const GAP_TEMPLATE = [
@@ -231,6 +253,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
   const [currentPage, setCurrentPage] = useState('home');
   const themeMode = useThemeMode();
   const [searchQuery, setSearchQuery] = useState('');
+  const [activityStatusFilter, setActivityStatusFilter] = useState('all');
   const [homeTab, setHomeTab] = useState('dash'); // 'dash' หน้าหลักแบบย่อ | 'map' แผนที่ | 'farmers' รายชื่อเกษตรกร
   const [bottomTab, setBottomTab] = useState('home');
   const [auditTab, setAuditTab] = useState(null); // null = แสดงเมนูแนวตั้ง 4 รายการก่อนเลือก
@@ -239,6 +262,17 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
   const [registeredFarmers, setRegisteredFarmers] = useState([]);
   const [farmLocations, setFarmLocations] = useState({});
   const [fieldVisits, setFieldVisits] = useState({});
+  const [farmerFollowUps, setFarmerFollowUps] = useState([]);
+  const [recentlyResolvedFollowUps, setRecentlyResolvedFollowUps] = useState([]);
+  const [followUpsLoading, setFollowUpsLoading] = useState(false);
+  const [followUpsError, setFollowUpsError] = useState('');
+  const [followUpFarmer, setFollowUpFarmer] = useState(null);
+  const [editingFollowUp, setEditingFollowUp] = useState(null);
+  const [followUpTitle, setFollowUpTitle] = useState('');
+  const [followUpDueDate, setFollowUpDueDate] = useState('');
+  const [followUpNote, setFollowUpNote] = useState('');
+  const [savingFollowUp, setSavingFollowUp] = useState(false);
+  const [resolvingFollowUpId, setResolvingFollowUpId] = useState(null);
   const [selectedMapFarmer, setSelectedMapFarmer] = useState(null);
   const [mapFocus, setMapFocus] = useState(null);
   const [mapFocusVersion, setMapFocusVersion] = useState(0);
@@ -250,6 +284,33 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
   const [showReportModal, setShowReportModal] = useState(false);
   const [selectedLog, setSelectedLog] = useState(null);
   const [showManageModal, setShowManageModal] = useState(false);
+
+  const refreshFarmerFollowUps = useCallback(async () => {
+    if (!user?.id || user.isDemo || user.isLocal) {
+      setFarmerFollowUps([]);
+      setRecentlyResolvedFollowUps([]);
+      setFollowUpsError('');
+      setFollowUpsLoading(false);
+      return;
+    }
+
+    setFollowUpsLoading(true);
+    try {
+      const { pending, recentlyResolved } = await listFarmerFollowUpState();
+      setFarmerFollowUps(pending);
+      setRecentlyResolvedFollowUps(recentlyResolved);
+      setFollowUpsError('');
+    } catch (error) {
+      console.error('Loading farmer follow-ups failed:', error);
+      setFollowUpsError(error?.message || 'โหลดรายการติดตามไม่สำเร็จ');
+    } finally {
+      setFollowUpsLoading(false);
+    }
+  }, [user?.id, user?.isDemo, user?.isLocal]);
+
+  useEffect(() => {
+    refreshFarmerFollowUps();
+  }, [refreshFarmerFollowUps]);
 
   useEffect(() => {
     let isMounted = true;
@@ -281,6 +342,8 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
               ? registeredUser.age
               : getAgeFromDob(registeredUser.dob),
             role: 'farmer',
+            isDemo: Boolean(registeredUser.isDemo),
+            isLocal: Boolean(registeredUser.isLocal),
           }));
 
         if (isMounted) setRegisteredFarmers(farmers);
@@ -411,15 +474,147 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
     );
   };
 
+  const isActivityLog = (log) =>
+    log.category === 'ACTIVITY' ||
+    log.type === 'บันทึกรายวัน' ||
+    log.type === 'บันทึกกิจกรรมประจำวัน' ||
+    Boolean(log.activity || log.water || log.fertilizer);
+
+  const logsByFarmer = new Map();
+  for (const log of effectiveLogs) {
+    if (!log?.farmerId) continue;
+    const farmerLogs = logsByFarmer.get(log.farmerId) || [];
+    farmerLogs.push(log);
+    logsByFarmer.set(log.farmerId, farmerLogs);
+  }
+
+  const getActivityLogMissingFields = (log) => {
+    const missingFields = [];
+    if (!hasSelectionOrVoice(log.date || log.time || log.timestamp, '')) {
+      missingFields.push('วันที่ทำกิจกรรม');
+    }
+    if (!hasSelectionOrVoice(log.plot, '')) missingFields.push('แปลงนา');
+    if (!hasSelectionOrVoice(log.activity, log.activityNote)) missingFields.push('กิจกรรมประจำวัน');
+    if (
+      !log.input?.notDone &&
+      (!hasSelectionOrVoice(log.input?.type, log.input?.note) ||
+        !hasSelectionOrVoice(log.input?.quantity, log.input?.note))
+    ) {
+      missingFields.push('ปุ๋ยและปัจจัยที่ใช้');
+    }
+    if (!log.selfMade?.notDone && !hasSelectionOrVoice(log.selfMade?.formula, log.selfMade?.note)) {
+      missingFields.push('น้ำหมักหรือสารทำเอง');
+    }
+    if (
+      !log.water?.notDone &&
+      (!hasSelectionOrVoice(log.water?.source, log.water?.note) ||
+        !hasSelectionOrVoice(log.water?.level, log.water?.note))
+    ) {
+      missingFields.push('การจัดการน้ำ');
+    }
+    if (!log.workerNotDone && !hasSelectionOrVoice(log.worker, log.workerNote)) {
+      missingFields.push('ผู้ปฏิบัติงานและเครื่องจักร');
+    }
+    return missingFields;
+  };
+
+  const checkFarmerCompleteness = (farmerId) => {
+    const farmerActivityLogs = (logsByFarmer.get(farmerId) || []).filter(isActivityLog);
+    const missingFieldSet = new Set();
+    let isComplete = farmerActivityLogs.length > 0;
+    for (const log of farmerActivityLogs) {
+      const logMissingFields = getActivityLogMissingFields(log);
+      if (logMissingFields.length > 0) isComplete = false;
+      logMissingFields.forEach((field) => missingFieldSet.add(field));
+    }
+    if (farmerActivityLogs.length === 0) missingFieldSet.add('ยังไม่มีบันทึกกิจกรรม');
+
+    return {
+      isComplete,
+      hasActivity: farmerActivityLogs.length > 0,
+      count: farmerActivityLogs.length,
+      missingFields: Array.from(missingFieldSet),
+    };
+  };
+
   const farmersList = usersForDisplay.filter((u) => u.role === 'farmer');
+  const activityStatusByFarmer = new Map(
+    farmersList.map((farmer) => [farmer.id, checkFarmerCompleteness(farmer.id)])
+  );
+  const followUpsByFarmer = new Map();
+  for (const followUp of farmerFollowUps) {
+    const farmerFollowUpsForFarmer = followUpsByFarmer.get(followUp.farmer_id) || [];
+    farmerFollowUpsForFarmer.push(followUp);
+    followUpsByFarmer.set(followUp.farmer_id, farmerFollowUpsForFarmer);
+  }
+  const recentlyResolvedFollowUpsByFarmer = new Map();
+  for (const followUp of recentlyResolvedFollowUps) {
+    const resolvedForFarmer = recentlyResolvedFollowUpsByFarmer.get(followUp.farmer_id) || [];
+    resolvedForFarmer.push(followUp);
+    recentlyResolvedFollowUpsByFarmer.set(followUp.farmer_id, resolvedForFarmer);
+  }
+  const followUpStatusByFarmer = new Map(
+    farmersList.map((farmer) => {
+      const farmerActivityLogs = (logsByFarmer.get(farmer.id) || []).filter(isActivityLog);
+      const lastActivityDate = getLastActivityDate(farmerActivityLogs);
+      const daysSinceActivity = getDaysSinceLastActivity(farmerActivityLogs);
+      const pendingFollowUps = followUpsByFarmer.get(farmer.id) || [];
+      const canManageFollowUp =
+        !isDemoFarmer(farmer) &&
+        !farmer.isLocal &&
+        !user?.isDemo &&
+        !user?.isLocal;
+      const checkedRecently = (recentlyResolvedFollowUpsByFarmer.get(farmer.id) || [])
+        .some((followUp) => wasFollowUpCheckedRecently(followUp.resolved_at));
+      const lastFollowUpReview = (recentlyResolvedFollowUpsByFarmer.get(farmer.id) || [])
+        .reduce((latest, followUp) =>
+          !latest || Date.parse(followUp.resolved_at) > Date.parse(latest.resolved_at)
+            ? followUp
+            : latest,
+        null);
+      const inactivityRequiresFollowUp =
+        canManageFollowUp &&
+        !checkedRecently &&
+        (daysSinceActivity === null || daysSinceActivity >= INACTIVITY_THRESHOLD_DAYS);
+      return [
+        farmer.id,
+        {
+          lastActivityDate,
+          daysSinceActivity,
+          pendingFollowUps,
+          inactivityRequiresFollowUp,
+          canManageFollowUp,
+          lastFollowUpReview,
+          requiresFollowUp:
+            canManageFollowUp &&
+            (pendingFollowUps.length > 0 ||
+              (!checkedRecently &&
+                (!activityStatusByFarmer.get(farmer.id)?.isComplete ||
+                  inactivityRequiresFollowUp))),
+        },
+      ];
+    })
+  );
+  const activityStatusCounts = {
+    all: farmersList.length,
+    complete: Array.from(activityStatusByFarmer.values()).filter((status) => status.isComplete).length,
+    incomplete: Array.from(activityStatusByFarmer.values()).filter((status) => !status.isComplete).length,
+    followup: Array.from(followUpStatusByFarmer.values()).filter((status) => status.requiresFollowUp).length,
+  };
+  const searchTerm = searchQuery.trim().toLowerCase();
   const filteredFarmersList = farmersList.filter((farmer) => {
-    if (!searchQuery.trim()) return true;
-    const q = searchQuery.toLowerCase();
-    return (
-      (farmer.name && farmer.name.toLowerCase().includes(q)) ||
-      (farmer.id && farmer.id.toLowerCase().includes(q)) ||
-      (farmer.login && farmer.login.toLowerCase().includes(q))
-    );
+    const matchesSearch =
+      !searchTerm ||
+      (farmer.name && farmer.name.toLowerCase().includes(searchTerm)) ||
+      (farmer.id && farmer.id.toLowerCase().includes(searchTerm)) ||
+      (farmer.login && farmer.login.toLowerCase().includes(searchTerm));
+    const status = activityStatusByFarmer.get(farmer.id);
+    const matchesStatus =
+      activityStatusFilter === 'all' ||
+      (activityStatusFilter === 'complete' && status?.isComplete) ||
+      (activityStatusFilter === 'incomplete' && !status?.isComplete) ||
+      (activityStatusFilter === 'followup' && followUpStatusByFarmer.get(farmer.id)?.requiresFollowUp);
+    return matchesSearch && matchesStatus;
   });
 
   const latestLocations = { ...farmLocations };
@@ -500,6 +695,100 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
     }
   };
 
+  const openFollowUpForm = (farmer, followUp = null) => {
+    setFollowUpFarmer(farmer);
+    setEditingFollowUp(followUp);
+    setFollowUpTitle(followUp?.title || '');
+    setFollowUpDueDate(followUp ? formatIsoDateForThaiInput(followUp.due_date) : '');
+    setFollowUpNote(followUp?.note || '');
+  };
+
+  const describeFollowUpDueDate = (dueDate) => {
+    const daysUntil = getDaysUntilFollowUp(dueDate);
+    if (daysUntil === null) return 'วันที่ไม่ถูกต้อง';
+    if (daysUntil < 0) return `เลยกำหนด ${Math.abs(daysUntil)} วัน`;
+    if (daysUntil === 0) return 'ครบกำหนดวันนี้';
+    return `อีก ${daysUntil} วัน`;
+  };
+
+  const closeFollowUpForm = () => {
+    if (savingFollowUp) return;
+    setFollowUpFarmer(null);
+    setEditingFollowUp(null);
+    setFollowUpTitle('');
+    setFollowUpDueDate('');
+    setFollowUpNote('');
+  };
+
+  const refreshOfficerData = () => {
+    if (onRefresh) onRefresh();
+    refreshFarmerFollowUps();
+  };
+
+  const handleSaveFollowUp = async () => {
+    if (!followUpFarmer || savingFollowUp) return;
+    const title = followUpTitle.trim();
+    const dueDate = parseThaiDateInput(followUpDueDate);
+    if (!title) {
+      showAlert('ข้อมูลไม่ครบ', 'กรุณาระบุกิจกรรมที่ต้องติดตาม');
+      return;
+    }
+    if (!dueDate) {
+      showAlert('วันที่ไม่ถูกต้อง', 'กรุณาระบุวันครบกำหนดเป็น วัน/เดือน/ปี พ.ศ.');
+      return;
+    }
+
+    setSavingFollowUp(true);
+    try {
+      const savedFollowUp = editingFollowUp
+        ? await updateFarmerFollowUp(editingFollowUp.id, {
+            title,
+            dueDate,
+            note: followUpNote,
+          })
+        : await createFarmerFollowUp({
+            farmerId: followUpFarmer.id,
+            title,
+            dueDate,
+            note: followUpNote,
+          });
+      setFarmerFollowUps((current) =>
+        [...current.filter((item) => item.id !== savedFollowUp.id), savedFollowUp]
+          .sort((left, right) => left.due_date.localeCompare(right.due_date))
+      );
+      setFollowUpFarmer(null);
+      setEditingFollowUp(null);
+      setFollowUpTitle('');
+      setFollowUpDueDate('');
+      setFollowUpNote('');
+      showAlert('บันทึกนัดติดตามแล้ว', `เพิ่มงานติดตามให้คุณ${followUpFarmer.name}เรียบร้อย`);
+    } catch (error) {
+      console.error('Saving farmer follow-up failed:', error);
+      showAlert('บันทึกนัดไม่สำเร็จ', error?.message || 'กรุณาลองอีกครั้ง');
+    } finally {
+      setSavingFollowUp(false);
+    }
+  };
+
+  const handleResolveFollowUp = async (followUp, status) => {
+    if (resolvingFollowUpId) return;
+    setResolvingFollowUpId(followUp.id);
+    try {
+      const updatedFollowUp = await updateFarmerFollowUp(followUp.id, { status });
+      setFarmerFollowUps((current) =>
+        current.filter((item) => item.id !== updatedFollowUp.id)
+      );
+      setRecentlyResolvedFollowUps((current) =>
+        [updatedFollowUp, ...current.filter((item) => item.id !== updatedFollowUp.id)]
+      );
+    } catch (error) {
+      console.error('Updating farmer follow-up failed:', error);
+      showAlert('อัปเดตสถานะไม่สำเร็จ', error?.message || 'กรุณาลองอีกครั้ง');
+    } finally {
+      setResolvingFollowUpId(null);
+    }
+  };
+
   const handleSelectMapFarmer = (farmer, location) => {
     setMapFocus({ latitude: location.lat, longitude: location.lng });
     setMapFocusVersion((version) => version + 1);
@@ -534,23 +823,6 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
     }
   };
 
-  const checkFarmerCompleteness = (farmerId) => {
-    const farmerLogs = effectiveLogs.filter((l) => l.farmerId === farmerId);
-
-    const hasActivity = farmerLogs.some((l) => l.category === 'ACTIVITY' || l.type === 'บันทึกรายวัน' || l.type === 'บันทึกกิจกรรมประจำวัน' || l.activity || l.water || l.fertilizer);
-    const hasMoisture = farmerLogs.some((l) => l.category === 'SENSOR' || l.type === 'วัดความชื้น' || l.moisture !== undefined);
-    const hasPhoto = farmerLogs.some((l) => l.type === 'ถ่ายรูปแปลง' || l.photoUri);
-
-    const isComplete = hasActivity && hasMoisture;
-    return {
-      isComplete,
-      hasActivity,
-      hasMoisture,
-      hasPhoto,
-      count: farmerLogs.length,
-    };
-  };
-
   const handleSelectFarmer = (farmer) => {
     setSelectedFarmer(farmer);
     setLotId(''); // เปลี่ยนเกษตรกรแล้วต้องอนุมัติล็อตใหม่
@@ -571,7 +843,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
   const searchItems = [
     { key: 'pdf', icon: '📄', label: 'ออก PDF', keywords: 'รายงาน พิมพ์ export', onPress: handleExportPDF },
     { key: 'manage', icon: '⚙️', label: 'จัดการข้อมูล', keywords: 'แก้ไข ลบ บันทึก', onPress: () => setShowManageModal(true) },
-    { key: 'sync', icon: '🔄', label: 'ซิงก์ข้อมูล', keywords: 'รีเฟรช อัปเดต', onPress: onRefresh },
+    { key: 'sync', icon: '🔄', label: 'ซิงก์ข้อมูล', keywords: 'รีเฟรช อัปเดต', onPress: refreshOfficerData },
     { key: 'map', icon: '🗺️', label: 'แผนที่พิกัดแปลง', keywords: 'gps หมุด พิกัด', onPress: () => { setCurrentPage('home'); setBottomTab('home'); setHomeTab('map'); } },
     ...AUDIT_MODULES.map((m) => ({ key: `audit-${m.key}`, icon: m.icon, label: m.title, hint: m.subtitle, keywords: 'ตรวจ ประเมิน แปลง', onPress: () => openAuditModule(m.key) })),
     { key: 'network', icon: '🤝', label: 'เครือข่ายและสมาชิกกลุ่ม', keywords: 'สมาชิก เชิญ นำออก เครือข่าย วิสาหกิจ gap กองกลาง ขาย', onPress: () => { setCurrentPage('home'); setBottomTab('network'); } },
@@ -919,7 +1191,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                 {[
                   { key: 'pdf', icon: '📄', label: 'ออก PDF', onPress: handleExportPDF },
                   { key: 'manage', icon: '⚙️', label: 'จัดการ', onPress: () => setShowManageModal(true) },
-                  { key: 'sync', icon: '🔄', label: 'ซิงก์', onPress: onRefresh },
+                  { key: 'sync', icon: '🔄', label: 'ซิงก์', onPress: refreshOfficerData },
                   { key: 'map', icon: '🗺️', label: 'แผนที่', onPress: () => setHomeTab('map') },
                   { key: 'network', icon: '🤝', label: 'เครือข่าย', onPress: () => setBottomTab('network') },
                 ].map((item) => (
@@ -1096,9 +1368,55 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                     </View>
                   </View>
 
+                  <View style={{ flexDirection: 'row', gap: 7, marginTop: 12, marginBottom: 4 }}>
+                    {[
+                      { key: 'all', label: 'ทั้งหมด', backgroundColor: '#f1f5f9', color: '#475569', borderColor: '#cbd5e1' },
+                      { key: 'complete', label: 'กิจกรรมครบ', backgroundColor: '#dcfce7', color: '#15803d', borderColor: '#86efac' },
+                      { key: 'incomplete', label: 'ข้อมูลไม่ครบ', backgroundColor: '#fef3c7', color: '#b45309', borderColor: '#fcd34d' },
+                      { key: 'followup', label: 'ต้องติดตาม', backgroundColor: '#fee2e2', color: '#b91c1c', borderColor: '#fca5a5' },
+                    ].map((option) => {
+                      const selected = activityStatusFilter === option.key;
+                      return (
+                        <TouchableOpacity
+                          key={option.key}
+                          onPress={() => setActivityStatusFilter(option.key)}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected }}
+                          style={{
+                            flex: 1,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            paddingVertical: 9,
+                            paddingHorizontal: 4,
+                            borderRadius: 12,
+                            borderWidth: 1,
+                            borderColor: selected ? option.borderColor : '#e2e8f0',
+                            backgroundColor: selected ? option.backgroundColor : '#ffffff',
+                          }}
+                        >
+                          <Text style={{ color: selected ? option.color : '#64748b', fontSize: 10, fontWeight: 'bold', textAlign: 'center' }}>
+                            {option.label} ({activityStatusCounts[option.key]})
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+
+                  {followUpsLoading && (
+                    <Text style={{ color: '#64748b', fontSize: 11, marginVertical: 6 }}>
+                      กำลังโหลดงานติดตาม...
+                    </Text>
+                  )}
+                  {followUpsError !== '' && (
+                    <Text style={{ color: '#b91c1c', fontSize: 11, marginVertical: 6 }}>
+                      โหลดงานติดตามไม่สำเร็จ: {followUpsError}
+                    </Text>
+                  )}
+
                   {filteredFarmersList.map((farmer) => {
-                    const check = checkFarmerCompleteness(farmer.id);
-                    const farmerLogs = effectiveLogs.filter((l) => l.farmerId === farmer.id);
+                    const check = activityStatusByFarmer.get(farmer.id);
+                    const followUpInfo = followUpStatusByFarmer.get(farmer.id);
+                    const farmerLogs = logsByFarmer.get(farmer.id) || [];
                     const recentLogs = farmerLogs.slice(0, 3);
 
                     return (
@@ -1114,7 +1432,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                               fontSize: 10,
                               fontWeight: 'bold',
                             }}>
-                              {check.isComplete ? '✓ ครบถ้วน' : '• ยังไม่ครบ'}
+                              {check.isComplete ? '✓ กิจกรรมครบ' : '• กิจกรรมยังไม่ครบ'}
                             </Text>
                           </View>
                         </View>
@@ -1132,16 +1450,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                               color: check.hasActivity ? '#15803d' : '#b91c1c',
                             },
                           ]}>
-                            {check.hasActivity ? '✓ กิจกรรม' : '✗ ขาดกิจกรรม'}
-                          </Text>
-                          <Text style={[
-                            o.checkBadge,
-                            {
-                              backgroundColor: check.hasMoisture ? '#f0fdf4' : '#fef2f2',
-                              color: check.hasMoisture ? '#15803d' : '#b91c1c',
-                            },
-                          ]}>
-                            {check.hasMoisture ? '✓ ความชื้น' : '✗ ขาดความชื้น'}
+                            {check.hasActivity ? `✓ กิจกรรม ${check.count} รายการ` : '✗ ยังไม่มีกิจกรรม'}
                           </Text>
                           {(() => {
                             const gap = summarizeGap(gapItemsFor(farmer.id), farmer.id);
@@ -1156,6 +1465,104 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                               </Text>
                             );
                           })()}
+                        </View>
+
+                        {!check.isComplete && (
+                          <Text style={{ color: '#b45309', fontSize: 11, marginTop: 6 }}>
+                            ต้องติดตาม: {check.missingFields.join(' · ')}
+                          </Text>
+                        )}
+
+                        <View style={{ marginTop: 10, padding: 10, borderRadius: 12, backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#e2e8f0' }}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                            <Text style={{ color: '#334155', fontSize: 11, fontWeight: 'bold', flex: 1 }}>
+                              📅 ติดตามกิจกรรม
+                            </Text>
+                            {followUpInfo.canManageFollowUp && (
+                              <TouchableOpacity
+                                onPress={() => openFollowUpForm(farmer)}
+                                style={{ backgroundColor: '#e0f2fe', paddingVertical: 6, paddingHorizontal: 9, borderRadius: 8 }}
+                              >
+                                <Text style={{ color: '#0369a1', fontSize: 10, fontWeight: 'bold' }}>+ เพิ่มนัด</Text>
+                              </TouchableOpacity>
+                            )}
+                          </View>
+
+                          {followUpInfo.lastActivityDate ? (
+                            <Text style={{
+                              color: followUpInfo.inactivityRequiresFollowUp ? '#b91c1c' : '#475569',
+                              fontSize: 10,
+                              marginTop: 5,
+                            }}>
+                              {followUpInfo.inactivityRequiresFollowUp ? '⚠️ ' : ''}
+                              บันทึกล่าสุด {followUpInfo.lastActivityDate.toLocaleDateString('th-TH')}
+                              {' · '}
+                              {followUpInfo.daysSinceActivity} วันก่อน
+                              {followUpInfo.inactivityRequiresFollowUp ? ' · ไม่มีข้อมูลเกิน 7 วัน' : ''}
+                            </Text>
+                          ) : (
+                            <Text style={{ color: '#b91c1c', fontSize: 10, marginTop: 5 }}>
+                              ⚠️ ยังไม่มีบันทึกกิจกรรม
+                            </Text>
+                          )}
+                          {followUpInfo.lastFollowUpReview && (
+                            <Text style={{ color: '#0369a1', fontSize: 10, marginTop: 4 }}>
+                              เจ้าหน้าที่ติดตามล่าสุด {new Date(followUpInfo.lastFollowUpReview.resolved_at).toLocaleDateString('th-TH')}
+                              {' · '}
+                              {{
+                                completed: 'ทำแล้ว',
+                                no_activity: 'ไม่มีกิจกรรม',
+                                not_done: 'ยังไม่ได้ทำ',
+                              }[followUpInfo.lastFollowUpReview.status]}
+                            </Text>
+                          )}
+
+                          {followUpInfo.pendingFollowUps.map((followUp) => (
+                            <View
+                              key={followUp.id}
+                              style={{ marginTop: 8, padding: 8, borderRadius: 9, backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#dbeafe' }}
+                            >
+                              <Text style={{ color: '#0f172a', fontSize: 11, fontWeight: 'bold' }}>
+                                {followUp.title}
+                              </Text>
+                              <Text style={{ color: getDaysUntilFollowUp(followUp.due_date) < 0 ? '#b91c1c' : '#475569', fontSize: 10, marginTop: 3 }}>
+                                กำหนด {formatIsoDateForThaiInput(followUp.due_date)} · {describeFollowUpDueDate(followUp.due_date)}
+                              </Text>
+                              {followUp.note ? (
+                                <Text style={{ color: '#64748b', fontSize: 10, marginTop: 3 }}>{followUp.note}</Text>
+                              ) : null}
+                              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginTop: 7 }}>
+                                <TouchableOpacity
+                                  disabled={resolvingFollowUpId === followUp.id}
+                                  onPress={() => openFollowUpForm(farmer, followUp)}
+                                  style={{ backgroundColor: '#e0f2fe', paddingVertical: 5, paddingHorizontal: 7, borderRadius: 7 }}
+                                >
+                                  <Text style={{ color: '#0369a1', fontSize: 9, fontWeight: 'bold' }}>เลื่อน/แก้ไข</Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity
+                                  disabled={resolvingFollowUpId === followUp.id}
+                                  onPress={() => handleResolveFollowUp(followUp, 'completed')}
+                                  style={{ backgroundColor: '#dcfce7', paddingVertical: 5, paddingHorizontal: 7, borderRadius: 7 }}
+                                >
+                                  <Text style={{ color: '#15803d', fontSize: 9, fontWeight: 'bold' }}>ทำแล้ว</Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity
+                                  disabled={resolvingFollowUpId === followUp.id}
+                                  onPress={() => handleResolveFollowUp(followUp, 'no_activity')}
+                                  style={{ backgroundColor: '#f1f5f9', paddingVertical: 5, paddingHorizontal: 7, borderRadius: 7 }}
+                                >
+                                  <Text style={{ color: '#475569', fontSize: 9, fontWeight: 'bold' }}>ไม่มีกิจกรรม</Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity
+                                  disabled={resolvingFollowUpId === followUp.id}
+                                  onPress={() => handleResolveFollowUp(followUp, 'not_done')}
+                                  style={{ backgroundColor: '#fef3c7', paddingVertical: 5, paddingHorizontal: 7, borderRadius: 7 }}
+                                >
+                                  <Text style={{ color: '#b45309', fontSize: 9, fontWeight: 'bold' }}>ยังไม่ได้ทำ</Text>
+                                </TouchableOpacity>
+                              </View>
+                            </View>
+                          ))}
                         </View>
 
                         {recentLogs.length > 0 && (
@@ -1688,6 +2095,76 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
             </ScrollView>
           </View>
         )}
+
+        <Modal
+          visible={Boolean(followUpFarmer)}
+          animationType="slide"
+          transparent
+          onRequestClose={closeFollowUpForm}
+        >
+          <View style={o.modalOverlay}>
+            <View style={[o.modalCard, { maxHeight: '85%' }]}>
+              <Text style={[o.modalTitle, { fontSize: 16 }]}>
+                {editingFollowUp ? 'แก้ไข/เลื่อนนัดติดตาม' : 'เพิ่มนัดติดตามกิจกรรม'}
+              </Text>
+              <Text style={[o.minimalCardSub, { marginTop: 4, marginBottom: 12 }]}>
+                เกษตรกร: คุณ{followUpFarmer?.name}
+              </Text>
+
+              <Text style={{ color: '#334155', fontSize: 11, fontWeight: 'bold', marginBottom: 5 }}>
+                กิจกรรมที่คาดว่าจะติดตาม
+              </Text>
+              <TextInput
+                value={followUpTitle}
+                onChangeText={setFollowUpTitle}
+                placeholder="เช่น ตรวจแปลงหลังใส่ปุ๋ย"
+                maxLength={120}
+                style={{ borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 9, paddingHorizontal: 10, paddingVertical: 9, marginBottom: 12, color: '#0f172a' }}
+              />
+
+              <Text style={{ color: '#334155', fontSize: 11, fontWeight: 'bold', marginBottom: 5 }}>
+                วันครบกำหนด (วัน/เดือน/ปี พ.ศ.)
+              </Text>
+              <TextInput
+                value={followUpDueDate}
+                onChangeText={setFollowUpDueDate}
+                placeholder="เช่น 22/12/2569"
+                style={{ borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 9, paddingHorizontal: 10, paddingVertical: 9, marginBottom: 12, color: '#0f172a' }}
+              />
+
+              <Text style={{ color: '#334155', fontSize: 11, fontWeight: 'bold', marginBottom: 5 }}>
+                หมายเหตุ (ไม่บังคับ)
+              </Text>
+              <TextInput
+                value={followUpNote}
+                onChangeText={setFollowUpNote}
+                placeholder="รายละเอียดเพิ่มเติม"
+                multiline
+                maxLength={500}
+                style={{ minHeight: 70, borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 9, paddingHorizontal: 10, paddingVertical: 9, marginBottom: 14, color: '#0f172a', textAlignVertical: 'top' }}
+              />
+
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <TouchableOpacity
+                  disabled={savingFollowUp}
+                  onPress={closeFollowUpForm}
+                  style={[o.pillBtnOutline, { flex: 1, opacity: savingFollowUp ? 0.6 : 1 }]}
+                >
+                  <Text style={o.pillBtnOutlineText}>ยกเลิก</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  disabled={savingFollowUp}
+                  onPress={handleSaveFollowUp}
+                  style={[o.pillBtnPrimary, { flex: 1, opacity: savingFollowUp ? 0.6 : 1 }]}
+                >
+                  <Text style={o.pillBtnPrimaryText}>
+                    {savingFollowUp ? 'กำลังบันทึก...' : 'บันทึกนัด'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        </Modal>
 
         {/* MODAL: ศูนย์จัดการข้อมูล */}
         <Modal visible={showManageModal} animationType="slide" transparent>
