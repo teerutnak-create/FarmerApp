@@ -23,6 +23,12 @@ import {
   summarizePool,
 } from '../services/farmerNetworkService';
 
+// สีแท่งกองกลาง: ข้าว = เขียว, ถั่วเหลือง = เหลืองอำพัน (แยกด้วยสีให้เห็นชัด)
+const POOL_BAR_COLORS = {
+  rice: { fill: '#1f8a4c', track: '#d9eadf' },
+  soy: { fill: '#d08a12', track: '#f6e7c8' },
+};
+
 const GAP_BADGE = {
   passed: { label: 'ผ่าน GAP ✓', bg: '#dcfce7', fg: '#166534' },
   pending: { label: 'รอตรวจ GAP', bg: '#fef3c7', fg: '#92400e' },
@@ -329,12 +335,21 @@ export default function FarmerNetworkScreen({ user }) {
         </View>
         {POOLS.map((item) => {
           const summary = summarizePool(state.memberIds, item);
+          const barColor = POOL_BAR_COLORS[item.key] || POOL_BAR_COLORS.rice;
           return (
-            <View key={item.key} style={{ gap: 4, marginTop: 4 }}>
-              <Text style={n.quotaLabel}>
-                {item.icon} กอง{item.crop} ปี {POOL_SEASON_YEAR}: {(summary.totalKg / 1000).toFixed(1)} / {item.targetTons} ตัน
+            <View key={item.key} style={n.quotaBlock}>
+              <View style={n.quotaHead}>
+                <Text style={n.quotaLabel} numberOfLines={1}>
+                  {item.icon} กอง{item.crop}
+                </Text>
+                <Text style={[n.quotaPct, { color: barColor.fill }]}>{Math.round(summary.progressPct)}%</Text>
+              </View>
+              <View style={[n.quotaTrack, { backgroundColor: barColor.track }]}>
+                <View style={[n.quotaFill, { width: `${Math.max(summary.progressPct, summary.totalKg > 0 ? 3 : 0)}%`, backgroundColor: barColor.fill }]} />
+              </View>
+              <Text style={n.quotaSub}>
+                {(summary.totalKg / 1000).toFixed(1)} / {item.targetTons} ตัน · ปี {POOL_SEASON_YEAR}
               </Text>
-              <View style={n.quotaTrack}><View style={[n.quotaFill, { width: `${summary.progressPct}%` }]} /></View>
             </View>
           );
         })}
@@ -573,9 +588,13 @@ const n = StyleSheet.create({
   protoText: { color: '#9a3412', fontSize: 13, fontWeight: '600' },
   groupCard: { backgroundColor: '#ffffff', borderRadius: 22, padding: 16, borderWidth: 1.5, borderColor: '#e3ebe4', gap: 6 },
   groupName: { fontSize: 18, fontWeight: '800', color: '#1d2a22' },
-  quotaLabel: { fontSize: 13, color: '#1d2a22', fontWeight: '600', marginTop: 4 },
-  quotaTrack: { height: 10, backgroundColor: '#e3ebe4', borderRadius: 6, overflow: 'hidden' },
-  quotaFill: { height: 10, backgroundColor: '#1f8a4c', borderRadius: 6 },
+  quotaBlock: { gap: 5, marginTop: 8 },
+  quotaHead: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 8 },
+  quotaLabel: { flex: 1, fontSize: 13, color: '#5b6b61', fontWeight: '500' },
+  quotaPct: { fontSize: 18, fontWeight: '800' },
+  quotaSub: { fontSize: 12, color: '#7a887f' },
+  quotaTrack: { height: 18, borderRadius: 9, overflow: 'hidden' },
+  quotaFill: { height: 18, borderRadius: 9 },
   tabs: { flexDirection: 'row', backgroundColor: '#eaf2ea', borderRadius: 16, padding: 4, gap: 4 },
   tab: { flex: 1, paddingVertical: 10, borderRadius: 12, alignItems: 'center' },
   tabActive: { backgroundColor: '#1f8a4c' },
