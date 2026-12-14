@@ -11,7 +11,7 @@ import {
 import { View, ScrollView, SafeAreaView, Switch } from '../components/ui/Primitives';
 import { TouchableOpacity } from '../components/ui/Touch';
 import { Text, TextInput } from '../components/ui/Typography';
-import { GRADIENTS, Gradient, HeaderDecor } from '../components/ui/Decor';
+import { CardShine, GRADIENTS, Gradient, HeaderDecor } from '../components/ui/Decor';
 import Sprout from '../components/ui/Sprout';
 import { toggleThemeMode, useThemeMode } from '../components/ui/theme';
 import SearchResults from '../components/ui/SearchResults';
@@ -896,6 +896,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
               {/* 🟢 การ์ดหลักสีฟ้า: ข้อมูลเจ้าหน้าที่และตัวเลขสรุป */}
               <View style={q.hero}>
                 <Gradient colors={GRADIENTS.officer} />
+                <CardShine radius={26} />
                 <Text style={q.heroLabel}>FIELD OFFICER · ● ออนไลน์</Text>
                 <Text style={q.heroTitle}>กลุ่มวิสาหกิจชุมชน ต.ผักไหม</Text>
                 <Text style={q.heroSub}>OFF-2026-0089 · Senior GAP Auditor</Text>
@@ -934,6 +935,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
               {/* 🟢 แบนเนอร์หลัก: รายชื่อเกษตรกรและการตรวจแปลง (รวมเป็นทางเข้าเดียว) */}
               <TouchableOpacity style={q.banner} onPress={() => setHomeTab('farmers')} accessibilityLabel="รายชื่อเกษตรกรและการตรวจแปลง">
                 <Gradient colors={['#2589dc', '#1565c0']} />
+                <CardShine radius={24} dots={false} />
                 <View style={{ flex: 1 }}>
                   <Text style={q.bannerTitle}>รายชื่อเกษตรกร & ตรวจแปลง</Text>
                   <Text style={q.bannerSub}>{farmersList.length} ราย · ความครบถ้วนของบันทึก · ลงตรวจแปลง ประเมิน GAP</Text>
@@ -2425,25 +2427,25 @@ const q = StyleSheet.create({
   avatarText: { color: '#ffffff', fontSize: 19, fontWeight: '800' },
   searchPill: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 18, marginBottom: 6, backgroundColor: '#ffffff', borderRadius: 18, paddingHorizontal: 14, height: 48, boxShadow: '0 2px 10px rgba(21,101,192,0.08)' },
   searchInput: { flex: 1, fontSize: 15, color: '#0f172a', paddingVertical: 0 },
-  hero: { marginHorizontal: 16, borderRadius: 26, padding: 18, overflow: 'hidden', gap: 2, boxShadow: '0 8px 22px rgba(21,101,192,0.28)' },
+  hero: { marginHorizontal: 16, borderRadius: 26, padding: 18, overflow: 'hidden', gap: 2, borderWidth: 2, borderColor: '#0f56a8', boxShadow: '0 4px 0 rgba(10,60,130,0.55), 0 14px 28px rgba(21,101,192,0.30)' },
   heroLabel: { color: '#e0f0ff', fontSize: 12, fontWeight: '700' },
   heroTitle: { color: '#ffffff', fontSize: 21, fontWeight: '800', marginTop: 2 },
   heroSub: { color: '#e0f0ff', fontSize: 13 },
   heroStats: { flexDirection: 'row', gap: 10, marginTop: 14 },
-  heroStat: { flex: 1, backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: 18, paddingVertical: 12, alignItems: 'center' },
+  heroStat: { flex: 1, backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: 18, paddingVertical: 12, alignItems: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.32)', boxShadow: '0 4px 12px rgba(5,40,90,0.14)' },
   heroStatValue: { color: '#ffffff', fontSize: 26, fontWeight: '800' },
   heroStatLabel: { color: '#e0f0ff', fontSize: 12, fontWeight: '600' },
   quickRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 4, marginHorizontal: 16 },
   quickItem: { flex: 1, alignItems: 'center', gap: 6 },
-  quickCircle: { width: 58, height: 58, borderRadius: 29, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: '#d6e8fb', boxShadow: '0 3px 10px rgba(21,101,192,0.10)' },
+  quickCircle: { width: 58, height: 58, borderRadius: 29, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#c9e0f8', boxShadow: '0 3px 0 rgba(21,101,192,0.20), 0 8px 16px rgba(21,101,192,0.10)' },
   quickLabel: { fontSize: 12.5, fontWeight: '700', color: '#1e293b', textAlign: 'center' },
-  banner: { marginHorizontal: 16, flexDirection: 'row', alignItems: 'center', borderRadius: 24, paddingLeft: 18, paddingRight: 8, paddingVertical: 16, overflow: 'hidden', boxShadow: '0 8px 20px rgba(21,101,192,0.25)' },
+  banner: { marginHorizontal: 16, flexDirection: 'row', alignItems: 'center', borderRadius: 24, paddingLeft: 18, paddingRight: 8, paddingVertical: 16, overflow: 'hidden', borderWidth: 2, borderColor: '#0d4f9e', boxShadow: '0 4px 0 rgba(10,55,120,0.55), 0 14px 26px rgba(21,101,192,0.26)' },
   bannerTitle: { color: '#ffffff', fontSize: 22, fontWeight: '800' },
   bannerSub: { color: '#e0f0ff', fontSize: 13, marginTop: 2 },
-  bannerBtn: { alignSelf: 'flex-start', backgroundColor: '#ffffff', borderRadius: 16, paddingHorizontal: 16, paddingVertical: 8, marginTop: 12 },
+  bannerBtn: { alignSelf: 'flex-start', backgroundColor: '#ffffff', borderRadius: 16, paddingHorizontal: 16, paddingVertical: 8, marginTop: 12, boxShadow: '0 3px 0 rgba(8,45,100,0.35)' },
   bannerBtnText: { color: '#1565c0', fontSize: 15, fontWeight: '800' },
-  listRow: { marginHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#ffffff', borderRadius: 20, padding: 14, boxShadow: '0 3px 12px rgba(21,101,192,0.08)' },
-  listIcon: { width: 46, height: 46, borderRadius: 16, backgroundColor: '#e0f2fe', alignItems: 'center', justifyContent: 'center' },
+  listRow: { marginHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#ffffff', borderRadius: 20, padding: 14, borderWidth: 1, borderColor: '#d9e8f8', borderBottomWidth: 3, borderBottomColor: '#c2d9f2', boxShadow: '0 8px 18px rgba(21,101,192,0.09)' },
+  listIcon: { width: 46, height: 46, borderRadius: 16, backgroundColor: '#e0f2fe', alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: '#bfe0f7' },
   listTitle: { fontSize: 16, fontWeight: '800', color: '#0f172a' },
   listSub: { fontSize: 12.5, color: '#5b6b80', marginTop: 2 },
   chevron: { fontSize: 24, color: '#94a3b8', fontWeight: '700' },

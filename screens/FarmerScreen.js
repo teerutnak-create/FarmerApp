@@ -9,7 +9,7 @@ import {
 import { ScrollView, View, SafeAreaView } from '../components/ui/Primitives';
 import { TouchableOpacity } from '../components/ui/Touch';
 import { Text, TextInput } from '../components/ui/Typography';
-import { GRADIENTS, Gradient } from '../components/ui/Decor';
+import { CardShine, GRADIENTS, Gradient } from '../components/ui/Decor';
 import Sprout from '../components/ui/Sprout';
 import SearchResults from '../components/ui/SearchResults';
 import Svg, { Circle } from 'react-native-svg';
@@ -470,6 +470,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onLogo
           {/* 🟢 การ์ดหลัก: อากาศ ความชื้นดิน ราคาข้าว */}
           <View style={h.hero}>
             <Gradient colors={GRADIENTS.farmer} />
+            <CardShine radius={26} />
             <View style={h.heroTop}>
               <View style={{ flex: 1 }}>
                 <Text style={h.heroLabel}>
@@ -502,14 +503,17 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onLogo
                 </Svg>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={h.heroStatLabel} numberOfLines={1}>ความชื้นดิน</Text>
-                  <Text style={h.heroStatValue}>
+                  <Text
+                    style={[h.heroStatValue, !moisture || (isLiveMoisture && !sensorConnected) ? h.heroStatValueText : null]}
+                    numberOfLines={2}
+                  >
                     {isLiveMoisture
                       ? sensorConnected && moisture
                         ? `${moisture}%`
-                        : 'รอการเชื่อมต่อเซนเซอร์'
+                        : 'รอเซนเซอร์'
                       : moisture
                         ? `${moisture}%`
-                        : 'กรอกค่าด้วยตนเอง'}
+                        : 'กรอกเอง'}
                   </Text>
                   <Text style={h.heroStatHint} numberOfLines={1}>
                     {isLiveMoisture
@@ -555,6 +559,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onLogo
           {quickMenuItems.filter((item) => item.key === 'form').map((item) => (
             <TouchableOpacity key={item.key} style={h.banner} onPress={item.onPress} accessibilityLabel="บันทึกวันนี้">
               <Gradient colors={GRADIENTS.button} />
+              <CardShine radius={24} dots={false} />
               <View style={{ flex: 1 }}>
                 <Text style={h.bannerTitle}>บันทึกงานวันนี้</Text>
                 <Text style={h.bannerSub}>จดงานในแปลง ใส่ปุ๋ย ให้น้ำ ได้ในไม่กี่แตะ</Text>
@@ -1354,35 +1359,36 @@ const h = StyleSheet.create({
   searchPill: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 18, marginBottom: 6, backgroundColor: '#ffffff', borderRadius: 18, paddingHorizontal: 14, height: 48, boxShadow: '0 2px 10px rgba(20,60,35,0.06)' },
   searchIcon: { fontSize: 16, marginRight: 8 },
   searchInput: { flex: 1, fontSize: 15, color: '#1d2a22', paddingVertical: 0 },
-  hero: { borderRadius: 26, padding: 18, overflow: 'hidden', gap: 14, boxShadow: '0 8px 22px rgba(31,138,76,0.25)' },
+  hero: { borderRadius: 26, padding: 18, overflow: 'hidden', gap: 14, borderWidth: 2, borderColor: '#23804a', boxShadow: '0 4px 0 rgba(22,96,52,0.55), 0 14px 28px rgba(31,138,76,0.28)' },
   heroTop: { flexDirection: 'row', alignItems: 'center' },
   heroLabel: { color: '#eafff0', fontSize: 13, fontWeight: '600' },
   heroTemp: { color: '#ffffff', fontSize: 44, fontWeight: '800', lineHeight: 54 },
   heroSub: { color: '#eafff0', fontSize: 13 },
   heroIcon: { fontSize: 64 },
   heroStats: { flexDirection: 'row', gap: 10 },
-  heroStat: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: 18, padding: 10 },
+  heroStat: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: 18, padding: 10, borderWidth: 1, borderColor: 'rgba(255,255,255,0.32)', boxShadow: '0 4px 12px rgba(10,60,30,0.12)' },
   heroStatLabel: { color: '#eafff0', fontSize: 12, fontWeight: '600' },
   heroStatValue: { color: '#ffffff', fontSize: 20, fontWeight: '800' },
+  heroStatValueText: { fontSize: 16 },
   heroStatHint: { color: '#eafff0', fontSize: 11 },
   quickRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 4 },
   quickItem: { flex: 1, alignItems: 'center', gap: 6 },
-  quickCircle: { width: 58, height: 58, borderRadius: 29, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: '#dcefe0', boxShadow: '0 3px 10px rgba(20,60,35,0.08)' },
+  quickCircle: { width: 58, height: 58, borderRadius: 29, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#cfe6d4', boxShadow: '0 3px 0 rgba(31,138,76,0.18), 0 8px 16px rgba(20,60,35,0.10)' },
   quickLabel: { fontSize: 12.5, fontWeight: '700', color: '#2c3a31', textAlign: 'center' },
-  banner: { flexDirection: 'row', alignItems: 'center', borderRadius: 24, paddingLeft: 18, paddingRight: 8, paddingVertical: 16, overflow: 'hidden', boxShadow: '0 8px 20px rgba(35,134,74,0.25)' },
+  banner: { flexDirection: 'row', alignItems: 'center', borderRadius: 24, paddingLeft: 18, paddingRight: 8, paddingVertical: 16, overflow: 'hidden', borderWidth: 2, borderColor: '#1b6e3d', boxShadow: '0 4px 0 rgba(20,90,48,0.55), 0 14px 26px rgba(35,134,74,0.26)' },
   bannerTitle: { color: '#ffffff', fontSize: 22, fontWeight: '800' },
   bannerSub: { color: '#eafff0', fontSize: 13, marginTop: 2 },
-  bannerBtn: { alignSelf: 'flex-start', backgroundColor: '#ffffff', borderRadius: 16, paddingHorizontal: 16, paddingVertical: 8, marginTop: 12 },
+  bannerBtn: { alignSelf: 'flex-start', backgroundColor: '#ffffff', borderRadius: 16, paddingHorizontal: 16, paddingVertical: 8, marginTop: 12, boxShadow: '0 3px 0 rgba(10,70,35,0.35)' },
   bannerBtnText: { color: '#1f8a4c', fontSize: 15, fontWeight: '800' },
   sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 },
   sectionTitle: { fontSize: 18, fontWeight: '800', color: '#1d2a22' },
   sectionLink: { fontSize: 14, fontWeight: '700', color: '#1f8a4c' },
   statRow: { flexDirection: 'row', gap: 10 },
-  statCard: { flex: 1, backgroundColor: '#ffffff', borderRadius: 20, paddingVertical: 14, paddingHorizontal: 8, alignItems: 'center', gap: 2, boxShadow: '0 3px 12px rgba(20,60,35,0.07)' },
+  statCard: { flex: 1, backgroundColor: '#ffffff', borderRadius: 20, paddingVertical: 14, paddingHorizontal: 8, alignItems: 'center', gap: 2, borderWidth: 1, borderColor: '#dcebdf', borderBottomWidth: 3, borderBottomColor: '#c6dfcc', boxShadow: '0 8px 18px rgba(20,60,35,0.08)' },
   statValue: { fontSize: 18, fontWeight: '800', color: '#1d2a22', marginTop: 4 },
   statLabel: { fontSize: 12, color: '#5f6f66' },
-  listRow: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#ffffff', borderRadius: 20, padding: 14, boxShadow: '0 3px 12px rgba(20,60,35,0.07)' },
-  listIcon: { width: 46, height: 46, borderRadius: 16, backgroundColor: '#e8f5e9', alignItems: 'center', justifyContent: 'center' },
+  listRow: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#ffffff', borderRadius: 20, padding: 14, borderWidth: 1, borderColor: '#dcebdf', borderBottomWidth: 3, borderBottomColor: '#c6dfcc', boxShadow: '0 8px 18px rgba(20,60,35,0.08)' },
+  listIcon: { width: 46, height: 46, borderRadius: 16, backgroundColor: '#e8f5e9', alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: '#c9e5cf' },
   listTitle: { fontSize: 16, fontWeight: '800', color: '#1d2a22' },
   listSub: { fontSize: 12.5, color: '#5f6f66', marginTop: 2 },
   chevron: { fontSize: 24, color: '#9aa8a0', fontWeight: '700' },
