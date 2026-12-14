@@ -12,7 +12,7 @@ import { initLargeTextMode } from './utils/largeTextMode';
 import OfficerScreen from './screens/OfficerScreen';
 import { FARMER_LOCATIONS_KEY, hasValidGpsCoordinates } from './utils/farmerMapData';
 import { listGroupFarmers } from './services/authService';
-import { restoreLocalSession, signOutLocal } from './services/localAuthService';
+import { restoreSession, signOut } from './services/accountService';
 import { reconcileDailyLogReminders } from './services/dailyLogReminder';
 import {
   createLogId,
@@ -65,12 +65,12 @@ function AppContent() {
   // Restore the locally stored session before deciding which role-specific screen to render.
   useEffect(() => {
     let active = true;
-    restoreLocalSession()
+    restoreSession()
       .then((user) => {
         if (active) setCurrentUser(user);
       })
       .catch((error) => {
-        console.error('Restoring local session failed:', error);
+        console.error('Restoring session failed:', error);
       })
       .finally(() => {
         if (active) setAuthReady(true);
@@ -252,7 +252,7 @@ function AppContent() {
 
   const handleLogout = async () => {
     try {
-      await signOutLocal();
+      await signOut();
       setCurrentUser(null);
       setLogs([]);
       setLogsOwnerId(null);
