@@ -14,12 +14,12 @@ import { hasSelectionOrVoice } from '../utils/hasSelectionOrVoice';
 import { PLOTS } from '../data/options';
 import { CROPS, SEED_SOURCES, RICE_TARGET } from '../data/profile';
 
-export default function YieldScreen({ user, onSave, onClose }) {
-  const [plot, setPlot] = useState(null);
-  const [crop, setCrop] = useState(null);
-  const [seed, setSeed] = useState(null);
-  const [kg, setKg] = useState(400);
-  const [voiceNotes, setVoiceNotes] = useState({});
+export default function YieldScreen({ user, onSave, onClose, initialData = null }) {
+  const [plot, setPlot] = useState(initialData?.plot ?? null);
+  const [crop, setCrop] = useState(initialData?.crop ?? null);
+  const [seed, setSeed] = useState(initialData?.seedSource ?? null);
+  const [kg, setKg] = useState(Number.isFinite(Number(initialData?.kgPerRai)) ? Number(initialData.kgPerRai) : 400);
+  const [voiceNotes, setVoiceNotes] = useState(initialData?.voiceNotes && typeof initialData.voiceNotes === 'object' ? initialData.voiceNotes : {});
   const [activeVoiceField, setActiveVoiceField] = useState(null);
 
   const updateVoiceNote = (fieldKey, text) =>
@@ -58,7 +58,7 @@ export default function YieldScreen({ user, onSave, onClose }) {
     const savedSeed = seed || voiceNotes.seed.trim();
     const plotIndex = PLOTS.indexOf(savedPlot);
     const plotCode = plotIndex >= 0 ? plotIndex + 1 : 'VOICE';
-    const lot = 'LOT-' + userId + '-' + date + '-' + plotCode;
+    const lot = initialData?.lot || ('LOT-' + userId + '-' + date + '-' + plotCode);
 
     onSave('ผลผลิต', {
       plot: savedPlot,
@@ -70,7 +70,7 @@ export default function YieldScreen({ user, onSave, onClose }) {
       summary: `ผลผลิต ${savedCrop} · ${savedPlot} · ${kg} กก./ไร่ · ${lot}`,
     });
 
-    notify('บันทึกสำเร็จ! ✅', `เลขล็อตสินค้าของท่านคือ:\n${lot}`, onClose);
+    notify(initialData ? 'แก้ไขสำเร็จ! ✅' : 'บันทึกสำเร็จ! ✅', `เลขล็อตสินค้าของท่านคือ:\n${lot}`, onClose);
   };
 
   const isFormComplete =
@@ -87,7 +87,9 @@ export default function YieldScreen({ user, onSave, onClose }) {
         <TouchableOpacity onPress={onClose} style={styles.backBtn} activeOpacity={0.7}>
           <Text style={styles.backBtnText}>← ย้อนกลับ</Text>
         </TouchableOpacity>
-        <Text style={styles.topTitle}>บันทึกผลผลิตข้าว</Text>
+        <Text style={styles.topTitle}>
+          {initialData ? 'แก้ไขผลผลิตข้าว' : 'บันทึกผลผลิตข้าว'}
+        </Text>
         <View style={{ width: 60 }} />
       </View>
 
@@ -229,7 +231,9 @@ export default function YieldScreen({ user, onSave, onClose }) {
           disabled={!isFormComplete}
           activeOpacity={0.8}
         >
-          <Text style={styles.saveBigBtnText}>💾 บันทึกผลผลิตประจำวัน</Text>
+          <Text style={styles.saveBigBtnText}>
+            {initialData ? '💾 บันทึกการแก้ไข' : '💾 บันทึกผลผลิตประจำวัน'}
+          </Text>
         </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>

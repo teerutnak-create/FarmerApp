@@ -23,6 +23,7 @@ import PlotInfoScreen from './PlotInfoScreen';
 import YieldScreen from './YieldScreen';
 import AssistantScreen from './AssistantScreen';
 import FarmerNetworkScreen from './FarmerNetworkScreen';
+import FarmerHistoryScreen from './FarmerHistoryScreen';
 import { formatPlace } from '../data/farmerNetwork';
 import { getFarmer } from '../services/farmerNetworkService';
 
@@ -88,7 +89,9 @@ const TILE_COLORS = {
   yield: ['#946a08', '#6d4e06'],
 };
 
-export default function FarmerScreen({ user, logs, reminderStatus, onLog, onLogout }) {
+export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpdateLog, onDeleteLog, onLogout }) {
+  const myLogs = (logs || []).filter((log) => !log.farmerId || log.farmerId === user?.id);
+  const [editingLog, setEditingLog] = useState(null);
   // ที่ตั้งแปลงและสถานะของเกษตรกรคนนี้ (ไม่ผูกกับ ต.ผักไหม — ขึ้นกับแปลงของแต่ละคน)
   const farmProfile = getFarmer(user?.id);
   const farmGap = farmProfile
@@ -206,11 +209,37 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onLogo
 
   // 🟢 ฟังก์ชันย้อนกลับไปหน้าหลัก (บริการประจำวัน) สำหรับทุกปุ่ม
   const goHomeDaily = () => {
+    setEditingLog(null);
     setPage('home');
     setShowMore(false);
     setRecordMode('daily');
     setBottomTab('home');
     setShowProfileModal(false);
+  };
+
+  const closeSubForm = () => {
+    if (editingLog) {
+      setEditingLog(null);
+      setPage('history');
+      return;
+    }
+    goHomeDaily();
+  };
+
+  const handleSaveSubForm = (type, data) => {
+    if (editingLog && onUpdateLog) {
+      onUpdateLog(editingLog.id, { ...data, type });
+      return;
+    }
+    if (onLog) onLog(type, data);
+  };
+
+  const handleEditHistoryLog = (log, kind) => {
+    setEditingLog(log);
+    if (kind === 'daily') setPage('form');
+    else if (kind === 'photo') setPage('photo');
+    else if (kind === 'plot') setPage('plot');
+    else if (kind === 'yield') setPage('yield');
   };
 
   const openAssistantChat = () => {
@@ -231,13 +260,13 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onLogo
     if (onLogout) onLogout();
   };
 
-  // 🟢 แถบปุ่มย้อนกลับด้านบนสำหรับ 5 หน้าย่อย (บันทึกวันนี้, ถ่ายรูป GPS, ผู้ช่วย AI, ข้อมูลแปลง, สรุปผลผลิต)
-  const renderSubPageWithBack = (title, content) => (
+  // 🟢 แถบปุ่มย้อนกลับด้านบนสำหรับหน้าย่อย
+  const renderSubPageWithBack = (title, content, onBack = goHomeDaily) => (
     <SafeAreaView style={f.safeArea}>
       <StatusBar barStyle="dark-content" />
       <View style={f.subPageBackBar}>
-        <TouchableOpacity style={f.subPageBackBtn} onPress={goHomeDaily}>
-          <Text style={f.subPageBackBtnText}>❮ ย้อนกลับหน้าหลัก</Text>
+        <TouchableOpacity style={f.subPageBackBtn} onPress={onBack}>
+          <Text style={f.subPageBackBtnText}>{onBack === goHomeDaily ? '❮ ย้อนกลับหน้าหลัก' : '❮ กลับประวัติ'}</Text>
         </TouchableOpacity>
         <Text style={f.subPageBackTitle} numberOfLines={1}>{title}</Text>
       </View>
@@ -245,31 +274,60 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onLogo
     </SafeAreaView>
   );
 
+  if (page === 'history') {
+    return renderSubPageWithBack(
+      '📋 ประวัติการบันทึกของฉัน',
+      <FarmerHistoryScreen
+        logs={myLogs}
+        onEdit={handleEditHistoryLog}
+        onUpdate={onUpdateLog}
+        onDelete={onDeleteLog}
+      />
+    );
+  }
   if (page === 'form') {
     return renderSubPageWithBack(
-      '📝 บันทึกกิจกรรมวันนี้',
+      editingLog ? '✏️ แก้ไขกิจกรรมประจำวัน' : '📝 บันทึกกิจกรรมวันนี้',
       <DailyLogScreen
-        onSave={(type, data) => { if (onLog) onLog(type, data); }}
-        onClose={goHomeDaily}
-      />
+        initialData={editingLog}
+        onSave={handleSaveSubForm}
+        onClose={closeSubForm}
+      />,
+      closeSubForm
     );
   }
   if (page === 'photo') {
     return renderSubPageWithBack(
-      '📷 ถ่ายรูปแปลง + GPS',
-      <PhotoScreen onSave={onLog} onClose={goHomeDaily} />
+      editingLog ? '✏️ แก้ไขรูปแปลง + GPS' : '📷 ถ่ายรูปแปลง + GPS',
+      <PhotoScreen
+        initialData={editingLog}
+        onSave={handleSaveSubForm}
+        onClose={closeSubForm}
+      />,
+      closeSubForm
     );
   }
   if (page === 'plot') {
     return renderSubPageWithBack(
-      '🗺️ ข้อมูลแปลง',
-      <PlotInfoScreen onSave={onLog} onClose={goHomeDaily} />
+      editingLog ? '✏️ แก้ไขข้อมูลแปลง' : '🗺️ ข้อมูลแปลง',
+      <PlotInfoScreen
+        initialData={editingLog}
+        onSave={handleSaveSubForm}
+        onClose={closeSubForm}
+      />,
+      closeSubForm
     );
   }
   if (page === 'yield') {
     return renderSubPageWithBack(
-      '📦 สรุปผลผลิต',
-      <YieldScreen user={user} onSave={onLog} onClose={goHomeDaily} />
+      editingLog ? '✏️ แก้ไขผลผลิต' : '📦 สรุปผลผลิต',
+      <YieldScreen
+        user={user}
+        initialData={editingLog}
+        onSave={handleSaveSubForm}
+        onClose={closeSubForm}
+      />,
+      closeSubForm
     );
   }
   if (page === 'assistant') {
@@ -413,6 +471,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onLogo
 
   const searchItems = [
     ...quickMenuItems.map((it) => ({ ...it, keywords: it.key === 'form' ? 'บันทึก กิจกรรม รายวัน ปุ๋ย น้ำ' : it.key === 'plot' ? 'แปลง ที่ดิน ไร่ แผนที่' : it.key === 'yield' ? 'ผลผลิต เก็บเกี่ยว ข้าว' : it.key === 'photo' ? 'กล้อง รูป ภาพ gps พิกัด' : it.key === 'news' ? 'ราคา ข่าว ตลาด อากาศ' : it.key === 'annual' ? 'ปฏิทิน แผน ปี' : it.key === 'community' ? 'กลุ่ม แดชบอร์ด ชุมชน' : it.key === 'network' ? 'สมาชิก เชิญ เครือข่าย วิสาหกิจ gap มาตรฐาน ล็อต' : 'โปรไฟล์ บัญชี' })),
+    { key: 'history', icon: '📋', label: 'ประวัติการบันทึกของฉัน', keywords: 'ย้อนหลัง ประวัติ แก้ไข ลบ รายการ', onPress: () => setPage('history') },
     { key: 'assistant', icon: '🤖', label: 'ผู้ช่วย AI', keywords: 'ถาม แชท ช่วย ai', onPress: () => setPage('assistant') },
     { key: 'moisture', icon: '💧', label: 'วัดความชื้นดิน', keywords: 'ความชื้น เซนเซอร์ น้ำ', onPress: () => { setPage('home'); setRecordMode('daily'); setBottomTab('home'); setShowMore(true); } },
     { key: 'tab-chat', icon: '💬', label: 'แชท/ปรึกษา (ผู้ช่วย AI)', keywords: 'คุย เจ้าหน้าที่ ai ถาม', onPress: () => { setPage('home'); setBottomTab('chat'); } },
@@ -601,14 +660,28 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onLogo
                 value: farmProfile ? `${farmProfile.plots} แปลง` : 'ยังไม่ระบุ',
                 label: farmProfile ? `พื้นที่ ${farmProfile.rai} ไร่` : 'ข้อมูลแปลง',
               },
-              { icon: '📝', value: `${logs?.length || 0}`, label: 'รายการที่บันทึก' },
-            ].map((item) => (
-              <View key={item.label} style={h.statCard}>
-                <Text style={{ fontSize: 22 }}>{item.icon}</Text>
-                <Text style={h.statValue} numberOfLines={1}>{item.value}</Text>
-                <Text style={h.statLabel} numberOfLines={1}>{item.label}</Text>
-              </View>
-            ))}
+              { icon: '📝', value: `${myLogs.length}`, label: 'รายการที่บันทึก', onPress: () => setPage('history') },
+            ].map((item) =>
+              item.onPress ? (
+                <TouchableOpacity
+                  key={item.label}
+                  style={h.statCard}
+                  onPress={item.onPress}
+                  accessibilityRole="button"
+                  accessibilityLabel="ดูหรือแก้ไขรายการที่บันทึกย้อนหลัง"
+                >
+                  <Text style={{ fontSize: 22 }}>{item.icon}</Text>
+                  <Text style={h.statValue} numberOfLines={1}>{item.value}</Text>
+                  <Text style={h.statLabel} numberOfLines={1}>{item.label} ›</Text>
+                </TouchableOpacity>
+              ) : (
+                <View key={item.label} style={h.statCard}>
+                  <Text style={{ fontSize: 22 }}>{item.icon}</Text>
+                  <Text style={h.statValue} numberOfLines={1}>{item.value}</Text>
+                  <Text style={h.statLabel} numberOfLines={1}>{item.label}</Text>
+                </View>
+              )
+            )}
           </View>
 
           {/* 🟢 เข้าหน้าเมนูเพิ่มเติม */}

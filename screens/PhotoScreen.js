@@ -14,15 +14,25 @@ import ReadAloudLabel from '../components/ReadAloudLabel';
 import { PLOTS } from '../data/options';
 import { notify } from '../utils/notify';
 
-export default function PhotoScreen({ onSave, onClose }) {
-  const [plot, setPlot] = useState(null);
-  const [voiceText, setVoiceText] = useState('');
+export default function PhotoScreen({ onSave, onClose, initialData = null }) {
+  const [plot, setPlot] = useState(initialData?.plot ?? null);
+  const [voiceText, setVoiceText] = useState(initialData?.voiceText ?? '');
   const [isListening, setIsListening] = useState(false);
-  const [photo, setPhoto] = useState(null);
+  const [photo, setPhoto] = useState(() =>
+    initialData?.photoUri
+      ? {
+          uri: initialData.photoUri,
+          takenAt: initialData.photoTime || initialData.time || new Date().toISOString(),
+          lat: initialData.lat ?? null,
+          lng: initialData.lng ?? null,
+          accuracy: initialData.accuracy ?? null,
+        }
+      : null
+  );
   const [busy, setBusy] = useState(false);
   const speechRecognitionRef = useRef(null);
   const nativeVoiceRef = useRef(null);
-  const voiceTextRef = useRef('');
+  const voiceTextRef = useRef(initialData?.voiceText ?? '');
   const voiceBaseRef = useRef('');
 
   useEffect(() => () => {
@@ -205,7 +215,7 @@ export default function PhotoScreen({ onSave, onClose }) {
     });
 
     notify(
-      'บันทึกสำเร็จ! ✅',
+      initialData ? 'แก้ไขสำเร็จ! ✅' : 'บันทึกสำเร็จ! ✅',
       hasGps ? 'บันทึกรูปถ่ายพร้อมพิกัด GPS เรียบร้อยแล้ว' : 'บันทึกรูปถ่ายเรียบร้อยแล้ว (ไม่มีพิกัด GPS)',
       onClose
     );
@@ -218,7 +228,9 @@ export default function PhotoScreen({ onSave, onClose }) {
         <TouchableOpacity style={styles.backBtn} onPress={onClose}>
           <Text style={styles.backText}>← กลับ</Text>
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>บันทึกรูปภาพประจำวัน</Text>
+        <Text style={styles.headerTitle}>
+          {initialData ? 'แก้ไขรูปภาพแปลงนา' : 'บันทึกรูปภาพประจำวัน'}
+        </Text>
         <View style={{ width: 60 }} />
       </View>
 
@@ -335,7 +347,9 @@ export default function PhotoScreen({ onSave, onClose }) {
           disabled={(!plot && !voiceText.trim()) || !photo}
           activeOpacity={0.8}
         >
-          <Text style={styles.saveBtnText}>💾 บันทึกข้อมูลประจำวัน</Text>
+          <Text style={styles.saveBtnText}>
+            {initialData ? '💾 บันทึกการแก้ไข' : '💾 บันทึกข้อมูลประจำวัน'}
+          </Text>
         </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
