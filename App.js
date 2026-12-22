@@ -480,6 +480,8 @@ function AppContent() {
         reminderStatus={reminderStatus}
         syncStatus={syncStatus}
         onLog={handleLog}
+        onUpdateLog={handleUpdateLog}
+        onDeleteLog={handleDeleteLog}
         onLogout={handleLogout}
       />
     );

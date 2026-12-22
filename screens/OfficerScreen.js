@@ -2274,6 +2274,8 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
 
                             <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#0369a1', marginTop: 10, backgroundColor: '#e0f2fe', padding: 4, borderRadius: 4 }}>แรงงาน</Text>
                             {renderReportRow('ประเภทแรงงาน', selectedLog.activityLog.workerNotDone ? 'ไม่ได้ทำ' : selectedLog.activityLog.worker, () => confirmDeleteActivityField(selectedLog.activityLog.id, 'worker', 'ประเภทแรงงาน'))}
+                            {renderReportRow('เครื่องจักร', selectedLog.activityLog.workerNotDone ? null : selectedLog.activityLog.machinery)}
+                            {renderReportRow('เลขที่ใบเสร็จ', selectedLog.activityLog.input?.notDone ? null : selectedLog.activityLog.input?.receiptNo)}
                             <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#0369a1', marginTop: 10, backgroundColor: '#e0f2fe', padding: 4, borderRadius: 4 }}>กิจกรรมเพิ่มเติม</Text>
                             {renderReportRow('กิจกรรมเพิ่มเติม', selectedLog.activityLog.additionalActivity, () => confirmDeleteActivityField(selectedLog.activityLog.id, 'additionalActivity', 'กิจกรรมเพิ่มเติม'))}
                           </>
@@ -2314,6 +2316,8 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
 
                             <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#0369a1', marginTop: 10, backgroundColor: '#e0f2fe', padding: 4, borderRadius: 4 }}>แรงงาน</Text>
                             {renderReportRow('ประเภทแรงงาน', selectedLog.workerNotDone ? 'ไม่ได้ทำ' : selectedLog.worker, () => confirmDeleteActivityField(selectedLog.id, 'worker', 'ประเภทแรงงาน'))}
+                            {renderReportRow('เครื่องจักร', selectedLog.workerNotDone ? null : selectedLog.machinery)}
+                            {renderReportRow('เลขที่ใบเสร็จ', selectedLog.input?.notDone ? null : selectedLog.input?.receiptNo)}
                             <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#0369a1', marginTop: 10, backgroundColor: '#e0f2fe', padding: 4, borderRadius: 4 }}>กิจกรรมเพิ่มเติม</Text>
                             {renderReportRow('กิจกรรมเพิ่มเติม', selectedLog.additionalActivity, () => confirmDeleteActivityField(selectedLog.id, 'additionalActivity', 'กิจกรรมเพิ่มเติม'))}
 

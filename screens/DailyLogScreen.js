@@ -10,8 +10,16 @@ import { View, ScrollView, SafeAreaView, Switch } from '../components/ui/Primiti
 import { TouchableOpacity } from '../components/ui/Touch';
 import { FONT, Text, TextInput } from '../components/ui/Typography';
 import * as ImagePicker from 'expo-image-picker';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import ReadAloudLabel from '../components/ReadAloudLabel';
 import { hasSelectionOrVoice } from '../utils/hasSelectionOrVoice';
+
+const LAST_WATER_LEVEL_KEY = 'daily_log_last_water_level_v1';
+const INPUT_SOURCES = ['ทำเอง', 'ธนาคารปุ๋ยหมัก', 'กลุ่ม/สหกรณ์', 'ซื้อ'];
+const QUANTITY_PRESETS = ['5 กก.', '25 กก.', '50 กก.', '10 ลิตร'];
+const SEED_TREATMENT_OPTIONS = ['ไม่คลุก', 'คลุกยา'];
+const GMO_OPTIONS = ['ไม่ใช่ GMO', 'ไม่แน่ใจ'];
+const MACHINERY_OPTIONS = ['ไม่ใช้', 'รถไถ', 'รถดำนา/หยอด', 'เครื่องพ่น', 'โดรน', 'รถเกี่ยว'];
 
 export default function DailyLogScreen({ onSave, onClose, isOfficer = false, targetFarmer = null, initialData = null }) {
   // 🟢 ธีมสีสลับตาม Role
@@ -56,34 +64,44 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
   const [inputQuantity, setInputQuantity] = useState('');
   const [inputNote, setInputNote] = useState('');
   const [inputNotDone, setInputNotDone] = useState(false);
-  const [inputPhoto, setInputPhoto] = useState(null);
+  const [inputSource, setInputSource] = useState('');
+  const [receiptNo, setReceiptNo] = useState('');
+  const [seedTreatment, setSeedTreatment] = useState('');
+  const [gmoStatus, setGmoStatus] = useState('');
 
   // 4. น้ำหมัก/สารทำเอง & ขออนุมัติ
   const [selfMadeFormula, setSelfMadeFormula] = useState('');
   const [requestIcsApproval, setRequestIcsApproval] = useState(false);
   const [selfMadeNote, setSelfMadeNote] = useState('');
   const [selfMadeNotDone, setSelfMadeNotDone] = useState(false);
-  const [selfMadePhoto, setSelfMadePhoto] = useState(null);
+  const [selfMadeRatio, setSelfMadeRatio] = useState('');
 
   // 5. การจัดการน้ำ
   const [waterSource, setWaterSource] = useState('');
   const [waterLevel, setWaterLevel] = useState('');
   const [waterNote, setWaterNote] = useState('');
   const [waterNotDone, setWaterNotDone] = useState(false);
-  const [waterPhoto, setWaterPhoto] = useState(null);
 
   // 6. แรงงาน
   const [workerType, setWorkerType] = useState('');
   const [workerNote, setWorkerNote] = useState('');
   const [workerNotDone, setWorkerNotDone] = useState(false);
-  const [workerPhoto, setWorkerPhoto] = useState(null);
+  const [machineryType, setMachineryType] = useState('');
+  const [cleanedBeforeUse, setCleanedBeforeUse] = useState(false);
+
 
   const [additionalActivity, setAdditionalActivity] = useState('');
-  const [additionalActivityPhoto, setAdditionalActivityPhoto] = useState(null);
+  const [additionalActivityPhotos, setAdditionalActivityPhotos] = useState([]);
+  const [inputPhotos, setInputPhotos] = useState([]);
+  const [selfMadePhotos, setSelfMadePhotos] = useState([]);
+  const [waterPhotos, setWaterPhotos] = useState([]);
+  const [workerPhotos, setWorkerPhotos] = useState([]);
+  // ช่อง "อื่นๆ" ที่ผู้ใช้กำลังพิมพ์หรือพูดอยู่
+  const [customFields, setCustomFields] = useState({});
 
   // 7. ความชื้น
   const [moistureValue, setMoistureValue] = useState('');
-  const [moisturePhoto, setMoisturePhoto] = useState(null);
+  const [moisturePhotos, setMoisturePhotos] = useState([]);
 
   useEffect(() => {
     if (initialData) {
@@ -104,7 +122,6 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
         if (initialData.input.quantity) setInputQuantity(initialData.input.quantity);
         if (initialData.input.note) setInputNote(initialData.input.note);
         if (initialData.input.notDone !== undefined) setInputNotDone(initialData.input.notDone);
-        if (initialData.input.photoUri) setInputPhoto({ uri: initialData.input.photoUri });
       }
 
       if (initialData.selfMade) {
@@ -112,7 +129,6 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
         if (initialData.selfMade.icsRequested !== undefined) setRequestIcsApproval(initialData.selfMade.icsRequested);
         if (initialData.selfMade.note) setSelfMadeNote(initialData.selfMade.note);
         if (initialData.selfMade.notDone !== undefined) setSelfMadeNotDone(initialData.selfMade.notDone);
-        if (initialData.selfMade.photoUri) setSelfMadePhoto({ uri: initialData.selfMade.photoUri });
       }
 
       if (initialData.water) {
@@ -120,20 +136,45 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
         if (initialData.water.level) setWaterLevel(initialData.water.level);
         if (initialData.water.note) setWaterNote(initialData.water.note);
         if (initialData.water.notDone !== undefined) setWaterNotDone(initialData.water.notDone);
-        if (initialData.water.photoUri) setWaterPhoto({ uri: initialData.water.photoUri });
       }
 
       if (initialData.worker) setWorkerType(initialData.worker);
       if (initialData.workerNote) setWorkerNote(initialData.workerNote);
       if (initialData.workerNotDone !== undefined) setWorkerNotDone(initialData.workerNotDone);
-      if (initialData.workerPhotoUri) setWorkerPhoto({ uri: initialData.workerPhotoUri });
+      if (initialData.input?.source) setInputSource(initialData.input.source);
+      if (initialData.input?.receiptNo) setReceiptNo(initialData.input.receiptNo);
+      if (initialData.input?.seedTreatment) setSeedTreatment(initialData.input.seedTreatment);
+      if (initialData.input?.gmoStatus) setGmoStatus(initialData.input.gmoStatus);
+      if (initialData.selfMade?.ratio) setSelfMadeRatio(initialData.selfMade.ratio);
+      if (initialData.machinery) setMachineryType(initialData.machinery);
+      setCleanedBeforeUse(Boolean(initialData.cleanedBeforeUse));
+
+      // รองรับรูปเดี่ยวแบบเดิม และรูปจากอัลบั้มประจำวันที่เคยบันทึกไว้
+      const loadPhotos = (list, tag, single) => {
+        if (Array.isArray(list)) return list;
+        const tagged = (initialData.photos || []).filter((photo) => photo.tag === tag).map((photo) => photo.uri);
+        if (tagged.length) return tagged;
+        return single ? [single] : [];
+      };
+      setInputPhotos(loadPhotos(initialData.input?.photoUris, 'ใบเสร็จ', initialData.input?.photoUri));
+      setSelfMadePhotos(loadPhotos(initialData.selfMade?.photoUris, 'น้ำหมัก', initialData.selfMade?.photoUri));
+      setWaterPhotos(loadPhotos(initialData.water?.photoUris, 'แปลง', initialData.water?.photoUri));
+      setWorkerPhotos(loadPhotos(initialData.workerPhotoUris, 'เครื่องจักร', initialData.workerPhotoUri));
       if (initialData.additionalActivity) setAdditionalActivity(initialData.additionalActivity);
-      if (initialData.additionalActivityPhotoUri) {
-        setAdditionalActivityPhoto({ uri: initialData.additionalActivityPhotoUri });
-      }
+      setAdditionalActivityPhotos(initialData.additionalActivityPhotoUris
+        || [initialData.additionalActivityPhotoUri].filter(Boolean));
       if (initialData.moisture !== undefined) setMoistureValue(initialData.moisture.toString());
-      if (initialData.moisturePhotoUri) setMoisturePhoto({ uri: initialData.moisturePhotoUri });
+      setMoisturePhotos(initialData.moisturePhotoUris || [initialData.moisturePhotoUri].filter(Boolean));
     }
+  }, [initialData]);
+
+  useEffect(() => {
+    if (initialData) return;
+    AsyncStorage.getItem(LAST_WATER_LEVEL_KEY)
+      .then((saved) => {
+        if (saved) setWaterLevel((current) => current || saved);
+      })
+      .catch(() => {});
   }, [initialData]);
 
   const showAlert = (title, message, callback) => {
@@ -145,7 +186,7 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
     }
   };
 
-  const takePhoto = async (setPhoto) => {
+  const takePhoto = async (setPhotos) => {
     try {
       const permission = await ImagePicker.requestCameraPermissionsAsync();
       if (!permission.granted) {
@@ -155,7 +196,7 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
 
       const result = await ImagePicker.launchCameraAsync({ quality: 0.5 });
       if (!result.canceled && result.assets?.[0]?.uri) {
-        setPhoto({ uri: result.assets[0].uri });
+        setPhotos((list) => [...list, result.assets[0].uri]);
       }
     } catch (error) {
       console.error('Capturing daily log photo failed:', error);
@@ -163,29 +204,25 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
     }
   };
 
-  const renderPhotoField = (photo, setPhoto, sectionName) => (
+  const renderPhotoField = (photos, setPhotos, sectionName) => (
     <View style={styles.photoField}>
       <Text style={styles.photoFieldLabel}>รูปประกอบหัวข้อนี้ (ไม่บังคับ)</Text>
       <TouchableOpacity
         style={[styles.photoButton, { backgroundColor: themePrimary }]}
-        onPress={() => takePhoto(setPhoto)}
+        onPress={() => takePhoto(setPhotos)}
         accessibilityRole="button"
         accessibilityLabel={`ถ่ายรูปประกอบ${sectionName}`}
         activeOpacity={0.8}
       >
         <Text style={styles.photoButtonText}>
-          {photo ? '📷 ถ่ายรูปใหม่' : '📷 ถ่ายรูปประกอบ'}
+          {photos.length ? '📷 ถ่ายรูปเพิ่ม' : '📷 ถ่ายรูปประกอบ'}
         </Text>
       </TouchableOpacity>
-      {photo && (
-        <View style={styles.photoPreviewContainer}>
-          <Image
-            source={{ uri: photo.uri }}
-            style={styles.photoPreview}
-            accessibilityLabel={`รูปประกอบ${sectionName}`}
-          />
+      {photos.map((uri, index) => (
+        <View key={`${uri}-${index}`} style={styles.photoPreviewContainer}>
+          <Image source={{ uri }} style={styles.photoPreview} accessibilityLabel={`รูปประกอบ${sectionName}`} />
           <TouchableOpacity
-            onPress={() => setPhoto(null)}
+            onPress={() => setPhotos((list) => list.filter((_, i) => i !== index))}
             accessibilityRole="button"
             accessibilityLabel={`ลบรูปประกอบ${sectionName}`}
             hitSlop={8}
@@ -193,7 +230,7 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
             <Text style={styles.removePhotoText}>ลบรูป</Text>
           </TouchableOpacity>
         </View>
-      )}
+      ))}
     </View>
   );
 
@@ -316,6 +353,36 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
     }
   };
 
+  const renderSpeechBox = (value, onChangeText, onSpeak, sectionName, placeholder) => (
+    <View style={[styles.speechInputContainer, { borderColor: themeBorder }]}>
+      <TextInput
+        style={styles.speechInput}
+        placeholder={placeholder}
+        value={value}
+        onChangeText={onChangeText}
+        accessibilityLabel={sectionName}
+        multiline
+      />
+      <TouchableOpacity style={[styles.micBtn, { backgroundColor: themePrimary }]} onPress={onSpeak}>
+        <Text style={styles.micBtnText}>{listeningSection === sectionName ? '🔴 กำลังฟัง... (กดเพื่อหยุด)' : '🎙️ พูดเพื่อพิมพ์'}</Text>
+      </TouchableOpacity>
+    </View>
+  );
+
+  const renderOtherField = (key, options, value, setValue, sectionName) => {
+    const shown = customFields[key] || !options.includes(value) ? value : '';
+    const change = (text) => {
+      setCustomFields((fields) => ({ ...fields, [key]: true }));
+      setValue(text);
+    };
+    return (
+      <>
+        <Text style={[styles.subLabel, styles.labelRow, { color: themePrimary }]}>อื่นๆ:</Text>
+        {renderSpeechBox(shown, change, () => handleSpeechToText(shown, change, sectionName, true), sectionName, 'พิมพ์อื่นๆ หรือกดไมค์เพื่อพูด...')}
+      </>
+    );
+  };
+
   const handlePlotVoice = () =>
     handleSpeechToText(selectedPlot, setSelectedPlot, 'เลือกแปลง', true);
 
@@ -377,36 +444,55 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
       activityNote,
       input: {
         type: inputType,
+        source: inputSource,
+        receiptNo: receiptNo.trim(),
+        seedTreatment: inputType === 'เมล็ดพันธุ์' ? seedTreatment : '',
+        gmoStatus: inputType === 'เมล็ดพันธุ์' ? gmoStatus : '',
         quantity: inputQuantity,
         note: inputNote,
         notDone: inputNotDone,
-        photoUri: inputPhoto?.uri,
+        photoUri: inputPhotos[0],
+        photoUris: inputPhotos,
       },
       selfMade: {
         formula: selfMadeFormula,
+        ratio: selfMadeRatio.trim(),
         icsRequested: requestIcsApproval,
         note: selfMadeNote,
         notDone: selfMadeNotDone,
-        photoUri: selfMadePhoto?.uri,
+        photoUri: selfMadePhotos[0],
+        photoUris: selfMadePhotos,
       },
       water: {
         source: waterSource,
         level: waterLevel,
         note: waterNote,
         notDone: waterNotDone,
-        photoUri: waterPhoto?.uri,
+        photoUri: waterPhotos[0],
+        photoUris: waterPhotos,
       },
       worker: workerType,
       workerNote,
       workerNotDone,
-      workerPhotoUri: workerPhoto?.uri,
+      machinery: workerNotDone ? '' : machineryType,
+      cleanedBeforeUse: workerNotDone ? false : cleanedBeforeUse,
+      workerPhotoUri: workerPhotos[0],
+      workerPhotoUris: workerPhotos,
+      photos: undefined,
       additionalActivity,
-      additionalActivityPhotoUri: additionalActivityPhoto?.uri,
+      additionalActivityPhotoUri: additionalActivityPhotos[0],
+      additionalActivityPhotoUris: additionalActivityPhotos,
       moisture: moistureValue ? parseFloat(moistureValue) : undefined,
-      moisturePhotoUri: moisturePhoto?.uri,
+      moisturePhotoUri: moisturePhotos[0],
+      moisturePhotoUris: moisturePhotos,
       category: 'ACTIVITY',
       timestamp: new Date().toISOString(),
     };
+
+    // จำระดับน้ำล่าสุดไว้ใช้ครั้งถัดไป
+    if (!waterNotDone && waterLevel) {
+      AsyncStorage.setItem(LAST_WATER_LEVEL_KEY, waterLevel).catch(() => {});
+    }
 
     // 1. เซฟข้อมูลลงระบบ
     if (onSave) {
@@ -518,7 +604,7 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
             เลือกแปลงของคุณ:
           </ReadAloudLabel>
           <View style={styles.chipGroup}>
-            {['แปลงหลัก', 'แปลงที่ 2', 'แปลงผักไหม'].map((p) => (
+            {['แปลงหลัก', 'แปลงที่ 2', 'แปลงผักไหม', 'แปลงอื่น', 'แปลงไม่ขอรับรอง'].map((p) => (
               <TouchableOpacity
                 key={p}
                 style={[styles.bigChip, selectedPlot === p && { backgroundColor: themeActiveBg, borderColor: themeActiveBorder }]}
@@ -553,7 +639,7 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
           </View>
 
           <ReadAloudLabel
-            text="เลือกกิจกรรมที่ทำในแปลงวันนี้ เช่น เตรียมดิน ปลูก ใส่ปุ๋ย กำจัดวัชพืช ให้น้ำ หรือเก็บเกี่ยว"
+            text="เลือกกิจกรรมที่ทำในแปลงวันนี้ เช่น เตรียมดิน ปลูก ใส่ปุ๋ย กำจัดวัชพืช หรือให้น้ำ"
             color={themePrimary}
             textStyle={styles.label}
             containerStyle={styles.labelRow}
@@ -561,7 +647,7 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
             วันนี้ทำอะไรในแปลง:
           </ReadAloudLabel>
           <View style={styles.chipGroup}>
-            {['เตรียมดิน', 'ปลูก', 'ใส่ปุ๋ย', 'กำจัดวัชพืช', 'ให้น้ำ', 'เก็บเกี่ยว'].map((act) => (
+            {['เตรียมดิน', 'ปลูก', 'ใส่ปุ๋ย', 'กำจัดวัชพืช', 'ให้น้ำ'].map((act) => (
               <TouchableOpacity
                 key={act}
                 style={[styles.bigChip, selectedActivity === act && { backgroundColor: themeActiveBg, borderColor: themeActiveBorder }]}
@@ -629,11 +715,11 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
             ชนิดที่ใช้:
           </ReadAloudLabel>
           <View style={styles.chipGroup}>
-            {['ปุ๋ยหมัก', 'แหนแดง', 'น้ำหมักชีวภาพ', 'ปุ๋ยคอก', 'เมล็ดพันธุ์'].map((t) => (
+            {['ปุ๋ยหมัก', 'แหนแดง', 'ปุ๋ยคอก', 'เมล็ดพันธุ์'].map((t) => (
               <TouchableOpacity
                 key={t}
                 style={[styles.bigChip, inputType === t && { backgroundColor: themeActiveBg, borderColor: themeActiveBorder }]}
-                onPress={() => setInputType((current) => current === t ? '' : t)}
+                onPress={() => { setCustomFields((fields) => ({ ...fields, input: false })); setInputType((current) => current === t ? '' : t); }}
               >
                 <Text style={[styles.bigChipText, inputType === t && { color: themeActiveBorder, fontWeight: 'bold' }]}>
                   {inputType === t ? `✓ ${t}` : t}
@@ -641,6 +727,61 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
               </TouchableOpacity>
             ))}
           </View>
+          {renderOtherField('input', ['ปุ๋ยหมัก', 'แหนแดง', 'ปุ๋ยคอก', 'เมล็ดพันธุ์'], inputType, setInputType, 'ชนิดปัจจัยอื่นๆ')}
+
+          <Text style={[styles.label, styles.labelRow]}>แหล่งที่มา/ผู้ขาย:</Text>
+          <View style={styles.chipGroup}>
+            {INPUT_SOURCES.map((o) => (
+              <TouchableOpacity
+                key={o}
+                style={[styles.bigChip, inputSource === o && { backgroundColor: themeActiveBg, borderColor: themeActiveBorder }]}
+                onPress={() => setInputSource((current) => current === o ? '' : o)}
+              >
+                <Text style={[styles.bigChipText, inputSource === o && { color: themeActiveBorder, fontWeight: 'bold' }]}>
+                  {inputSource === o ? `✓ ${o}` : o}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <TextInput
+            style={[styles.textField, { borderColor: themeBorder }]}
+            placeholder="เลขที่ใบเสร็จ (ถ้ามี)"
+            value={receiptNo}
+            onChangeText={setReceiptNo}
+          />
+          {renderPhotoField(inputPhotos, setInputPhotos, 'แหล่งที่มาและใบเสร็จ')}
+          {inputType === 'เมล็ดพันธุ์' && (
+            <>
+          <Text style={[styles.label, styles.labelRow]}>การคลุกยาเมล็ดพันธุ์:</Text>
+          <View style={styles.chipGroup}>
+            {SEED_TREATMENT_OPTIONS.map((o) => (
+              <TouchableOpacity
+                key={o}
+                style={[styles.bigChip, seedTreatment === o && { backgroundColor: themeActiveBg, borderColor: themeActiveBorder }]}
+                onPress={() => setSeedTreatment((current) => current === o ? '' : o)}
+              >
+                <Text style={[styles.bigChipText, seedTreatment === o && { color: themeActiveBorder, fontWeight: 'bold' }]}>
+                  {seedTreatment === o ? `✓ ${o}` : o}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={[styles.label, styles.labelRow]}>สถานะ GMO:</Text>
+          <View style={styles.chipGroup}>
+            {GMO_OPTIONS.map((o) => (
+              <TouchableOpacity
+                key={o}
+                style={[styles.bigChip, gmoStatus === o && { backgroundColor: themeActiveBg, borderColor: themeActiveBorder }]}
+                onPress={() => setGmoStatus((current) => current === o ? '' : o)}
+              >
+                <Text style={[styles.bigChipText, gmoStatus === o && { color: themeActiveBorder, fontWeight: 'bold' }]}>
+                  {gmoStatus === o ? `✓ ${o}` : o}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+            </>
+          )}
 
           <ReadAloudLabel
             text="ปริมาณที่ใช้ เลือกจำนวนหรือปริมาณปัจจัยการผลิตที่ใช้"
@@ -651,7 +792,7 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
             ปริมาณที่ใช้:
           </ReadAloudLabel>
           <View style={styles.chipGroup}>
-            {['1 ถุง/กระสอบ', '2-3 กระสอบ', '5 กระสอบขึ้นไป', '10-20 ลิตร'].map((q) => (
+            {['1 ถุง/กระสอบ', '2-3 กระสอบ', '5 กระสอบขึ้นไป', '10-20 ลิตร', ...QUANTITY_PRESETS].map((q) => (
               <TouchableOpacity
                 key={q}
                 style={[styles.bigChip, inputQuantity === q && { backgroundColor: themeActiveBg, borderColor: themeActiveBorder }]}
@@ -686,7 +827,6 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
           </View>
             </>
           )}
-          {renderPhotoField(inputPhoto, setInputPhoto, 'ปุ๋ยและปัจจัยที่ใช้')}
         </View>
 
         {/* 3. น้ำหมัก/สารทำเอง & สิทธิ์การขออนุญาต */}
@@ -725,7 +865,7 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
               <TouchableOpacity
                 key={f}
                 style={[styles.bigChip, selfMadeFormula === f && { backgroundColor: themeActiveBg, borderColor: themeActiveBorder }]}
-                onPress={() => setSelfMadeFormula((current) => current === f ? '' : f)}
+                onPress={() => { setCustomFields((fields) => ({ ...fields, formula: false })); setSelfMadeFormula((current) => current === f ? '' : f); }}
               >
                 <Text style={[styles.bigChipText, selfMadeFormula === f && { color: themeActiveBorder, fontWeight: 'bold' }]}>
                   {selfMadeFormula === f ? `✓ ${f}` : f}
@@ -733,6 +873,10 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
               </TouchableOpacity>
             ))}
           </View>
+          {renderOtherField('formula', ['น้ำหมักชีวภาพ', 'น้ำหมักมูลสุกร', 'น้ำหมักเปลือกสับปะรด', 'ฮอร์โมนไข่'], selfMadeFormula, setSelfMadeFormula, 'สูตรน้ำหมักอื่นๆ')}
+
+          <Text style={[styles.label, styles.labelRow]}>วัตถุดิบ/สัดส่วน (ย่อ):</Text>
+          {renderSpeechBox(selfMadeRatio, setSelfMadeRatio, () => handleSpeechToText(selfMadeRatio, setSelfMadeRatio, 'วัตถุดิบและสัดส่วน'), 'วัตถุดิบและสัดส่วน', 'เช่น ปลา 3 : กากน้ำตาล 1')}
 
           <View style={styles.switchRow}>
             <ReadAloudLabel
@@ -772,7 +916,7 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
           </View>
             </>
           )}
-          {renderPhotoField(selfMadePhoto, setSelfMadePhoto, 'น้ำหมักหรือสารทำเอง')}
+          {renderPhotoField(selfMadePhotos, setSelfMadePhotos, 'น้ำหมักหรือสารทำเอง')}
         </View>
 
         {/* 4. แหล่งน้ำ */}
@@ -812,7 +956,7 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
               <TouchableOpacity
                 key={w}
                 style={[styles.bigChip, waterSource === w && { backgroundColor: themeActiveBg, borderColor: themeActiveBorder }]}
-                onPress={() => setWaterSource((current) => current === w ? '' : w)}
+                onPress={() => { setCustomFields((fields) => ({ ...fields, water: false })); setWaterSource((current) => current === w ? '' : w); }}
               >
                 <Text style={[styles.bigChipText, waterSource === w && { color: themeActiveBorder, fontWeight: 'bold' }]}>
                   {waterSource === w ? `✓ ${w}` : w}
@@ -820,6 +964,7 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
               </TouchableOpacity>
             ))}
           </View>
+          {renderOtherField('water', ['บ่อน้ำประจำแปลง', 'ธนาคารน้ำใต้ดิน', 'ระบบโซลาร์เซลล์', 'น้ำชลประทาน'], waterSource, setWaterSource, 'แหล่งน้ำอื่นๆ')}
 
           <ReadAloudLabel
             text="ระดับน้ำในบ่อ เลือกระดับน้ำปัจจุบัน เช่น ปกติ น้ำลดลง หรือแห้งขอด"
@@ -865,7 +1010,7 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
           </View>
             </>
           )}
-          {renderPhotoField(waterPhoto, setWaterPhoto, 'การจัดการน้ำ')}
+          {renderPhotoField(waterPhotos, setWaterPhotos, 'การจัดการน้ำ')}
         </View>
 
         {/* 5. แรงงาน */}
@@ -904,13 +1049,34 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
               <TouchableOpacity
                 key={wrk}
                 style={[styles.bigChip, workerType === wrk && { backgroundColor: themeActiveBg, borderColor: themeActiveBorder }]}
-                onPress={() => setWorkerType((current) => current === wrk ? '' : wrk)}
+                onPress={() => { setCustomFields((fields) => ({ ...fields, worker: false })); setWorkerType((current) => current === wrk ? '' : wrk); }}
               >
                 <Text style={[styles.bigChipText, workerType === wrk && { color: themeActiveBorder, fontWeight: 'bold' }]}>
                   {workerType === wrk ? `✓ ${wrk}` : wrk}
                 </Text>
               </TouchableOpacity>
             ))}
+          </View>
+          {renderOtherField('worker', ['ทำเองในครัวเรือน', 'จ้างแรงงาน', 'กลุ่มวานแรง'], workerType, setWorkerType, 'ผู้ปฏิบัติงานอื่นๆ')}
+
+          <Text style={[styles.label, styles.labelRow]}>เครื่องจักรที่ใช้:</Text>
+          <View style={styles.chipGroup}>
+            {MACHINERY_OPTIONS.map((o) => (
+              <TouchableOpacity
+                key={o}
+                style={[styles.bigChip, machineryType === o && { backgroundColor: themeActiveBg, borderColor: themeActiveBorder }]}
+                onPress={() => { setCustomFields((fields) => ({ ...fields, machinery: false })); setMachineryType((current) => current === o ? '' : o); }}
+              >
+                <Text style={[styles.bigChipText, machineryType === o && { color: themeActiveBorder, fontWeight: 'bold' }]}>
+                  {machineryType === o ? `✓ ${o}` : o}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          {renderOtherField('machinery', MACHINERY_OPTIONS, machineryType, setMachineryType, 'เครื่องจักรอื่นๆ')}
+          <View style={styles.switchRow}>
+            <Text style={[styles.switchLabel, styles.switchLabelRow]}>ล้างทำความสะอาดก่อนใช้</Text>
+            <Switch value={cleanedBeforeUse} onValueChange={setCleanedBeforeUse} trackColor={{ true: themeSecondary }} />
           </View>
 
           <ReadAloudLabel
@@ -935,7 +1101,7 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
           </View>
             </>
           )}
-          {renderPhotoField(workerPhoto, setWorkerPhoto, 'ผู้ปฏิบัติงานและเครื่องจักร')}
+          {renderPhotoField(workerPhotos, setWorkerPhotos, 'ผู้ปฏิบัติงานและเครื่องจักร')}
         </View>
 
         {/* 6. กิจกรรมเพิ่มเติม */}
@@ -960,7 +1126,7 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
               <Text style={styles.micBtnText}>{listeningSection === 'กิจกรรมเพิ่มเติม' ? '🔴 กำลังฟัง... (กดเพื่อหยุด)' : '🎙️ พูดเพื่อพิมพ์'}</Text>
             </TouchableOpacity>
           </View>
-          {renderPhotoField(additionalActivityPhoto, setAdditionalActivityPhoto, 'กิจกรรมเพิ่มเติม')}
+          {renderPhotoField(additionalActivityPhotos, setAdditionalActivityPhotos, 'กิจกรรมเพิ่มเติม')}
         </View>
 
         {/* 7. ความชื้น */}
@@ -984,7 +1150,7 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
               value={moistureValue}
               onChangeText={setMoistureValue}
             />
-            {renderPhotoField(moisturePhoto, setMoisturePhoto, 'ค่าความชื้น')}
+            {renderPhotoField(moisturePhotos, setMoisturePhotos, 'ค่าความชื้น')}
           </View>
         )}
 
@@ -1152,6 +1318,15 @@ const styles = StyleSheet.create({
     color: '#1f2937',
     minHeight: 40,
     textAlignVertical: 'top',
+  },
+  textField: {
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 13,
+    color: '#1f2937',
+    backgroundColor: '#fafafa',
   },
   photoField: {
     marginTop: 14,
