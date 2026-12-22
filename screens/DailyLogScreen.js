@@ -15,7 +15,6 @@ import ReadAloudLabel from '../components/ReadAloudLabel';
 import { hasSelectionOrVoice } from '../utils/hasSelectionOrVoice';
 
 const LAST_WATER_LEVEL_KEY = 'daily_log_last_water_level_v1';
-const PHOTO_TAGS = ['ใบเสร็จ', 'แปลง', 'น้ำหมัก', 'เครื่องจักร'];
 const INPUT_SOURCES = ['ทำเอง', 'ธนาคารปุ๋ยหมัก', 'กลุ่ม/สหกรณ์', 'ซื้อ'];
 const QUANTITY_PRESETS = ['5 กก.', '25 กก.', '50 กก.', '10 ลิตร'];
 const SEED_TREATMENT_OPTIONS = ['ไม่คลุก', 'คลุกยา'];
@@ -90,16 +89,19 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
   const [machineryType, setMachineryType] = useState('');
   const [cleanedBeforeUse, setCleanedBeforeUse] = useState(false);
 
-  // อัลบั้มรูปประจำวัน
-  const [dailyAlbum, setDailyAlbum] = useState([]);
-  const [activePhotoTag, setActivePhotoTag] = useState('ใบเสร็จ');
 
   const [additionalActivity, setAdditionalActivity] = useState('');
-  const [additionalActivityPhoto, setAdditionalActivityPhoto] = useState(null);
+  const [additionalActivityPhotos, setAdditionalActivityPhotos] = useState([]);
+  const [inputPhotos, setInputPhotos] = useState([]);
+  const [selfMadePhotos, setSelfMadePhotos] = useState([]);
+  const [waterPhotos, setWaterPhotos] = useState([]);
+  const [workerPhotos, setWorkerPhotos] = useState([]);
+  // ช่อง "อื่นๆ" ที่ผู้ใช้กำลังพิมพ์หรือพูดอยู่
+  const [customFields, setCustomFields] = useState({});
 
   // 7. ความชื้น
   const [moistureValue, setMoistureValue] = useState('');
-  const [moisturePhoto, setMoisturePhoto] = useState(null);
+  const [moisturePhotos, setMoisturePhotos] = useState([]);
 
   useEffect(() => {
     if (initialData) {
@@ -147,23 +149,22 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
       if (initialData.machinery) setMachineryType(initialData.machinery);
       setCleanedBeforeUse(Boolean(initialData.cleanedBeforeUse));
 
-      // ใช้อัลบั้มถ้ามีแล้ว ไม่เช่นนั้นรวมรูปจากรูปแบบเก่า (กันรูปซ้ำ)
-      setDailyAlbum(
-        Array.isArray(initialData.photos)
-          ? initialData.photos
-          : [
-              { uri: initialData.input?.photoUri, tag: 'ใบเสร็จ' },
-              { uri: initialData.selfMade?.photoUri, tag: 'น้ำหมัก' },
-              { uri: initialData.water?.photoUri, tag: 'แปลง' },
-              { uri: initialData.workerPhotoUri, tag: 'เครื่องจักร' },
-            ].filter((photo) => photo.uri)
-      );
+      // รองรับรูปเดี่ยวแบบเดิม และรูปจากอัลบั้มประจำวันที่เคยบันทึกไว้
+      const loadPhotos = (list, tag, single) => {
+        if (Array.isArray(list)) return list;
+        const tagged = (initialData.photos || []).filter((photo) => photo.tag === tag).map((photo) => photo.uri);
+        if (tagged.length) return tagged;
+        return single ? [single] : [];
+      };
+      setInputPhotos(loadPhotos(initialData.input?.photoUris, 'ใบเสร็จ', initialData.input?.photoUri));
+      setSelfMadePhotos(loadPhotos(initialData.selfMade?.photoUris, 'น้ำหมัก', initialData.selfMade?.photoUri));
+      setWaterPhotos(loadPhotos(initialData.water?.photoUris, 'แปลง', initialData.water?.photoUri));
+      setWorkerPhotos(loadPhotos(initialData.workerPhotoUris, 'เครื่องจักร', initialData.workerPhotoUri));
       if (initialData.additionalActivity) setAdditionalActivity(initialData.additionalActivity);
-      if (initialData.additionalActivityPhotoUri) {
-        setAdditionalActivityPhoto({ uri: initialData.additionalActivityPhotoUri });
-      }
+      setAdditionalActivityPhotos(initialData.additionalActivityPhotoUris
+        || [initialData.additionalActivityPhotoUri].filter(Boolean));
       if (initialData.moisture !== undefined) setMoistureValue(initialData.moisture.toString());
-      if (initialData.moisturePhotoUri) setMoisturePhoto({ uri: initialData.moisturePhotoUri });
+      setMoisturePhotos(initialData.moisturePhotoUris || [initialData.moisturePhotoUri].filter(Boolean));
     }
   }, [initialData]);
 
@@ -185,7 +186,7 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
     }
   };
 
-  const takePhoto = async (setPhoto) => {
+  const takePhoto = async (setPhotos) => {
     try {
       const permission = await ImagePicker.requestCameraPermissionsAsync();
       if (!permission.granted) {
@@ -195,7 +196,7 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
 
       const result = await ImagePicker.launchCameraAsync({ quality: 0.5 });
       if (!result.canceled && result.assets?.[0]?.uri) {
-        setPhoto({ uri: result.assets[0].uri });
+        setPhotos((list) => [...list, result.assets[0].uri]);
       }
     } catch (error) {
       console.error('Capturing daily log photo failed:', error);
@@ -203,29 +204,25 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
     }
   };
 
-  const renderPhotoField = (photo, setPhoto, sectionName) => (
+  const renderPhotoField = (photos, setPhotos, sectionName) => (
     <View style={styles.photoField}>
       <Text style={styles.photoFieldLabel}>รูปประกอบหัวข้อนี้ (ไม่บังคับ)</Text>
       <TouchableOpacity
         style={[styles.photoButton, { backgroundColor: themePrimary }]}
-        onPress={() => takePhoto(setPhoto)}
+        onPress={() => takePhoto(setPhotos)}
         accessibilityRole="button"
         accessibilityLabel={`ถ่ายรูปประกอบ${sectionName}`}
         activeOpacity={0.8}
       >
         <Text style={styles.photoButtonText}>
-          {photo ? '📷 ถ่ายรูปใหม่' : '📷 ถ่ายรูปประกอบ'}
+          {photos.length ? '📷 ถ่ายรูปเพิ่ม' : '📷 ถ่ายรูปประกอบ'}
         </Text>
       </TouchableOpacity>
-      {photo && (
-        <View style={styles.photoPreviewContainer}>
-          <Image
-            source={{ uri: photo.uri }}
-            style={styles.photoPreview}
-            accessibilityLabel={`รูปประกอบ${sectionName}`}
-          />
+      {photos.map((uri, index) => (
+        <View key={`${uri}-${index}`} style={styles.photoPreviewContainer}>
+          <Image source={{ uri }} style={styles.photoPreview} accessibilityLabel={`รูปประกอบ${sectionName}`} />
           <TouchableOpacity
-            onPress={() => setPhoto(null)}
+            onPress={() => setPhotos((list) => list.filter((_, i) => i !== index))}
             accessibilityRole="button"
             accessibilityLabel={`ลบรูปประกอบ${sectionName}`}
             hitSlop={8}
@@ -233,13 +230,9 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
             <Text style={styles.removePhotoText}>ลบรูป</Text>
           </TouchableOpacity>
         </View>
-      )}
+      ))}
     </View>
   );
-
-  const addAlbumPhoto = ({ uri }) =>
-    setDailyAlbum((album) => [{ uri, tag: activePhotoTag }, ...album]);
-  const photoByTag = (tag) => dailyAlbum.find((photo) => photo.tag === tag)?.uri;
 
   // 🎙️ สถานะการฟังเสียง (เก็บชื่อหมวดที่กำลังฟังอยู่)
   const [listeningSection, setListeningSection] = useState(null);
@@ -360,6 +353,36 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
     }
   };
 
+  const renderSpeechBox = (value, onChangeText, onSpeak, sectionName, placeholder) => (
+    <View style={[styles.speechInputContainer, { borderColor: themeBorder }]}>
+      <TextInput
+        style={styles.speechInput}
+        placeholder={placeholder}
+        value={value}
+        onChangeText={onChangeText}
+        accessibilityLabel={sectionName}
+        multiline
+      />
+      <TouchableOpacity style={[styles.micBtn, { backgroundColor: themePrimary }]} onPress={onSpeak}>
+        <Text style={styles.micBtnText}>{listeningSection === sectionName ? '🔴 กำลังฟัง... (กดเพื่อหยุด)' : '🎙️ พูดเพื่อพิมพ์'}</Text>
+      </TouchableOpacity>
+    </View>
+  );
+
+  const renderOtherField = (key, options, value, setValue, sectionName) => {
+    const shown = customFields[key] || !options.includes(value) ? value : '';
+    const change = (text) => {
+      setCustomFields((fields) => ({ ...fields, [key]: true }));
+      setValue(text);
+    };
+    return (
+      <>
+        <Text style={[styles.subLabel, styles.labelRow, { color: themePrimary }]}>อื่นๆ:</Text>
+        {renderSpeechBox(shown, change, () => handleSpeechToText(shown, change, sectionName, true), sectionName, 'พิมพ์อื่นๆ หรือกดไมค์เพื่อพูด...')}
+      </>
+    );
+  };
+
   const handlePlotVoice = () =>
     handleSpeechToText(selectedPlot, setSelectedPlot, 'เลือกแปลง', true);
 
@@ -428,7 +451,8 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
         quantity: inputQuantity,
         note: inputNote,
         notDone: inputNotDone,
-        photoUri: photoByTag('ใบเสร็จ'),
+        photoUri: inputPhotos[0],
+        photoUris: inputPhotos,
       },
       selfMade: {
         formula: selfMadeFormula,
@@ -436,26 +460,31 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
         icsRequested: requestIcsApproval,
         note: selfMadeNote,
         notDone: selfMadeNotDone,
-        photoUri: photoByTag('น้ำหมัก'),
+        photoUri: selfMadePhotos[0],
+        photoUris: selfMadePhotos,
       },
       water: {
         source: waterSource,
         level: waterLevel,
         note: waterNote,
         notDone: waterNotDone,
-        photoUri: photoByTag('แปลง'),
+        photoUri: waterPhotos[0],
+        photoUris: waterPhotos,
       },
       worker: workerType,
       workerNote,
       workerNotDone,
       machinery: workerNotDone ? '' : machineryType,
       cleanedBeforeUse: workerNotDone ? false : cleanedBeforeUse,
-      workerPhotoUri: photoByTag('เครื่องจักร'),
-      photos: dailyAlbum,
+      workerPhotoUri: workerPhotos[0],
+      workerPhotoUris: workerPhotos,
+      photos: undefined,
       additionalActivity,
-      additionalActivityPhotoUri: additionalActivityPhoto?.uri,
+      additionalActivityPhotoUri: additionalActivityPhotos[0],
+      additionalActivityPhotoUris: additionalActivityPhotos,
       moisture: moistureValue ? parseFloat(moistureValue) : undefined,
-      moisturePhotoUri: moisturePhoto?.uri,
+      moisturePhotoUri: moisturePhotos[0],
+      moisturePhotoUris: moisturePhotos,
       category: 'ACTIVITY',
       timestamp: new Date().toISOString(),
     };
@@ -690,7 +719,7 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
               <TouchableOpacity
                 key={t}
                 style={[styles.bigChip, inputType === t && { backgroundColor: themeActiveBg, borderColor: themeActiveBorder }]}
-                onPress={() => setInputType((current) => current === t ? '' : t)}
+                onPress={() => { setCustomFields((fields) => ({ ...fields, input: false })); setInputType((current) => current === t ? '' : t); }}
               >
                 <Text style={[styles.bigChipText, inputType === t && { color: themeActiveBorder, fontWeight: 'bold' }]}>
                   {inputType === t ? `✓ ${t}` : t}
@@ -698,6 +727,7 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
               </TouchableOpacity>
             ))}
           </View>
+          {renderOtherField('input', ['ปุ๋ยหมัก', 'แหนแดง', 'ปุ๋ยคอก', 'เมล็ดพันธุ์'], inputType, setInputType, 'ชนิดปัจจัยอื่นๆ')}
 
           <Text style={[styles.label, styles.labelRow]}>แหล่งที่มา/ผู้ขาย:</Text>
           <View style={styles.chipGroup}>
@@ -719,6 +749,7 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
             value={receiptNo}
             onChangeText={setReceiptNo}
           />
+          {renderPhotoField(inputPhotos, setInputPhotos, 'แหล่งที่มาและใบเสร็จ')}
           {inputType === 'เมล็ดพันธุ์' && (
             <>
           <Text style={[styles.label, styles.labelRow]}>การคลุกยาเมล็ดพันธุ์:</Text>
@@ -834,7 +865,7 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
               <TouchableOpacity
                 key={f}
                 style={[styles.bigChip, selfMadeFormula === f && { backgroundColor: themeActiveBg, borderColor: themeActiveBorder }]}
-                onPress={() => setSelfMadeFormula((current) => current === f ? '' : f)}
+                onPress={() => { setCustomFields((fields) => ({ ...fields, formula: false })); setSelfMadeFormula((current) => current === f ? '' : f); }}
               >
                 <Text style={[styles.bigChipText, selfMadeFormula === f && { color: themeActiveBorder, fontWeight: 'bold' }]}>
                   {selfMadeFormula === f ? `✓ ${f}` : f}
@@ -842,14 +873,10 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
               </TouchableOpacity>
             ))}
           </View>
+          {renderOtherField('formula', ['น้ำหมักชีวภาพ', 'น้ำหมักมูลสุกร', 'น้ำหมักเปลือกสับปะรด', 'ฮอร์โมนไข่'], selfMadeFormula, setSelfMadeFormula, 'สูตรน้ำหมักอื่นๆ')}
 
           <Text style={[styles.label, styles.labelRow]}>วัตถุดิบ/สัดส่วน (ย่อ):</Text>
-          <TextInput
-            style={[styles.textField, { borderColor: themeBorder }]}
-            placeholder="เช่น ปลา 3 : กากน้ำตาล 1"
-            value={selfMadeRatio}
-            onChangeText={setSelfMadeRatio}
-          />
+          {renderSpeechBox(selfMadeRatio, setSelfMadeRatio, () => handleSpeechToText(selfMadeRatio, setSelfMadeRatio, 'วัตถุดิบและสัดส่วน'), 'วัตถุดิบและสัดส่วน', 'เช่น ปลา 3 : กากน้ำตาล 1')}
 
           <View style={styles.switchRow}>
             <ReadAloudLabel
@@ -889,6 +916,7 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
           </View>
             </>
           )}
+          {renderPhotoField(selfMadePhotos, setSelfMadePhotos, 'น้ำหมักหรือสารทำเอง')}
         </View>
 
         {/* 4. แหล่งน้ำ */}
@@ -928,7 +956,7 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
               <TouchableOpacity
                 key={w}
                 style={[styles.bigChip, waterSource === w && { backgroundColor: themeActiveBg, borderColor: themeActiveBorder }]}
-                onPress={() => setWaterSource((current) => current === w ? '' : w)}
+                onPress={() => { setCustomFields((fields) => ({ ...fields, water: false })); setWaterSource((current) => current === w ? '' : w); }}
               >
                 <Text style={[styles.bigChipText, waterSource === w && { color: themeActiveBorder, fontWeight: 'bold' }]}>
                   {waterSource === w ? `✓ ${w}` : w}
@@ -936,6 +964,7 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
               </TouchableOpacity>
             ))}
           </View>
+          {renderOtherField('water', ['บ่อน้ำประจำแปลง', 'ธนาคารน้ำใต้ดิน', 'ระบบโซลาร์เซลล์', 'น้ำชลประทาน'], waterSource, setWaterSource, 'แหล่งน้ำอื่นๆ')}
 
           <ReadAloudLabel
             text="ระดับน้ำในบ่อ เลือกระดับน้ำปัจจุบัน เช่น ปกติ น้ำลดลง หรือแห้งขอด"
@@ -981,6 +1010,7 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
           </View>
             </>
           )}
+          {renderPhotoField(waterPhotos, setWaterPhotos, 'การจัดการน้ำ')}
         </View>
 
         {/* 5. แรงงาน */}
@@ -1019,7 +1049,7 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
               <TouchableOpacity
                 key={wrk}
                 style={[styles.bigChip, workerType === wrk && { backgroundColor: themeActiveBg, borderColor: themeActiveBorder }]}
-                onPress={() => setWorkerType((current) => current === wrk ? '' : wrk)}
+                onPress={() => { setCustomFields((fields) => ({ ...fields, worker: false })); setWorkerType((current) => current === wrk ? '' : wrk); }}
               >
                 <Text style={[styles.bigChipText, workerType === wrk && { color: themeActiveBorder, fontWeight: 'bold' }]}>
                   {workerType === wrk ? `✓ ${wrk}` : wrk}
@@ -1027,6 +1057,7 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
               </TouchableOpacity>
             ))}
           </View>
+          {renderOtherField('worker', ['ทำเองในครัวเรือน', 'จ้างแรงงาน', 'กลุ่มวานแรง'], workerType, setWorkerType, 'ผู้ปฏิบัติงานอื่นๆ')}
 
           <Text style={[styles.label, styles.labelRow]}>เครื่องจักรที่ใช้:</Text>
           <View style={styles.chipGroup}>
@@ -1034,7 +1065,7 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
               <TouchableOpacity
                 key={o}
                 style={[styles.bigChip, machineryType === o && { backgroundColor: themeActiveBg, borderColor: themeActiveBorder }]}
-                onPress={() => setMachineryType((current) => current === o ? '' : o)}
+                onPress={() => { setCustomFields((fields) => ({ ...fields, machinery: false })); setMachineryType((current) => current === o ? '' : o); }}
               >
                 <Text style={[styles.bigChipText, machineryType === o && { color: themeActiveBorder, fontWeight: 'bold' }]}>
                   {machineryType === o ? `✓ ${o}` : o}
@@ -1042,6 +1073,7 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
               </TouchableOpacity>
             ))}
           </View>
+          {renderOtherField('machinery', MACHINERY_OPTIONS, machineryType, setMachineryType, 'เครื่องจักรอื่นๆ')}
           <View style={styles.switchRow}>
             <Text style={[styles.switchLabel, styles.switchLabelRow]}>ล้างทำความสะอาดก่อนใช้</Text>
             <Switch value={cleanedBeforeUse} onValueChange={setCleanedBeforeUse} trackColor={{ true: themeSecondary }} />
@@ -1069,6 +1101,7 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
           </View>
             </>
           )}
+          {renderPhotoField(workerPhotos, setWorkerPhotos, 'ผู้ปฏิบัติงานและเครื่องจักร')}
         </View>
 
         {/* 6. กิจกรรมเพิ่มเติม */}
@@ -1093,7 +1126,7 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
               <Text style={styles.micBtnText}>{listeningSection === 'กิจกรรมเพิ่มเติม' ? '🔴 กำลังฟัง... (กดเพื่อหยุด)' : '🎙️ พูดเพื่อพิมพ์'}</Text>
             </TouchableOpacity>
           </View>
-          {renderPhotoField(additionalActivityPhoto, setAdditionalActivityPhoto, 'กิจกรรมเพิ่มเติม')}
+          {renderPhotoField(additionalActivityPhotos, setAdditionalActivityPhotos, 'กิจกรรมเพิ่มเติม')}
         </View>
 
         {/* 7. ความชื้น */}
@@ -1117,50 +1150,9 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
               value={moistureValue}
               onChangeText={setMoistureValue}
             />
-            {renderPhotoField(moisturePhoto, setMoisturePhoto, 'ค่าความชื้น')}
+            {renderPhotoField(moisturePhotos, setMoisturePhotos, 'ค่าความชื้น')}
           </View>
         )}
-
-        {/* อัลบั้มรูปประจำวัน */}
-        <View style={cardStyle}>
-          <Text style={[styles.sectionTitle, styles.sectionTitleRow, { color: themePrimary }]}>📷 รูปประจำวัน (ไม่บังคับ)</Text>
-          <Text style={[styles.label, styles.labelRow]}>เลือกป้ายกำกับก่อนถ่าย:</Text>
-          <View style={styles.chipGroup}>
-            {PHOTO_TAGS.map((o) => (
-              <TouchableOpacity
-                key={o}
-                style={[styles.bigChip, activePhotoTag === o && { backgroundColor: themeActiveBg, borderColor: themeActiveBorder }]}
-                onPress={() => setActivePhotoTag(o)}
-              >
-                <Text style={[styles.bigChipText, activePhotoTag === o && { color: themeActiveBorder, fontWeight: 'bold' }]}>
-                  {activePhotoTag === o ? `✓ ${o}` : o}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-          <TouchableOpacity
-            style={[styles.photoButton, { backgroundColor: themePrimary }]}
-            onPress={() => takePhoto(addAlbumPhoto)}
-            accessibilityRole="button"
-            activeOpacity={0.8}
-          >
-            <Text style={styles.photoButtonText}>📷 ถ่ายรูป: {activePhotoTag}</Text>
-          </TouchableOpacity>
-          {dailyAlbum.map((photo, index) => (
-            <View key={`${photo.uri}-${index}`} style={[styles.photoPreviewContainer, { marginTop: 10 }]}>
-              <Image source={{ uri: photo.uri }} style={styles.photoPreview} accessibilityLabel={`รูป${photo.tag}`} />
-              <Text style={styles.photoFieldLabel}>{photo.tag}</Text>
-              <TouchableOpacity
-                onPress={() => setDailyAlbum((list) => list.filter((_, i) => i !== index))}
-                accessibilityRole="button"
-                accessibilityLabel={`ลบรูป${photo.tag}`}
-                hitSlop={8}
-              >
-                <Text style={styles.removePhotoText}>ลบรูป</Text>
-              </TouchableOpacity>
-            </View>
-          ))}
-        </View>
 
         {/* ปุ่มบันทึก */}
         <TouchableOpacity style={[styles.saveBtnLarge, { backgroundColor: themeSecondary }]} onPress={handleSave}>
