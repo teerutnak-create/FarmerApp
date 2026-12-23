@@ -5,18 +5,18 @@ import { View, ScrollView } from '../components/ui/Primitives';
 import { TouchableOpacity } from '../components/ui/Touch';
 import { Text, TextInput } from '../components/ui/Typography';
 import { HOME_GROUP, NETWORK_FARMERS, POOLS, POOL_SEASON_YEAR } from '../data/farmerNetwork';
+import { MEMBER_STATUS, STATUS_ORDER } from '../data/icsRules';
+import { ApplicationCard, ApplicationForm, formatThaiDay } from '../components/network/MembershipViews';
 import {
-  canInvite,
-  cancelInvite,
+  buildAfl,
   cropKgThisSeason,
   deleteSale,
-  getFarmer,
+  listMembers,
   loadNetworkState,
   recordSale,
   removeMember,
   resetNetworkState,
-  sendInvite,
-  simulateInviteResponse,
+  setMemberStatus,
   splitRevenue,
   summarizeFarmer,
   summarizeGroup,
@@ -29,38 +29,30 @@ const POOL_BAR_COLORS = {
   soy: { fill: '#d08a12', track: '#f6e7c8' },
 };
 
-const GAP_BADGE = {
-  passed: { label: 'ผ่าน GAP ✓', bg: '#dcfce7', fg: '#166534' },
-  pending: { label: 'รอตรวจ GAP', bg: '#fef3c7', fg: '#92400e' },
-  expired: { label: 'GAP หมดอายุ', bg: '#fee2e2', fg: '#991b1b' },
-  renewing: { label: 'รอต่ออายุ GAP', bg: '#ffedd5', fg: '#9a3412' },
+// ป้ายสถานะในตาราง AFL (กำหนดโดยคณะกรรมการพิจารณาสถานะ) ไม่ใช่ใบรับรอง
+const statusBadge = (farmer, mode) => {
+  if (mode !== 'member') return { label: 'ยังไม่เป็นสมาชิก', bg: '#e9eef0', fg: '#475569' };
+  if (!farmer.status) return { label: 'รอพิจารณาสถานะ', bg: '#e9eef0', fg: '#475569' };
+  const info = MEMBER_STATUS[farmer.status];
+  return { label: farmer.status === 'O' ? `${info.label} ✓` : info.label, bg: info.bg, fg: info.fg };
 };
 
 const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-// '2024-09' -> 'ก.ย. 2567'
-const formatYearMonth = (value) => {
-  const [year, month] = String(value || '').split('-').map(Number);
-  if (!year || !month) return '-';
-  return `${TH_MONTHS[month - 1]} ${year + 543}`;
-};
 const formatThaiDate = (value) => {
   const [year, month, day] = String(value || '').split('-').map(Number);
   if (!year || !month || !day) return '-';
   return `${day} ${TH_MONTHS[month - 1]} ${year + 543}`;
 };
-const gapStatusKey = (farmer) => (farmer.gap === 'expired' && farmer.renewal ? 'renewing' : farmer.gap);
-const gapCredit = (farmer) => {
-  const passedRounds = (farmer.gapHistory || []).filter((item) => item.result === 'passed');
-  if (passedRounds.length === 0) return null;
-  const firstYear = Math.min(...passedRounds.map((item) => Number(item.from.slice(0, 4)))) + 543;
-  return { rounds: passedRounds.length, firstYear };
+// รหัสสมาชิก · เป็นสมาชิกตั้งแต่ปีไหน · ตรวจ ICS มาแล้วกี่ครั้ง
+const memberTrack = (farmer) => {
+  if (!farmer?.memberCode) return null;
+  return {
+    code: farmer.memberCode,
+    sinceYear: farmer.joinedAt ? Number(farmer.joinedAt.slice(0, 4)) + 543 : '-',
+    count: (farmer.icsHistory || []).length,
+  };
 };
 
-const INVITE_STATUS = {
-  pending: { label: 'รอตอบรับ', fg: '#92400e' },
-  accepted: { label: 'ตอบรับแล้ว ✓', fg: '#166534' },
-  declined: { label: 'ปฏิเสธ', fg: '#991b1b' },
-};
 
 const formatKg = (kg) => kg.toLocaleString('th-TH');
 const formatBaht = (baht) => baht.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -86,10 +78,10 @@ const confirmAction = (title, message, onConfirm) => {
   ]);
 };
 
-// เครื่องหมายยืนยัน (คล้ายติ๊กฟ้าของ Instagram) = ผ่านมาตรฐาน GAP แล้ว
+// เครื่องหมายยืนยัน (คล้ายติ๊กฟ้าของ Instagram) = สถานะ O อินทรีย์ (CB อนุมัติแล้ว)
 function VerifiedTick() {
   return (
-    <View style={n.tick} accessibilityLabel="ผ่านมาตรฐาน GAP แล้ว" accessible>
+    <View style={n.tick} accessibilityLabel="สถานะอินทรีย์ O" accessible>
       <Text style={n.tickText}>✓</Text>
     </View>
   );
@@ -108,6 +100,9 @@ export default function FarmerNetworkScreen({ user }) {
   const [receipt, setReceipt] = useState(null);
   const [calc, setCalc] = useState(null);
   const [openSaleId, setOpenSaleId] = useState(null);
+  const [applyFor, setApplyFor] = useState(null); // null | 'new' | farmer
+  const [statusDraft, setStatusDraft] = useState(null); // { id, status, noConflict, cbApproved }
+  const [showAfl, setShowAfl] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -125,13 +120,16 @@ export default function FarmerNetworkScreen({ user }) {
     }
   };
 
-  const members = useMemo(
-    () => (state ? state.memberIds.map(getFarmer).filter(Boolean) : []),
+  const members = useMemo(() => (state ? listMembers(state) : []), [state]);
+  const openApps = useMemo(
+    () => (state?.applications || []).filter((app) => typeof app.current === 'number'),
     [state]
   );
-  const pendingIds = useMemo(
-    () => new Set((state?.invites || []).filter((i) => i.status === 'pending').map((i) => i.toId)),
-    [state]
+  const pendingIds = useMemo(() => new Set(openApps.map((app) => app.applicantId).filter(Boolean)), [openApps]);
+  // เกษตรกรเห็นเฉพาะใบสมัครที่ตัวเองกรอกหรือของตัวเอง เจ้าหน้าที่เห็นทั้งหมด
+  const visibleApps = useMemo(
+    () => (state?.applications || []).filter((app) => isOfficer || app.filledBy.id === user?.id || app.applicantId === user?.id),
+    [state, isOfficer, user?.id]
   );
   const outsiders = useMemo(() => {
     if (!state) return [];
@@ -139,17 +137,17 @@ export default function FarmerNetworkScreen({ user }) {
     return NETWORK_FARMERS
       .filter((farmer) => !state.memberIds.includes(farmer.id))
       .filter((farmer) => !q || `${farmer.name} ${farmer.area} ${farmer.crops.join(' ')}`.toLowerCase().includes(q))
-      .sort((a, b) => Number(canInvite(b)) - Number(canInvite(a)) || a.distanceKm - b.distanceKm);
+      .sort((a, b) => a.distanceKm - b.distanceKm);
   }, [state, query]);
 
   if (!state) {
     return <View style={n.loading}><Text style={n.muted}>กำลังโหลด...</Text></View>;
   }
 
-  const group = summarizeGroup(state.memberIds);
-  const pendingCount = pendingIds.size;
+  const group = summarizeGroup(state);
+  const pendingCount = (isOfficer ? openApps : visibleApps.filter((app) => typeof app.current === 'number')).length;
   const pool = POOLS.find((item) => item.key === poolKey);
-  const poolSummary = summarizePool(state.memberIds, pool);
+  const poolSummary = summarizePool(state, pool);
 
   const choosePool = (key) => {
     setPoolKey(key);
@@ -240,10 +238,11 @@ export default function FarmerNetworkScreen({ user }) {
 
   const renderFarmerCard = (farmer, mode) => {
     const stats = summarizeFarmer(farmer);
-    const badge = GAP_BADGE[gapStatusKey(farmer)];
+    const badge = statusBadge(farmer, mode);
     const expanded = expandedId === farmer.id;
     const showHistory = historyId === farmer.id;
-    const credit = gapCredit(farmer);
+    const track = mode === 'member' ? memberTrack(farmer) : null;
+    const draft = statusDraft?.id === farmer.id ? statusDraft : null;
     const isSelf = farmer.id === user?.id;
     return (
       <View key={farmer.id} style={[n.card, isSelf && n.cardSelf]}>
@@ -253,17 +252,19 @@ export default function FarmerNetworkScreen({ user }) {
             <View style={{ flex: 1, minWidth: 0 }}>
               <View style={n.nameRow}>
                 <Text style={[n.name, n.nameShrink]} numberOfLines={1}>{farmer.name}</Text>
-                {farmer.gap === 'passed' && <VerifiedTick />}
+                {mode === 'member' && farmer.status === 'O' && <VerifiedTick />}
                 {isSelf && <Text style={n.name}> (คุณ)</Text>}
               </View>
               <Text style={n.sub} numberOfLines={1}>📍 {farmer.area}</Text>
-              <Text style={n.distance} numberOfLines={1}>
-                {farmer.distanceKm > 3 ? `🚜 ห่างศูนย์กลุ่มราว ${farmer.distanceKm} กม.` : '🏠 อยู่ในพื้นที่ศูนย์กลุ่ม'}
-              </Text>
+              {farmer.distanceKm !== null && farmer.distanceKm !== undefined && (
+                <Text style={n.distance} numberOfLines={1}>
+                  {farmer.distanceKm > 3 ? `🚜 ห่างศูนย์กลุ่มราว ${farmer.distanceKm} กม.` : '🏠 อยู่ในพื้นที่ศูนย์กลุ่ม'}
+                </Text>
+              )}
               <Text style={n.sub} numberOfLines={1}>🌾 {farmer.crops.join(' · ')}</Text>
-              {credit && (
+              {track && (
                 <Text style={n.creditLine} numberOfLines={2}>
-                  🏅 เคยผ่าน GAP {credit.rounds} รอบ (ตั้งแต่ {credit.firstYear})
+                  🪪 {track.code} · สมาชิกตั้งแต่ {track.sinceYear} · ตรวจ ICS {track.count} ครั้ง
                 </Text>
               )}
             </View>
@@ -282,65 +283,101 @@ export default function FarmerNetworkScreen({ user }) {
           </View>
         </TouchableOpacity>
 
-        <TouchableOpacity
-          style={n.historyBtn}
-          onPress={() => setHistoryId(showHistory ? null : farmer.id)}
-          accessibilityLabel={`ประวัติการรับรอง GAP ของ ${farmer.name}`}
-        >
-          <Text style={n.historyBtnText}>
-            {showHistory ? '▲ ซ่อนประวัติการรับรอง' : `📜 ประวัติการรับรอง GAP (${(farmer.gapHistory || []).length} รอบ)`}
-          </Text>
-        </TouchableOpacity>
+        {mode === 'member' && (
+          <TouchableOpacity
+            style={n.historyBtn}
+            onPress={() => setHistoryId(showHistory ? null : farmer.id)}
+            accessibilityLabel={`ประวัติการตรวจ ICS ของ ${farmer.name}`}
+          >
+            <Text style={n.historyBtnText}>
+              {showHistory ? '▲ ซ่อนประวัติการตรวจ ICS' : `📜 ประวัติการตรวจ ICS (${(farmer.icsHistory || []).length} ครั้ง)`}
+            </Text>
+          </TouchableOpacity>
+        )}
 
-        {showHistory && (
+        {mode === 'member' && showHistory && (
           <View style={n.detailBox}>
-            {farmer.renewal && (
-              <View style={n.renewBox}>
-                <Text style={n.renewTitle}>⏳ ยื่นต่ออายุแล้ว รอการรับรองรอบใหม่</Text>
-                <Text style={n.renewText}>ยื่นคำขอเมื่อ {formatThaiDate(farmer.renewal.submittedAt)}</Text>
-                <Text style={n.renewText}>{farmer.renewal.stage}</Text>
-                <Text style={n.renewNote}>ยังเป็นสมาชิกกลุ่มได้ตามปกติระหว่างรอผล</Text>
-              </View>
-            )}
-            {farmer.gap === 'expired' && !farmer.renewal && (
-              <View style={[n.renewBox, n.expiredBox]}>
-                <Text style={[n.renewTitle, { color: '#991b1b' }]}>หมดอายุเมื่อ {formatYearMonth(farmer.gapUntil)}</Text>
-                <Text style={n.renewText}>ยังไม่ได้ยื่นต่ออายุ</Text>
-              </View>
-            )}
-            {credit && (
-              <Text style={n.creditSummary}>
-                🏅 ผ่านมาตรฐานมาแล้ว {credit.rounds} รอบ ไม่เคยถูกพักหรือเพิกถอน
+            <View style={[n.renewBox, farmer.status === 'O' && n.convDoneBox]}>
+              <Text style={[n.renewTitle, farmer.status === 'O' && { color: '#166534' }]}>
+                สถานะ AFL: {farmer.status ? MEMBER_STATUS[farmer.status].label : 'รอคณะกรรมการพิจารณาสถานะ'}
               </Text>
+              <Text style={n.renewText}>{farmer.status ? MEMBER_STATUS[farmer.status].desc : 'สมาชิกใหม่ คณะกรรมการจะประเมินสถานะเบื้องต้นหลังรายงานตรวจภายใน'}</Text>
+              {(farmer.statusHistory || []).map((item) => (
+                <Text key={`${item.status}-${item.at}`} style={n.historyCert}>
+                  • {formatThaiDay(item.at)} → {MEMBER_STATUS[item.status]?.label || item.status}{item.note ? ` · ${item.note}` : ''}{item.by ? ` · ${item.by}` : ''}
+                </Text>
+              ))}
+              {farmer.status !== 'O' && <Text style={n.renewNote}>ขายเป็นอินทรีย์ได้เฉพาะสถานะ O ที่ CB อนุมัติแล้ว</Text>}
+            </View>
+            {isOfficer && (
+              <View style={n.statusEditor}>
+                <Text style={n.fieldLabel}>คณะกรรมการพิจารณาสถานะ · บันทึกลงตาราง AFL</Text>
+                <View style={n.chipRow}>
+                  {STATUS_ORDER.map((code) => (
+                    <TouchableOpacity
+                      key={code}
+                      style={[n.chip, (draft?.status || farmer.status) === code && n.chipActive]}
+                      onPress={() => setStatusDraft({ id: farmer.id, status: code, noConflict: draft?.noConflict || false, cbApproved: draft?.cbApproved || false })}
+                    >
+                      <Text style={[n.chipText, (draft?.status || farmer.status) === code && n.chipTextActive]}>{code}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                {draft && (
+                  <>
+                    <TouchableOpacity onPress={() => setStatusDraft({ ...draft, noConflict: !draft.noConflict })}>
+                      <Text style={n.checkLine}>{draft.noConflict ? '☑' : '☐'} ผู้ทบทวนไม่มีผลประโยชน์ทับซ้อนกับสมาชิกรายนี้</Text>
+                    </TouchableOpacity>
+                    {draft.status === 'O' && (
+                      <TouchableOpacity onPress={() => setStatusDraft({ ...draft, cbApproved: !draft.cbApproved })}>
+                        <Text style={n.checkLine}>{draft.cbApproved ? '☑' : '☐'} หน่วยรับรอง (CB) อนุมัติแล้ว</Text>
+                      </TouchableOpacity>
+                    )}
+                    <TouchableOpacity
+                      style={n.inviteBtn}
+                      onPress={async () => {
+                        await run(() => setMemberStatus(state, user, farmer.id, draft.status, draft));
+                        setStatusDraft(null);
+                      }}
+                    >
+                      <Text style={n.inviteText}>บันทึกสถานะ {draft.status}</Text>
+                    </TouchableOpacity>
+                  </>
+                )}
+              </View>
             )}
-            {(farmer.gapHistory || []).map((item, index) => {
-              const isCurrent = index === 0 && farmer.gap === 'passed';
+            {farmer.ics?.followUp && (
+              <View style={[n.renewBox, n.expiredBox]}>
+                <Text style={[n.renewTitle, { color: '#991b1b' }]}>⚠️ ต้องแก้ไข · นัดตรวจซ้ำ</Text>
+                <Text style={n.renewText}>{farmer.ics.followUp}</Text>
+                <Text style={n.renewNote}>ยังเป็นสมาชิกกลุ่มได้ตามปกติ ระหว่างแก้ไขตามคำแนะนำของ ICS</Text>
+              </View>
+            )}
+            {!farmer.ics && (
+              <Text style={n.renewText}>ยังไม่มีรายงานตรวจภายในประจำปี · ผู้จัดการ ICS จะมอบหมายผู้ตรวจจากหมู่บ้านอื่นลงตรวจ</Text>
+            )}
+            {(farmer.icsHistory || []).map((item, index) => {
+              const full = item.passed >= item.total;
               return (
-                <View key={item.certNo} style={[n.historyItem, isCurrent && n.historyItemCurrent]}>
+                <View key={item.at} style={[n.historyItem, index === 0 && full && n.historyItemCurrent]}>
                   <View style={n.historyHead}>
-                    <Text style={n.historyRound}>รอบที่ {item.round}</Text>
-                    <View style={[n.historyChip, { backgroundColor: isCurrent ? '#dcfce7' : '#e9eef0' }]}>
-                      <Text style={[n.historyChipText, { color: isCurrent ? '#166534' : '#475569' }]}>
-                        {isCurrent ? '✓ ใช้งานอยู่' : '✓ ผ่าน · ครบอายุแล้ว'}
+                    <Text style={n.historyRound}>{formatThaiDate(item.at)}</Text>
+                    <View style={[n.historyChip, { backgroundColor: full ? '#dcfce7' : '#ffedd5' }]}>
+                      <Text style={[n.historyChipText, { color: full ? '#166534' : '#9a3412' }]}>
+                        ผ่าน {item.passed}/{item.total} ข้อ
                       </Text>
                     </View>
                   </View>
-                  <Text style={n.historyPeriod}>{formatYearMonth(item.from)} – {formatYearMonth(item.until)}</Text>
-                  <Text style={n.historyCert}>เลขที่ใบรับรอง {item.certNo} (ตัวอย่าง)</Text>
+                  {item.note ? <Text style={n.historyCert}>{item.note}</Text> : null}
                 </View>
               );
             })}
-            {(farmer.gapHistory || []).length === 0 && (
-              <Text style={n.renewText}>ยังไม่เคยได้รับการรับรอง GAP</Text>
-            )}
+            <Text style={n.historyCert}>ผลตรวจภายในของกลุ่ม ไม่ใช่ใบรับรอง · ใบรับรองเกษตรอินทรีย์ออกโดยหน่วยรับรอง (CB)</Text>
           </View>
         )}
 
         {expanded && (
           <View style={n.detailBox}>
-            {farmer.gap === 'passed' && farmer.gapUntil && (
-              <Text style={n.detailGap}>✓ มาตรฐาน GAP ใช้ได้ถึง {formatYearMonth(farmer.gapUntil)}</Text>
-            )}
             {farmer.lots.map((lot) => (
               <View key={lot.lot} style={n.detailLot}>
                 <Text style={n.detailTitle}>{lot.crop}</Text>
@@ -386,19 +423,12 @@ export default function FarmerNetworkScreen({ user }) {
         {mode === 'outsider' && (
           pendingIds.has(farmer.id) ? (
             <View style={[n.inviteBtn, n.inviteBtnWaiting]}>
-              <Text style={n.inviteWaitingText}>ส่งคำเชิญแล้ว · รอตอบรับ</Text>
+              <Text style={n.inviteWaitingText}>ยื่นใบสมัครแล้ว · ดูความคืบหน้าในแท็บใบสมัคร</Text>
             </View>
-          ) : canInvite(farmer) ? (
-            <TouchableOpacity
-              style={n.inviteBtn}
-              onPress={() => run(() => sendInvite(state, user, farmer.id))}
-            >
-              <Text style={n.inviteText}>✉️ เชิญเข้ากลุ่ม</Text>
-            </TouchableOpacity>
           ) : (
-            <View style={[n.inviteBtn, n.inviteBtnDisabled]}>
-              <Text style={n.inviteDisabledText}>เชิญได้เมื่อผ่านมาตรฐาน GAP</Text>
-            </View>
+            <TouchableOpacity style={n.inviteBtn} onPress={() => setApplyFor(farmer)}>
+              <Text style={n.inviteText}>📝 กรอกใบสมัครเข้ากลุ่ม</Text>
+            </TouchableOpacity>
           )
         )}
       </View>
@@ -419,11 +449,12 @@ export default function FarmerNetworkScreen({ user }) {
         </Text>
         <View style={n.statRow}>
           <View style={n.stat}><Text style={n.statNum}>{group.memberCount}</Text><Text style={n.statLabel}>สมาชิก</Text></View>
-          <View style={n.stat}><Text style={n.statNum}>{group.gapPassed}</Text><Text style={n.statLabel}>ผ่าน GAP</Text></View>
+          <View style={n.stat}><Text style={n.statNum}>{group.organicCount}</Text><Text style={n.statLabel}>อินทรีย์ (O)</Text></View>
+          <View style={n.stat}><Text style={n.statNum}>{group.conversionCount}</Text><Text style={n.statLabel}>ปรับเปลี่ยน (T)</Text></View>
           <View style={n.stat}><Text style={n.statNum}>{group.totalRai}</Text><Text style={n.statLabel}>ไร่รวม</Text></View>
         </View>
         {POOLS.map((item) => {
-          const summary = summarizePool(state.memberIds, item);
+          const summary = summarizePool(state, item);
           const barColor = POOL_BAR_COLORS[item.key] || POOL_BAR_COLORS.rice;
           return (
             <View key={item.key} style={n.quotaBlock}>
@@ -448,8 +479,8 @@ export default function FarmerNetworkScreen({ user }) {
         {[
           { key: 'members', label: `สมาชิก (${members.length})` },
           { key: 'pool', label: 'กองกลาง' },
-          { key: 'find', label: 'ค้นหา/เชิญ' },
-          { key: 'invites', label: `คำเชิญ${pendingCount ? ` (${pendingCount})` : ''}` },
+          { key: 'find', label: 'ค้นหา/สมัคร' },
+          { key: 'invites', label: `ใบสมัคร${pendingCount ? ` (${pendingCount})` : ''}` },
         ].map((item) => (
           <TouchableOpacity key={item.key} style={[n.tab, tab === item.key && n.tabActive]} onPress={() => setTab(item.key)}>
             <Text style={[n.tabText, tab === item.key && n.tabTextActive]}>{item.label}</Text>
@@ -464,6 +495,32 @@ export default function FarmerNetworkScreen({ user }) {
               ? 'เจ้าหน้าที่นำสมาชิกออกจากกลุ่มได้ ข้อมูลที่แสดงเป็นข้อมูลการเกษตรที่เปิดเผยได้เท่านั้น'
               : 'แสดงเฉพาะข้อมูลการเกษตรที่เปิดเผยได้ · การนำสมาชิกออกทำได้โดยเจ้าหน้าที่เท่านั้น'}
           </Text>
+          <View style={n.nameRow}>
+            <VerifiedTick />
+            <Text style={[n.note, n.nameShrink]}>= สถานะ O อินทรีย์ (CB อนุมัติแล้ว) · T1–T3 = ระยะปรับเปลี่ยน · C = ทั่วไป</Text>
+          </View>
+          {isOfficer && (
+            <TouchableOpacity style={n.historyBtn} onPress={() => setShowAfl(!showAfl)}>
+              <Text style={n.historyBtnText}>{showAfl ? '▲ ซ่อนตาราง AFL' : '📑 ตาราง AFL (Approved Farmer List) สำหรับส่ง CB'}</Text>
+            </TouchableOpacity>
+          )}
+          {isOfficer && showAfl && (
+            <View style={n.card}>
+              <Text style={n.name}>ตาราง AFL · {HOME_GROUP.name}</Text>
+              <Text style={n.note}>สถานะกำหนดโดยคณะกรรมการพิจารณาสถานะ · ส่งพร้อม OMP ยอดซื้อขาย และสรุปผลตรวจภายในให้ CB (CERES)</Text>
+              {buildAfl(state).map((row) => (
+                <View key={row.memberCode + row.name} style={n.aflRow}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={n.shareName} numberOfLines={1}>{row.memberCode} · {row.name}</Text>
+                    <Text style={n.lotText} numberOfLines={1}>{row.village} · {row.rai} ไร่ · {row.crops} · ICS {row.icsResult}</Text>
+                  </View>
+                  <View style={[n.badge, { backgroundColor: row.status ? MEMBER_STATUS[row.status].bg : '#e9eef0' }]}>
+                    <Text style={[n.badgeText, { color: row.status ? MEMBER_STATUS[row.status].fg : '#475569' }]}>{row.status || 'รอ'}</Text>
+                  </View>
+                </View>
+              ))}
+            </View>
+          )}
           {members.map((farmer) => renderFarmerCard(farmer, 'member'))}
         </>
       )}
@@ -485,11 +542,15 @@ export default function FarmerNetworkScreen({ user }) {
             </Text>
             <View style={n.quotaTrack}><View style={[n.quotaFill, { width: `${poolSummary.progressPct}%` }]} /></View>
             <Text style={n.note}>สัดส่วนคิดจากน้ำหนักที่แต่ละคนส่งเข้ากอง (ไม่แยกเกรด)</Text>
+            <View style={n.splitBox}>
+              <Text style={n.splitText}>🌿 อินทรีย์ (สถานะ O): {formatKg(poolSummary.organicKg)} กก. · ขายเป็นอินทรีย์ได้</Text>
+              <Text style={n.splitTextMuted}>⏳ ระยะปรับเปลี่ยน / ทั่วไป: {formatKg(poolSummary.otherKg)} กก. · ขายเป็นอินทรีย์ไม่ได้ ต้องแยกกองและแยกป้าย</Text>
+            </View>
             {poolSummary.rows.length === 0 && <Text style={n.empty}>ยังไม่มีสมาชิกส่ง{pool.crop}เข้ากอง</Text>}
             {poolSummary.rows.map((row) => (
               <View key={row.id} style={n.shareRow}>
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={n.shareName} numberOfLines={1}>{row.name}{row.id === user?.id ? ' (คุณ)' : ''}</Text>
+                  <Text style={n.shareName} numberOfLines={1}>{row.name}{row.id === user?.id ? ' (คุณ)' : ''} · {row.status || 'รอสถานะ'}</Text>
                   <View style={n.shareTrack}><View style={[n.shareFill, { width: `${row.share * 100}%` }]} /></View>
                 </View>
                 <Text style={n.shareKg}>{formatKg(row.kg)} กก.</Text>
@@ -612,15 +673,26 @@ export default function FarmerNetworkScreen({ user }) {
             onChangeText={setQuery}
           />
           <View style={n.reachBox}>
-            <Text style={n.reachTitle}>🤝 ชวนได้ทุกพื้นที่ ไม่จำกัดตำบล</Text>
+            <Text style={n.reachTitle}>🤝 สมัครได้ทุกพื้นที่ ไม่จำกัดตำบลหรือจังหวัด</Text>
             <Text style={n.reachText}>
-              แปลงอยู่ อำเภอหรือจังหวัดไหนก็เข้ากลุ่มได้ ขอแค่ผ่าน GAP · ผลผลิตยิ่งรวมมาก กองกลางยิ่งใหญ่ ต่อรองราคาได้มากขึ้น
+              ขั้นตอน 5 ขั้น: ① ยื่นใบสมัคร + เอกสาร → ② ลงตรวจแปลงและประเมินความเสี่ยง → ③ กรรมการอนุมัติ + ค่าสมัคร/ค่าหุ้น → ④ เซ็นสัญญาการผลิต + รหัสสมาชิก → ⑤ อบรม · ผลผลิตยิ่งรวมมาก กองกลางยิ่งใหญ่ ต่อรองราคาได้มากขึ้น
             </Text>
           </View>
-          <View style={n.nameRow}>
-            <VerifiedTick />
-            <Text style={[n.note, n.nameShrink]}>= ผ่านมาตรฐาน GAP แล้ว · ส่งคำเชิญได้เฉพาะคนที่มีเครื่องหมายนี้</Text>
-          </View>
+          {applyFor ? (
+            <ApplicationForm
+              key={applyFor === 'new' ? 'new' : applyFor.id}
+              state={state}
+              user={user}
+              prefill={applyFor === 'new' ? null : applyFor}
+              run={run}
+              onCancel={() => setApplyFor(null)}
+              onDone={() => { setApplyFor(null); setTab('invites'); }}
+            />
+          ) : (
+            <TouchableOpacity style={n.inviteBtn} onPress={() => setApplyFor('new')}>
+              <Text style={n.inviteText}>📝 กรอกใบสมัครให้ผู้สมัครรายใหม่ (ไม่มีในรายชื่อ)</Text>
+            </TouchableOpacity>
+          )}
           {outsiders.length === 0
             ? <Text style={n.empty}>ไม่พบเกษตรกรที่ตรงกับคำค้นหา</Text>
             : outsiders.map((farmer) => renderFarmerCard(farmer, 'outsider'))}
@@ -629,46 +701,31 @@ export default function FarmerNetworkScreen({ user }) {
 
       {tab === 'invites' && (
         <>
-          {state.invites.length === 0 && <Text style={n.empty}>ยังไม่มีคำเชิญ ไปที่แท็บ "ค้นหา/เชิญ" เพื่อเชิญเกษตรกร</Text>}
-          {state.invites.map((invite) => {
-            const target = getFarmer(invite.toId);
-            const status = INVITE_STATUS[invite.status];
-            return (
-              <View key={invite.id} style={n.card}>
-                <View style={n.nameRow}>
-                  <Text style={[n.name, n.nameShrink]} numberOfLines={1}>{target?.name || invite.toId}</Text>
-                  {target?.gap === 'passed' && <VerifiedTick />}
+          {isOfficer && (
+            <View style={n.boardRow}>
+              {[1, 2, 3, 4, 5].map((step) => (
+                <View key={step} style={n.boardCell}>
+                  <Text style={n.boardNum}>{openApps.filter((app) => app.current === step).length}</Text>
+                  <Text style={n.boardLabel}>ขั้น {step}</Text>
                 </View>
-                <Text style={n.sub}>📍 {target?.area || '-'}</Text>
-                <Text style={n.sub}>เชิญโดย {invite.fromName} · {new Date(invite.createdAt).toLocaleDateString('th-TH')}</Text>
-                <Text style={[n.inviteStatus, { color: status.fg }]}>{status.label}</Text>
-                {invite.status === 'pending' && (
-                  <>
-                    <Text style={n.simLabel}>ต้นแบบ: จำลองคำตอบของอีกฝ่าย</Text>
-                    <View style={n.simRow}>
-                      <TouchableOpacity style={[n.simBtn, n.simAccept]} onPress={() => run(() => simulateInviteResponse(state, invite.id, true))}>
-                        <Text style={n.simAcceptText}>ตอบรับ</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity style={n.simBtn} onPress={() => run(() => simulateInviteResponse(state, invite.id, false))}>
-                        <Text style={n.simText}>ปฏิเสธ</Text>
-                      </TouchableOpacity>
-                      {invite.fromId === user?.id && (
-                        <TouchableOpacity style={n.simBtn} onPress={() => run(() => cancelInvite(state, invite.id))}>
-                          <Text style={n.simText}>ยกเลิกคำเชิญ</Text>
-                        </TouchableOpacity>
-                      )}
-                    </View>
-                  </>
-                )}
-              </View>
-            );
-          })}
+              ))}
+            </View>
+          )}
+          <Text style={n.note}>
+            {isOfficer
+              ? 'งานในแอป: ตรวจเอกสาร ลงตรวจแปลง · งานนอกแอป (ประชุม ลงนาม รับเงิน เซ็นสัญญา อบรม): ทำแล้วมาติ๊กพร้อมวันที่และรูปหลักฐาน'
+              : 'ติดตามใบสมัครที่คุณยื่นหรือกรอกแทน · เจ้าหน้าที่ของกลุ่มเป็นผู้ดำเนินการแต่ละขั้น'}
+          </Text>
+          {visibleApps.length === 0 && <Text style={n.empty}>ยังไม่มีใบสมัคร ไปที่แท็บ "ค้นหา/สมัคร" เพื่อกรอกใบสมัคร</Text>}
+          {visibleApps.map((app) => (
+            <ApplicationCard key={app.id} app={app} state={state} user={user} run={run} />
+          ))}
         </>
       )}
 
       <TouchableOpacity
         style={n.resetBtn}
-        onPress={() => confirmAction('รีเซ็ตข้อมูลตัวอย่าง', 'คืนสมาชิกและล้างคำเชิญทั้งหมดในต้นแบบนี้', () => run(resetNetworkState))}
+        onPress={() => confirmAction('รีเซ็ตข้อมูลตัวอย่าง', 'คืนสมาชิก สถานะ และล้างใบสมัครทั้งหมดในต้นแบบนี้', () => run(resetNetworkState))}
       >
         <Text style={n.resetText}>↺ รีเซ็ตข้อมูลตัวอย่าง</Text>
       </TouchableOpacity>
@@ -726,10 +783,20 @@ const n = StyleSheet.create({
   historyBtnText: { fontSize: 17, fontWeight: '800', color: '#8a5a00' },
   renewBox: { backgroundColor: '#fff7ed', borderRadius: 16, padding: 14, gap: 4, borderWidth: 1.5, borderColor: '#fed7aa' },
   expiredBox: { backgroundColor: '#fef2f2', borderColor: '#fecaca' },
+  statusEditor: { backgroundColor: '#f5f9ff', borderRadius: 16, padding: 12, gap: 8, borderWidth: 1, borderColor: '#cfe0f5' },
+  checkLine: { fontSize: 15, color: '#1d2a22', fontWeight: '600' },
+  aflRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: '#eef2ef' },
+  splitBox: { backgroundColor: '#f1f6f0', borderRadius: 12, padding: 10, gap: 3 },
+  splitText: { fontSize: 13, fontWeight: '700', color: '#166534' },
+  splitTextMuted: { fontSize: 13, color: '#7a5b14' },
+  boardRow: { flexDirection: 'row', gap: 6 },
+  boardCell: { flex: 1, backgroundColor: '#ffffff', borderRadius: 14, paddingVertical: 8, alignItems: 'center', borderWidth: 1.5, borderColor: '#e3ebe4' },
+  boardNum: { fontSize: 20, fontWeight: '800', color: '#1f8a4c' },
+  boardLabel: { fontSize: 11, color: '#5b6b61' },
+  convDoneBox: { backgroundColor: '#f0fbf3', borderColor: '#9fd8b0' },
   renewTitle: { fontSize: 18, fontWeight: '800', color: '#9a3412' },
   renewText: { fontSize: 16, color: '#3f4f46' },
   renewNote: { fontSize: 15, fontWeight: '700', color: '#166534', marginTop: 4 },
-  creditSummary: { fontSize: 16, fontWeight: '700', color: '#8a5a00' },
   historyItem: { backgroundColor: '#f8faf9', borderRadius: 16, padding: 14, gap: 4, borderWidth: 1.5, borderColor: '#e3ebe4' },
   historyItemCurrent: { backgroundColor: '#f0fbf3', borderColor: '#9fd8b0' },
   historyHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
@@ -738,7 +805,6 @@ const n = StyleSheet.create({
   historyChipText: { fontSize: 13, fontWeight: '800' },
   historyPeriod: { fontSize: 18, fontWeight: '700', color: '#1d2a22' },
   historyCert: { fontSize: 14, color: '#64748b' },
-  detailGap: { fontSize: 17, fontWeight: '800', color: '#166534' },
   detailLot: { backgroundColor: '#f1f6f0', borderRadius: 16, padding: 14, gap: 6 },
   detailTitle: { fontSize: 20, fontWeight: '800', color: '#1d2a22' },
   detailSeason: { fontSize: 16, color: '#3f4f46', marginBottom: 4 },
@@ -756,8 +822,6 @@ const n = StyleSheet.create({
   inviteText: { color: '#ffffff', fontWeight: '800', fontSize: 15 },
   inviteBtnWaiting: { backgroundColor: '#fef3c7' },
   inviteWaitingText: { color: '#92400e', fontWeight: '700', fontSize: 14 },
-  inviteBtnDisabled: { backgroundColor: '#eaf2ea' },
-  inviteDisabledText: { color: '#6b7280', fontWeight: '700', fontSize: 14 },
   inviteStatus: { fontSize: 14, fontWeight: '800' },
   simLabel: { fontSize: 12, color: '#9a3412', marginTop: 4 },
   simRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

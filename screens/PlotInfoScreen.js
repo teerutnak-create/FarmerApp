@@ -12,15 +12,13 @@ import ReadAloudLabel from '../components/ReadAloudLabel';
 import { notify } from '../utils/notify';
 import { hasSelectionOrVoice } from '../utils/hasSelectionOrVoice';
 import { PLOTS } from '../data/options';
+import { RULES_NUMBERS } from '../data/icsRules';
 import {
   SOILS,
   CHEM_HISTORY,
   FACILITIES,
   STANDARDS,
-  CERT_STANDARDS,
 } from '../data/profile';
-
-const DAY = 24 * 3600 * 1000;
 
 export default function PlotInfoScreen({ onSave, onClose }) {
   const [plot, setPlot] = useState(null);
@@ -29,7 +27,6 @@ export default function PlotInfoScreen({ onSave, onClose }) {
   const [chem, setChem] = useState(null);
   const [facilities, setFacilities] = useState([]);
   const [standards, setStandards] = useState([]);
-  const [months, setMonths] = useState(12);
   const [voiceNotes, setVoiceNotes] = useState({});
   const [activeVoiceField, setActiveVoiceField] = useState(null);
 
@@ -54,8 +51,6 @@ export default function PlotInfoScreen({ onSave, onClose }) {
     />
   );
 
-  const hasCert = standards.some((x) => CERT_STANDARDS.includes(x));
-
   const save = () => {
     if (!hasSelectionOrVoice(plot, voiceNotes.plot)) {
       return Alert.alert('ข้อมูลไม่ครบถ้วน', 'กรุณาเลือกแปลงนาหรือบันทึกข้อความเสียง');
@@ -70,7 +65,7 @@ export default function PlotInfoScreen({ onSave, onClose }) {
       return Alert.alert('ข้อมูลไม่ครบถ้วน', 'กรุณาเลือกสิ่งที่มีในแปลงหรือบันทึกข้อความเสียง');
     }
     if (!hasSelectionOrVoice(standards, voiceNotes.standards)) {
-      return Alert.alert('ข้อมูลไม่ครบถ้วน', 'กรุณาเลือกมาตรฐานรับรองหรือบันทึกข้อความเสียง');
+      return Alert.alert('ข้อมูลไม่ครบถ้วน', 'กรุณาเลือกแนวทางการผลิตหรือบันทึกข้อความเสียง');
     }
 
     const savedPlot = plot || voiceNotes.plot.trim();
@@ -83,9 +78,6 @@ export default function PlotInfoScreen({ onSave, onClose }) {
       standards,
       voiceNotes,
     };
-    if (hasCert) {
-      extra.certExpiry = new Date(Date.now() + months * 30 * DAY).toISOString();
-    }
     extra.summary =
       'ข้อมูลแปลง · ' + savedPlot + ' · ' + rai + ' ไร่' +
       (standards.length > 0 ? ' · ' + standards.join(', ') : '');
@@ -177,6 +169,11 @@ export default function PlotInfoScreen({ onSave, onClose }) {
               <Text style={styles.stepBtnText}>+</Text>
             </TouchableOpacity>
           </View>
+          {rai >= RULES_NUMBERS.smallholderMaxRai && (
+            <Text style={styles.raiWarn}>
+              ⚠️ พื้นที่ {rai} ไร่ เกินเกณฑ์เกษตรกรรายย่อยของกลุ่ม (น้อยกว่า {RULES_NUMBERS.smallholderMaxRai} ไร่) · เจ้าหน้าที่จะพิจารณาเป็นกรณีไปตอนสมัครเข้ากลุ่ม
+            </Text>
+          )}
           {renderVoiceInput('area')}
         </View>
 
@@ -267,14 +264,14 @@ export default function PlotInfoScreen({ onSave, onClose }) {
           {renderVoiceInput('facilities')}
         </View>
 
-        {/* ข้อ 6: มาตรฐานที่มี */}
+        {/* ข้อ 6: แนวทางการผลิต (ไม่ใช่ใบรับรอง — ใบรับรองออกโดยหน่วยรับรองภายนอก) */}
         <View style={styles.card}>
           <ReadAloudLabel
-            text="มาตรฐานรับรอง เลือกมาตรฐานที่แปลงได้รับหรือกำลังดำเนินการได้หลายข้อ"
+            text="แนวทางการผลิตที่ทำอยู่ เลือกได้หลายข้อ"
             textStyle={[styles.cardTitle, { marginBottom: 0 }]}
             containerStyle={styles.cardTitleRow}
           >
-            6. มาตรฐานรับรอง (เลือกได้หลายข้อ)
+            6. แนวทางการผลิตที่ทำอยู่ (เลือกได้หลายข้อ)
           </ReadAloudLabel>
           <View style={styles.chipGroup}>
             {STANDARDS.map((x) => {
@@ -295,39 +292,9 @@ export default function PlotInfoScreen({ onSave, onClose }) {
           </View>
           {renderVoiceInput('standards')}
 
-          {hasCert && (
-            <View style={styles.certExpiryBox}>
-              <ReadAloudLabel
-                text="ใบรับรองหมดอายุในอีกกี่เดือน ระบุระยะเวลาที่เหลือก่อนใบรับรองหมดอายุ"
-                textStyle={[styles.cardTitle, { marginBottom: 0 }]}
-                containerStyle={styles.cardTitleRow}
-              >
-                ใบรับรองหมดอายุในอีก (เดือน)
-              </ReadAloudLabel>
-              <View style={styles.stepperContainer}>
-                <TouchableOpacity
-                  style={styles.stepBtn}
-                  onPress={() => setMonths(Math.max(1, months - 1))}
-                  activeOpacity={0.7}
-                >
-                  <Text style={styles.stepBtnText}>−</Text>
-                </TouchableOpacity>
-
-                <View style={styles.stepperValueBox}>
-                  <Text style={styles.stepperNumber}>{months}</Text>
-                  <Text style={styles.stepperUnit}>เดือน</Text>
-                </View>
-
-                <TouchableOpacity
-                  style={styles.stepBtn}
-                  onPress={() => setMonths(months + 1)}
-                  activeOpacity={0.7}
-                >
-                  <Text style={styles.stepBtnText}>+</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          )}
+          <Text style={styles.icsHint}>
+            ข้อมูลนี้ช่วยให้เจ้าหน้าที่ ICS เตรียมลงตรวจ · ผลว่าเป็นอินทรีย์หรือไม่ ตัดสินโดยการตรวจของ ICS และหน่วยรับรอง (CB)
+          </Text>
         </View>
 
         {/* ปุ่มบันทึกข้อมูล */}
@@ -464,11 +431,12 @@ const styles = StyleSheet.create({
     color: '#16a34a',
     fontWeight: '600',
   },
-  certExpiryBox: {
-    marginTop: 16,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: '#e2e8f0',
+  raiWarn: { fontSize: 13, color: '#b45309', fontWeight: '600', marginTop: 8, lineHeight: 20 },
+  icsHint: {
+    fontSize: 14,
+    color: '#52645a',
+    marginTop: 10,
+    lineHeight: 21,
   },
 
   // ปุ่มบันทึกใหญ่

@@ -17,6 +17,8 @@ import { toggleThemeMode, useThemeMode } from '../components/ui/theme';
 import SearchResults from '../components/ui/SearchResults';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { USERS } from '../data/users';
+import { ICS_RULES, MEMBER_STATUS, STORAGE_CHECKS } from '../data/icsRules';
+import { buildAfl, findFarmer, loadNetworkState, massBalance } from '../services/farmerNetworkService';
 import * as ImagePicker from 'expo-image-picker';
 import DailyLogScreen from './DailyLogScreen';
 import FarmerNetworkScreen from './FarmerNetworkScreen';
@@ -65,33 +67,30 @@ const DEMO_FARMER_IDS = new Set([
 
 const isDemoFarmer = (farmer) => Boolean(farmer?.isDemo || DEMO_FARMER_IDS.has(farmer?.id));
 
-// 🟢 เกณฑ์ GAP 5 หมวด และผลตรวจตัวอย่างของเกษตรกรแต่ละราย (ข้อมูลจำลองให้เห็นสถานะที่ต่างกัน)
-const GAP_TEMPLATE = [
-  { id: 1, title: '1. แหล่งน้ำสะอาด ไร้สารปนเปื้อน' },
-  { id: 2, title: '2. พื้นที่ปลูกไม่มีประวัติสารพิษตกค้าง' },
-  { id: 3, title: '3. วัตถุอันตรายจัดเก็บมิดชิด' },
-  { id: 4, title: '4. จัดการคุณภาพก่อนการเก็บเกี่ยว' },
-  { id: 5, title: '5. ภาชนะบรรจุและสถานที่พักสะอาด' },
-];
+// 🟢 เกณฑ์ตรวจภายใน (ICS) 10 ข้อ และผลตรวจตัวอย่างของเกษตรกรแต่ละราย (ข้อมูลจำลองให้เห็นสถานะที่ต่างกัน)
+// ผลในหน้านี้คือผลตรวจภายในของกลุ่ม ใช้เตรียมข้อมูลส่งต่อหน่วยรับรองภายนอก (CB) ไม่ใช่ใบรับรอง
+const ICS_TEMPLATE = ICS_RULES;
 
-const GAP_MOCK_RESULTS = {
-  // ผ่านครบ 5 หมวด
-  f001: { inspectedAt: '2026-11-28', passed: [1, 2, 3, 4, 5], notes: {} },
-  f002: { inspectedAt: '2026-11-25', passed: [1, 2, 3, 4, 5], notes: {} },
-  // ขาด 1 หมวด
+const ICS_MOCK_RESULTS = {
+  // ผ่านครบ 10 ข้อ
+  f001: { inspectedAt: '2026-11-28', passed: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], notes: {} },
+  f002: { inspectedAt: '2026-11-25', passed: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], notes: {} },
+  // ขาด 1 ข้อ
   f003: {
     inspectedAt: '2026-12-02',
-    passed: [1, 2, 4, 5],
-    notes: { 3: 'เก็บขวดสารเคมีไว้ใต้ถุนบ้านรวมกับกระสอบเมล็ดพันธุ์ ยังไม่มีตู้ล็อกแยก นัดตรวจซ้ำ' },
+    passed: [2, 3, 4, 5, 6, 7, 8, 9, 10],
+    notes: { 1: 'พบขวดสารเคมีเก็บใต้ถุนบ้านรวมกับกระสอบเมล็ดพันธุ์ ต้องนำออกจากพื้นที่ นัดตรวจซ้ำ' },
   },
   // ตรวจไปบางส่วน
   'FRM-TESTER-01': {
     inspectedAt: '2026-12-09',
-    passed: [1, 5],
+    passed: [1, 2, 3, 6, 7],
     notes: {
-      2: 'รอผลวิเคราะห์ดินจากสถานีพัฒนาที่ดินศรีสะเกษ',
-      3: 'ยังไม่ได้ลงตรวจโรงเก็บ',
-      4: 'นัดตรวจอีกครั้งช่วงเก็บเกี่ยว',
+      4: 'ทำน้ำหมักสูตรเองแต่ยังไม่ได้แจ้ง ICS ให้ส่งสูตรมาขออนุญาตก่อนใช้',
+      5: 'ยังไม่มีแนวกันชนด้านทิศเหนือที่ติดแปลงข้าวโพดของเพื่อนบ้าน',
+      8: 'ยังไม่ได้แจ้งแปลงที่ 2 นัดลงดูอีกครั้ง',
+      9: 'ยังไม่ได้ลงตรวจโรงเก็บ นัดตรวจช่วงเก็บเกี่ยว',
+      10: 'สมุดบันทึกขาดช่วงเดือน ต.ค.',
     },
   },
 };
@@ -107,8 +106,8 @@ const SAMPLE_FARMER_LOGS = [
 ];
 
 const buildGapItems = (farmerId) => {
-  const mock = GAP_MOCK_RESULTS[farmerId];
-  return GAP_TEMPLATE.map((item) => ({
+  const mock = ICS_MOCK_RESULTS[farmerId];
+  return ICS_TEMPLATE.map((item) => ({
     ...item,
     checked: Boolean(mock?.passed.includes(item.id)),
     note: mock ? mock.notes[item.id] || '' : 'ยังไม่ได้ลงตรวจ',
@@ -118,17 +117,27 @@ const buildGapItems = (farmerId) => {
 const summarizeGap = (items, farmerId) => {
   const passed = items.filter((item) => item.checked).length;
   const total = items.length;
-  const inspectedAt = GAP_MOCK_RESULTS[farmerId]?.inspectedAt || null;
-  if (passed === total) return { passed, total, inspectedAt, label: `GAP ผ่าน ${passed}/${total}`, tone: 'ok' };
-  if (passed === 0) return { passed, total, inspectedAt, label: 'ยังไม่ตรวจ GAP', tone: 'none' };
-  if (total - passed === 1) return { passed, total, inspectedAt, label: `GAP ขาด 1 หมวด`, tone: 'warn' };
-  return { passed, total, inspectedAt, label: `GAP ตรวจแล้ว ${passed}/${total}`, tone: 'warn' };
+  const inspectedAt = ICS_MOCK_RESULTS[farmerId]?.inspectedAt || null;
+  if (passed === total) return { passed, total, inspectedAt, label: `ICS ผ่าน ${passed}/${total}`, tone: 'ok' };
+  if (passed === 0) return { passed, total, inspectedAt, label: 'ยังไม่ตรวจ ICS', tone: 'none' };
+  if (total - passed === 1) return { passed, total, inspectedAt, label: 'ICS ขาด 1 ข้อ', tone: 'warn' };
+  return { passed, total, inspectedAt, label: `ICS ตรวจแล้ว ${passed}/${total}`, tone: 'warn' };
+};
+
+// สถานะในตาราง AFL (คณะกรรมการพิจารณาสถานะกำหนด) สำหรับแสดงในหน้าลงตรวจ · ขายเป็นอินทรีย์ได้เฉพาะ O
+const statusText = (member) => {
+  if (!member?.memberCode) return 'ยังไม่เป็นสมาชิกกลุ่ม · ต้องผ่านการสมัคร 5 ขั้นก่อน';
+  if (!member.status) return `${member.memberCode} · รอคณะกรรมการพิจารณาสถานะ · ขายเป็นอินทรีย์ไม่ได้`;
+  const info = MEMBER_STATUS[member.status];
+  return member.status === 'O'
+    ? `${member.memberCode} · ${info.label} · ขายเป็นอินทรีย์ได้`
+    : `${member.memberCode} · ${info.label} · ยังขายเป็นอินทรีย์ไม่ได้`;
 };
 
 const TESTER_10_DAYS_LOGS = [
   { id: 'tester-log-10', farmerId: 'FRM-TESTER-01', category: 'ACTIVITY', type: 'บันทึกกิจกรรมประจำวัน', date: '20/11/2569', time: '2026-11-20T08:30:00.000Z', plot: 'แปลง A1 (ข้าวหอมมะลิ 105)', activity: 'ตรวจเช็กความชื้นก่อนเก็บเกี่ยว', activityNote: 'เมล็ดข้าวสุกเหลืองสม่ำเสมอเกิน 85% พร้อมเก็บเกี่ยว', input: { notDone: true }, selfMade: { notDone: true }, water: { source: 'ระบายน้ำออกแห้งสนิทแล้ว' }, worker: 'แรงงานในครัวเรือน (2 คน)', moisture: 14.5, summary: 'ตรวจเช็กความชื้นก่อนเก็บเกี่ยว (14.5%)' },
   { id: 'tester-log-09', farmerId: 'FRM-TESTER-01', category: 'ACTIVITY', type: 'บันทึกกิจกรรมประจำวัน', date: '19/11/2569', time: '2026-11-19T08:15:00.000Z', plot: 'แปลง A1 (ข้าวหอมมะลิ 105)', activity: 'ตรวจแปลงและสุ่มตรวจโรคพืชด้วย AI', activityNote: 'ไม่พบอาการโรคไหม้และใบจุด ต้นข้าวสมบูรณ์', input: { notDone: true }, selfMade: { notDone: true }, water: { source: 'แปลงแห้งพร้อมเกี่ยว' }, worker: 'แรงงานในครัวเรือน (1 คน)', moisture: 15.2, summary: 'สุ่มตรวจโรคพืชด้วย AI ไม่พบโรค' },
-  { id: 'tester-log-08', farmerId: 'FRM-TESTER-01', category: 'ACTIVITY', type: 'บันทึกกิจกรรมประจำวัน', date: '18/11/2569', time: '2026-11-18T09:00:00.000Z', plot: 'แปลง A1 (ข้าวหอมมะลิ 105)', activity: 'จัดเตรียมลานตากและกระสอบสะอาด', activityNote: 'ทำความสะอาดผ้าใบและภาชนะบรรจุตาม GAP หมวด 5', input: { notDone: true }, selfMade: { notDone: true }, water: { notDone: true }, worker: 'แรงงานในครัวเรือน (2 คน)', moisture: 16.0, summary: 'ทำความสะอาดลานตากและภาชนะบรรจุ' },
+  { id: 'tester-log-08', farmerId: 'FRM-TESTER-01', category: 'ACTIVITY', type: 'บันทึกกิจกรรมประจำวัน', date: '18/11/2569', time: '2026-11-18T09:00:00.000Z', plot: 'แปลง A1 (ข้าวหอมมะลิ 105)', activity: 'จัดเตรียมลานตากและกระสอบสะอาด', activityNote: 'ทำความสะอาดผ้าใบและภาชนะบรรจุ แยกจากผลผลิตทั่วไปตามกฎ ICS ข้อ 9', input: { notDone: true }, selfMade: { notDone: true }, water: { notDone: true }, worker: 'แรงงานในครัวเรือน (2 คน)', moisture: 16.0, summary: 'ทำความสะอาดลานตากและภาชนะบรรจุ' },
   { id: 'tester-log-07', farmerId: 'FRM-TESTER-01', category: 'ACTIVITY', type: 'บันทึกกิจกรรมประจำวัน', date: '17/11/2569', time: '2026-11-17T07:45:00.000Z', plot: 'แปลง A1 (ข้าวหอมมะลิ 105)', activity: 'ระบายน้ำออกจากแปลงก่อนเกี่ยว', activityNote: 'เปิดคันนาระบายน้ำออกเพื่อให้พื้นดินแห้ง', input: { notDone: true }, selfMade: { notDone: true }, water: { source: 'ระบายน้ำลงคลองไส้ไก่' }, worker: 'แรงงานในครัวเรือน (1 คน)', moisture: 22.4, summary: 'ระบายน้ำออกจากแปลงก่อนเก็บเกี่ยว' },
   { id: 'tester-log-06', farmerId: 'FRM-TESTER-01', category: 'ACTIVITY', type: 'บันทึกกิจกรรมประจำวัน', date: '16/11/2569', time: '2026-11-16T08:00:00.000Z', plot: 'แปลง A1 (ข้าวหอมมะลิ 105)', activity: 'ถอนวัชพืชและข้าวปนรอบคันนา', activityNote: 'กำจัดหญ้าข้าวนกและตัดข้าวพันธุ์ปน', input: { notDone: true }, selfMade: { notDone: true }, water: { source: 'น้ำในแปลงระดับต่ำ' }, worker: 'แรงงานในครัวเรือน (3 คน)', moisture: 48.0, summary: 'ถอนวัชพืชและข้าวพันธุ์ปน' },
   { id: 'tester-log-05', farmerId: 'FRM-TESTER-01', category: 'ACTIVITY', type: 'บันทึกกิจกรรมประจำวัน', date: '15/11/2569', time: '2026-11-15T07:30:00.000Z', plot: 'แปลง A1 (ข้าวหอมมะลิ 105)', activity: 'ฉีดพ่นน้ำหมักชีวภาพบำรุงรวง', activityNote: 'ฉีดพ่นช่วงเช้าตอนแดดอ่อน ช่วยให้เมล็ดเต่ง', input: { notDone: true }, selfMade: { formula: 'น้ำหมักหน่อกล้วย + ฮอร์โมนไข่' }, water: { source: 'สระน้ำในไร่นา' }, worker: 'แรงงานในครัวเรือน (1 คน)', moisture: 62.5, summary: 'ฉีดพ่นน้ำหมักชีวภาพบำรุงรวง' },
@@ -157,8 +166,8 @@ const AUDIT_MODULES = [
   {
     key: 'gap',
     icon: '📋',
-    title: 'ประเมินมาตรฐาน GAP',
-    subtitle: 'ตรวจเช็ก 5 หมวดมาตรฐาน & ออกรหัสล็อต QR ผลตรวจภายใน',
+    title: 'ตรวจภายใน (ICS)',
+    subtitle: 'ตรวจตามกฎ 10 ข้อ · ติดตามระยะปรับเปลี่ยน · ออกเลขล็อต QR ผลตรวจภายใน',
     badgeBg: '#e0f2fe',
     accent: '#0369a1',
   },
@@ -420,13 +429,46 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
   const [sensorData, setSensorData] = useState({ moisture: '--', temp: '--', sunlight: '--', rain: '--' });
   const [sensorLoading, setSensorLoading] = useState(false);
 
-  // GAP Checklist
-  // GAP Checklist แยกตามเกษตรกรแต่ละราย (เริ่มจากผลตรวจตัวอย่าง แล้วเจ้าหน้าที่ปรับได้)
+  // ICS Checklist
+  // ICS Checklist แยกตามเกษตรกรแต่ละราย (เริ่มจากผลตรวจตัวอย่าง แล้วเจ้าหน้าที่ปรับได้)
   const [gapByFarmer, setGapByFarmer] = useState({});
   const gapItemsFor = (farmerId) => gapByFarmer[farmerId] || buildGapItems(farmerId);
   const gapItems = gapItemsFor(selectedFarmer?.id);
 
   const [lotId, setLotId] = useState('');
+
+  // ข้อมูลสมาชิกจากระบบเครือข่าย (รหัสสมาชิก หมู่บ้าน สถานะ AFL) · โหลดใหม่ทุกครั้งที่เปลี่ยนรายที่ตรวจ
+  const [netState, setNetState] = useState(null);
+  useEffect(() => {
+    let active = true;
+    loadNetworkState().then((loaded) => { if (active) setNetState(loaded); }).catch(() => {});
+    return () => { active = false; };
+  }, [selectedFarmer?.id]);
+  const memberOf = (farmerId) => findFarmer(netState, farmerId);
+  const selectedMember = memberOf(selectedFarmer?.id);
+  // กฎตรวจข้ามหมู่บ้าน: ห้ามตรวจแปลงในหมู่บ้านของตัวเองหรือแปลงของตัวเอง (ผลประโยชน์ทับซ้อน)
+  // หน้าล็อกอินส่งมาแค่ id/ชื่อ/บทบาท จึงดึงหมู่บ้านของผู้ตรวจจากรายชื่อผู้ใช้
+  const officerVillage = user?.village || USERS.find((u) => u.id === user?.id)?.village || '';
+  const conflictReason = (() => {
+    if (!selectedFarmer) return '';
+    if (selectedFarmer.id === user?.id) return 'ห้ามตรวจแปลงของตัวเอง';
+    if (officerVillage && selectedMember?.village && officerVillage === selectedMember.village) {
+      return `ผู้ตรวจอยู่${officerVillage}เดียวกับเกษตรกร · ต้องให้ผู้ตรวจจากหมู่บ้านอื่นลงตรวจ`;
+    }
+    return '';
+  })();
+  // ตรวจยุ้งฉางและบ้านพัก (แยกจากการตรวจแปลง)
+  const [storageByFarmer, setStorageByFarmer] = useState({});
+  const storageFor = (farmerId) => storageByFarmer[farmerId] || {};
+  const toggleStorage = (checkId) => {
+    const farmerId = selectedFarmer?.id;
+    if (!farmerId) return;
+    setLotId('');
+    setStorageByFarmer((current) => ({ ...current, [farmerId]: { ...storageFor(farmerId), [checkId]: !storageFor(farmerId)[checkId] } }));
+  };
+  const storagePassed = STORAGE_CHECKS.filter((item) => storageFor(selectedFarmer?.id)[item.id]).length;
+  const balanceRows = massBalance(selectedMember) || [];
+  const balanceOk = balanceRows.every((row) => row.ok);
 
   // 🟢 ส่งออกรายงานสรุป (A4) — เว็บเปิดหน้าพิมพ์/บันทึกเป็น PDF, มือถือสร้างไฟล์ PDF แล้วแชร์
   const handleExportPDF = async () => {
@@ -437,7 +479,9 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
         groupName: 'กลุ่มวิสาหกิจชุมชน ต.ผักไหม อ.ห้วยทับทัน จ.ศรีสะเกษ',
         farmers,
         logs: effectiveLogs,
-        gapFor: (farmerId) => summarizeGap(gapItemsFor(farmerId), farmerId),
+        gapFor: (farmerId) => ({ ...summarizeGap(gapItemsFor(farmerId), farmerId), conversion: statusText(memberOf(farmerId)) }),
+        afl: netState ? buildAfl(netState) : [],
+        sales: netState?.sales || [],
       });
     } catch (error) {
       Alert.alert('ออก PDF ไม่สำเร็จ', error?.message || 'ลองใหม่อีกครั้ง');
@@ -846,7 +890,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
     { key: 'sync', icon: '🔄', label: 'ซิงก์ข้อมูล', keywords: 'รีเฟรช อัปเดต', onPress: refreshOfficerData },
     { key: 'map', icon: '🗺️', label: 'แผนที่พิกัดแปลง', keywords: 'gps หมุด พิกัด', onPress: () => { setCurrentPage('home'); setBottomTab('home'); setHomeTab('map'); } },
     ...AUDIT_MODULES.map((m) => ({ key: `audit-${m.key}`, icon: m.icon, label: m.title, hint: m.subtitle, keywords: 'ตรวจ ประเมิน แปลง', onPress: () => openAuditModule(m.key) })),
-    { key: 'network', icon: '🤝', label: 'เครือข่ายและสมาชิกกลุ่ม', keywords: 'สมาชิก เชิญ นำออก เครือข่าย วิสาหกิจ gap กองกลาง ขาย', onPress: () => { setCurrentPage('home'); setBottomTab('network'); } },
+    { key: 'network', icon: '🤝', label: 'เครือข่ายและสมาชิกกลุ่ม', keywords: 'สมาชิก คำขอเข้ากลุ่ม ตรวจ ics นำออก เครือข่าย วิสาหกิจ กองกลาง ขาย', onPress: () => { setCurrentPage('home'); setBottomTab('network'); } },
     { key: 'farmers', icon: '👨‍🌾', label: 'รายชื่อเกษตรกรและการตรวจแปลง', keywords: 'รายชื่อ เกษตรกร ตรวจ ประเมิน บันทึก', onPress: () => { setCurrentPage('home'); setBottomTab('home'); setHomeTab('farmers'); } },
     { key: 'tab-chat', icon: '💬', label: 'แชท/ปรึกษา (ผู้ช่วย AI)', keywords: 'ถาม คุย ai', onPress: () => openAssistantChat() },
     { key: 'tab-noti', icon: '🔔', label: 'แจ้งเตือน', keywords: 'เตือน', onPress: () => { setCurrentPage('home'); setBottomTab('notifications'); } },
@@ -979,12 +1023,24 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
     }
   };
 
-  // อนุมัติล็อตเมื่อผ่านครบทุกหมวด แล้วออกรหัสล็อตกับ QR ผลการตรวจประเมินภายใน (ICS)
+  // อนุมัติล็อตเมื่อผ่าน ICS ครบทุกข้อ แล้วออกรหัสล็อตกับ QR ผลการตรวจประเมินภายใน (ICS)
   const handleSubmitAudit = () => {
+    if (conflictReason) {
+      showAlert('ตรวจรายนี้ไม่ได้', `${conflictReason}\n(ระเบียบ ICS: ผู้ตรวจต้องไม่ตรวจหมู่บ้านหรือแปลงของตัวเอง)`);
+      return;
+    }
+    if (storagePassed < STORAGE_CHECKS.length) {
+      showAlert('ยังอนุมัติล็อตไม่ได้', `ตรวจยุ้งฉาง/บ้านพักผ่าน ${storagePassed}/${STORAGE_CHECKS.length} ข้อ ต้องผ่านครบก่อนออกรหัสล็อต`);
+      return;
+    }
+    if (!balanceOk) {
+      showAlert('ยอดผลผลิตเกินกำลังผลิต', 'ปริมาณที่ส่งขายเกินผลผลิตสูงสุดต่อไร่ (mass balance) ต้องตรวจสอบที่มาก่อนออกรหัสล็อต');
+      return;
+    }
     const passedCount = gapItems.filter((item) => item.checked).length;
     if (passedCount < gapItems.length) {
       setLotId('');
-      showAlert('ยังอนุมัติล็อตไม่ได้', `ผ่าน ${passedCount}/${gapItems.length} หมวด ต้องผ่านครบทุกหมวดก่อนออกรหัสล็อตและ QR`);
+      showAlert('ยังอนุมัติล็อตไม่ได้', `ผ่าน ICS ${passedCount}/${gapItems.length} ข้อ ต้องผ่านครบทุกข้อก่อนออกรหัสล็อตและ QR`);
       return;
     }
     const now = new Date();
@@ -992,7 +1048,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
     const farmerCode = String(selectedFarmer?.id || 'F000').replace(/[^a-zA-Z0-9]/g, '').slice(-4).toUpperCase();
     const generatedLot = `PKM-${stamp}-${farmerCode}-A${Math.floor(Math.random() * 9 + 1)}`;
     setLotId(generatedLot);
-    showAlert('อนุมัติสำเร็จ ✅', `รหัสล็อตสินค้า: ${generatedLot}`);
+    showAlert('อนุมัติสำเร็จ ✅', `รหัสล็อตสินค้า: ${generatedLot}\n${statusText(selectedMember)}`);
   };
 
   const handleScanAI = async () => {
@@ -1171,7 +1227,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                 <CardShine radius={26} />
                 <Text style={q.heroLabel}>FIELD OFFICER · ● ออนไลน์</Text>
                 <Text style={q.heroTitle}>กลุ่มวิสาหกิจชุมชน ต.ผักไหม</Text>
-                <Text style={q.heroSub}>OFF-2026-0089 · Senior GAP Auditor</Text>
+                <Text style={q.heroSub}>OFF-2026-0089 · ผู้ตรวจภายใน (ICS)</Text>
                 <View style={q.heroStats}>
                   {[
                     { n: farmersList.length, l: 'เกษตรกร' },
@@ -1210,7 +1266,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                 <CardShine radius={24} dots={false} />
                 <View style={{ flex: 1 }}>
                   <Text style={q.bannerTitle}>รายชื่อเกษตรกร & ตรวจแปลง</Text>
-                  <Text style={q.bannerSub}>{farmersList.length} ราย · ความครบถ้วนของบันทึก · ลงตรวจแปลง ประเมิน GAP</Text>
+                  <Text style={q.bannerSub}>{farmersList.length} ราย · ความครบถ้วนของบันทึก · ลงตรวจแปลง ICS</Text>
                   <View style={q.bannerBtn}>
                     <Text style={q.bannerBtnText}>เริ่มตรวจแปลง →</Text>
                   </View>
@@ -1221,7 +1277,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
               {/* 🟢 รายการลัด */}
               {[
                 { key: 'map', icon: '🗺️', title: 'แผนที่พิกัดแปลง', sub: `${mapFarmersWithLocations.length} จุดที่มีพิกัด GPS`, onPress: () => setHomeTab('map') },
-                { key: 'network', icon: '🤝', title: 'เครือข่ายและกองกลาง', sub: 'สมาชิก · เชิญ · ราคาขายและแบ่งรายได้', onPress: () => setBottomTab('network') },
+                { key: 'network', icon: '🤝', title: 'เครือข่ายและกองกลาง', sub: 'สมาชิก · คำขอเข้ากลุ่ม · ราคาขายและแบ่งรายได้', onPress: () => setBottomTab('network') },
               ].map((item) => (
                 <TouchableOpacity key={item.key} style={q.listRow} onPress={item.onPress}>
                   <View style={q.listIcon}><Text style={{ fontSize: 22 }}>{item.icon}</Text></View>
@@ -1623,7 +1679,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
             </>
           )
         ) : (
-          /* 🟢 หน้าลงตรวจแปลง: เมนูแนวตั้ง 4 รายการ (GAP, GIS, AI สแกน, IoT) สไตล์มินิมอลธีมสีเขียว */
+          /* 🟢 หน้าลงตรวจแปลง: เมนูแนวตั้ง 4 รายการ (ICS, GIS, AI สแกน, IoT) สไตล์มินิมอลธีมสีเขียว */
           <View style={{ flex: 1, backgroundColor: '#eff7ff' }}>
             <View style={o.auditTopHeader}>
               <TouchableOpacity
@@ -1713,16 +1769,28 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
 
                   {auditTab === 'gap' && (
                     <View style={o.minimalCard}>
-                      <Text style={o.minimalCardTitle}>📋 ประเมินมาตรฐาน GAP · คุณ{selectedFarmer?.name}</Text>
+                      <Text style={o.minimalCardTitle}>📋 ตรวจภายใน (ICS) · คุณ{selectedFarmer?.name}</Text>
                       <Text style={[o.minimalCardSub, { marginBottom: 10 }]}>
                         เปิด/ปิดสวิตช์ตามผลการตรวจจริงในแปลง
                         {(() => {
                           const gap = summarizeGap(gapItems, selectedFarmer?.id);
                           return gap.inspectedAt
-                            ? ` · ตรวจล่าสุด ${new Date(gap.inspectedAt).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' })} · ผ่าน ${gap.passed}/${gap.total} หมวด`
+                            ? ` · ตรวจล่าสุด ${new Date(gap.inspectedAt).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' })} · ผ่าน ${gap.passed}/${gap.total} ข้อ`
                             : ' · ยังไม่เคยลงตรวจ';
                         })()}
                       </Text>
+                      <View style={o.convBox}>
+                        <Text style={o.convText}>🪪 {statusText(selectedMember)}</Text>
+                        {selectedMember?.village ? <Text style={o.convNote}>หมู่บ้านของเกษตรกร: {selectedMember.village}{officerVillage ? ` · ผู้ตรวจ: ${officerVillage}` : ''}</Text> : null}
+                        <Text style={o.convNote}>ผลตรวจภายในของกลุ่ม ใช้เตรียมข้อมูลส่งหน่วยรับรอง (CB) ไม่ใช่ใบรับรอง</Text>
+                      </View>
+                      {conflictReason !== '' && (
+                        <View style={o.conflictBox}>
+                          <Text style={o.conflictTitle}>⛔ ตรวจรายนี้ไม่ได้ (ตรวจข้ามหมู่บ้าน)</Text>
+                          <Text style={o.conflictText}>{conflictReason}</Text>
+                        </View>
+                      )}
+                      <Text style={o.sectionMini}>ก. ตรวจแปลง (10 ข้อ)</Text>
 
                       {gapItems.map((item) => (
                         <View key={item.id} style={o.checkRow}>
@@ -1746,11 +1814,33 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                         </View>
                       ))}
 
+                      <Text style={o.sectionMini}>ข. ตรวจยุ้งฉางและบ้านพัก ({storagePassed}/{STORAGE_CHECKS.length})</Text>
+                      {STORAGE_CHECKS.map((item) => (
+                        <View key={item.id} style={o.checkRow}>
+                          <Switch
+                            value={!!storageFor(selectedFarmer?.id)[item.id]}
+                            onValueChange={() => toggleStorage(item.id)}
+                            trackColor={{ true: '#0284c7', false: '#cbd5e1' }}
+                            activeThumbColor="#ffffff"
+                            thumbColor="#ffffff"
+                          />
+                          <Text style={{ flex: 1, marginLeft: 10, fontSize: 12, color: '#1e293b', fontWeight: '500' }}>{item.title}</Text>
+                        </View>
+                      ))}
+
+                      <Text style={o.sectionMini}>ค. สมดุลผลผลิต (mass balance) ปีนี้</Text>
+                      {balanceRows.length === 0 && <Text style={o.convNote}>ไม่มีข้อมูลผลผลิตในระบบเครือข่าย</Text>}
+                      {balanceRows.map((row) => (
+                        <Text key={row.crop} style={[o.balanceLine, !row.ok && { color: '#b91c1c' }]}>
+                          {row.ok ? '✓' : '⚠️'} {row.crop}: ส่งเข้ากอง {row.soldKg.toLocaleString('th-TH')} กก. / ผลิตได้สูงสุด {row.maxKg.toLocaleString('th-TH')} กก.
+                        </Text>
+                      ))}
+
                       <TouchableOpacity
-                        style={[o.pillBtnPrimary, { marginTop: 14, paddingVertical: 12 }]}
+                        style={[o.pillBtnPrimary, { marginTop: 14, paddingVertical: 12 }, conflictReason !== '' && { opacity: 0.5 }]}
                         onPress={handleSubmitAudit}
                       >
-                        <Text style={o.pillBtnPrimaryText}>อนุมัติปล่อยล็อตสินค้า & ออก QR ➔</Text>
+                        <Text style={o.pillBtnPrimaryText}>ผ่านครบทุกส่วน · ออกเลขล็อต & QR ➔</Text>
                       </TouchableOpacity>
 
                       {lotId !== '' && (() => {
@@ -1770,6 +1860,8 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                           passed: String(passedCount),
                           total: String(gapItems.length),
                           days: String(farmerLogsCount || 10),
+                          status: selectedMember?.status || '',
+                          member: selectedMember?.memberCode || '',
                         }).toString();
 
                         const certUrl = `${baseUrl}/api/trace?mode=cert&${commonQuery}`;
@@ -1787,7 +1879,10 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                           <View style={{ marginTop: 14, gap: 12 }}>
                             <View style={o.qrBox}>
                               <Text style={{ fontWeight: 'bold', color: '#0369a1', fontSize: 13 }}>
-                                🏅 QR 1: ผลการตรวจประเมินภายใน (ตามเกณฑ์ GAP)
+                                🌿 QR 1: ผลตรวจภายใน (ICS)
+                              </Text>
+                              <Text style={{ fontSize: 11, fontWeight: '700', color: selectedMember?.status === 'O' ? '#15803d' : '#b45309', marginTop: 2 }}>
+                                {selectedMember?.status === 'O' ? '🌿 ติดป้ายอินทรีย์ได้ (สถานะ O)' : '⏳ ห้ามติดป้ายอินทรีย์ · ระยะปรับเปลี่ยน/ทั่วไป'}
                               </Text>
                               <Text style={{ fontSize: 11, color: '#475569', marginTop: 2, marginBottom: 8 }}>
                                 Lot ID: {lotId} · คุณ{selectedFarmer?.name}
@@ -1799,7 +1894,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                                 style={{ width: 140, height: 140, borderRadius: 10, backgroundColor: '#fff' }}
                               />
                               <Text style={{ fontSize: 10.5, color: '#9a3412', marginTop: 8, textAlign: 'center' }}>
-                                ต้นแบบ: เป็นผลตรวจภายในของกลุ่ม ไม่ใช่ใบรับรอง GAP จากกรมการข้าว
+                                ผลตรวจภายในของกลุ่ม ไม่ใช่ใบรับรองเกษตรอินทรีย์ · ใบรับรองออกโดยหน่วยรับรอง (CB)
                               </Text>
                               <TouchableOpacity
                                 style={[o.pillBtnOutline, { marginTop: 10, width: '100%' }]}
@@ -2816,7 +2911,15 @@ const o = StyleSheet.create({
   activeModuleStripText: { fontSize: 12, fontWeight: '700', color: '#0c4a6e' },
   changeModuleLink: { fontSize: 12, fontWeight: '800', color: '#0369a1', textDecorationLine: 'underline' },
 
-  // GAP, AI, IoT
+  // ICS, AI, IoT
+  conflictBox: { backgroundColor: '#fef2f2', borderRadius: 12, padding: 10, marginBottom: 10, borderWidth: 1, borderColor: '#fecaca' },
+  conflictTitle: { fontSize: 13, fontWeight: '800', color: '#991b1b' },
+  conflictText: { fontSize: 12, color: '#7f1d1d', marginTop: 2 },
+  sectionMini: { fontSize: 13, fontWeight: '800', color: '#0f172a', marginTop: 12, marginBottom: 6 },
+  balanceLine: { fontSize: 12, color: '#166534', marginBottom: 4 },
+  convBox: { backgroundColor: '#fffbeb', borderRadius: 12, padding: 10, marginBottom: 10, borderWidth: 1, borderColor: '#fde68a' },
+  convText: { fontSize: 12, color: '#92400e', fontWeight: '700' },
+  convNote: { fontSize: 11, color: '#64748b', marginTop: 3 },
   checkRow: {
     flexDirection: 'row',
     alignItems: 'center',

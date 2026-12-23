@@ -1,32 +1,76 @@
-// ต้นแบบ "เครือข่ายเกษตรกร": เก็บสถานะในเครื่องนี้เท่านั้น
+// ต้นแบบ "เครือข่ายเกษตรกร + รับสมาชิกใหม่": เก็บสถานะในเครื่องนี้เท่านั้น
 // เมื่อย้ายไปใช้ Supabase ให้เปลี่ยนเฉพาะไฟล์นี้ หน้าจอเรียกฟังก์ชันเดิมได้
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DEFAULT_MEMBER_IDS, NETWORK_FARMERS, POOL_SEASON_YEAR } from '../data/farmerNetwork';
+import { MAX_YIELD_KG_PER_RAI, RISK_CHECKS, RULES_NUMBERS, STATUS_ORDER } from '../data/icsRules';
 
-const STORAGE_KEY = 'plangjai_farmer_network_v1';
+const STORAGE_KEY = 'plangjai_farmer_network_v2';
 
-const initialState = () => ({ memberIds: [...DEFAULT_MEMBER_IDS], invites: [], sales: [] });
+// applications = ใบสมัครเข้ากลุ่ม | customFarmers = ผู้สมัครที่ไม่มีในรายชื่อเดิม
+// memberInfo = ข้อมูลสมาชิกที่เพิ่ม/แก้ในเครื่อง (รหัสสมาชิก วันเซ็นสัญญา สถานะ AFL)
+const initialState = () => ({
+  memberIds: [...DEFAULT_MEMBER_IDS],
+  applications: [],
+  customFarmers: [],
+  memberInfo: {},
+  sales: [],
+});
 
 export const loadNetworkState = async () => {
   const raw = await AsyncStorage.getItem(STORAGE_KEY);
   if (!raw) return initialState();
   try {
     const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed?.memberIds) || !Array.isArray(parsed?.invites)) return initialState();
-    return { ...parsed, sales: Array.isArray(parsed.sales) ? parsed.sales : [] };
+    if (!Array.isArray(parsed?.memberIds)) return initialState();
+    const base = initialState();
+    return {
+      ...base,
+      ...parsed,
+      applications: Array.isArray(parsed.applications) ? parsed.applications : [],
+      customFarmers: Array.isArray(parsed.customFarmers) ? parsed.customFarmers : [],
+      memberInfo: parsed.memberInfo && typeof parsed.memberInfo === 'object' ? parsed.memberInfo : {},
+      sales: Array.isArray(parsed.sales) ? parsed.sales : [],
+    };
   } catch {
     return initialState();
   }
 };
 
 const save = async (state) => {
-  await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  try {
+    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    throw new Error('บันทึกไม่สำเร็จ รูปที่แนบอาจใหญ่เกินไป ลองถ่ายใหม่หรือเลือกรูปที่เล็กลง');
+  }
   return state;
 };
 
 export const resetNetworkState = () => save(initialState());
 
+const todayIso = (now = new Date()) =>
+  `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+const daysBetween = (fromIso, now = new Date()) =>
+  Math.floor((now.getTime() - new Date(`${String(fromIso).slice(0, 10)}T00:00:00`).getTime()) / 86400000);
+const isOfficer = (actor) => actor?.role === 'officer';
+const requireOfficer = (actor, what) => {
+  if (!isOfficer(actor)) throw new Error(`เฉพาะเจ้าหน้าที่ของกลุ่มเท่านั้นที่${what}ได้`);
+};
+const stamp = (actor, extra = {}) => ({ done: true, at: todayIso(), by: actor?.name || 'เจ้าหน้าที่', ...extra });
+
+// ---------- เกษตรกรและสมาชิก ----------
+
+// ค้นจากรายชื่อเดิม (ไม่รวมผู้สมัครใหม่) ใช้ในหน้าที่ไม่ได้โหลดสถานะเครือข่าย
 export const getFarmer = (id) => NETWORK_FARMERS.find((farmer) => farmer.id === id) || null;
+
+// รวมข้อมูลสมาชิกที่เพิ่ม/แก้ในเครื่องเข้ากับข้อมูลเดิม
+export const findFarmer = (state, id) => {
+  const base = getFarmer(id) || (state?.customFarmers || []).find((farmer) => farmer.id === id) || null;
+  if (!base) return null;
+  const info = state?.memberInfo?.[id];
+  return info ? { ...base, ...info } : base;
+};
+
+export const listMembers = (state) => (state?.memberIds || []).map((id) => findFarmer(state, id)).filter(Boolean);
 
 export const summarizeFarmer = (farmer) => {
   const lots = farmer?.lots || [];
@@ -40,16 +84,63 @@ export const summarizeFarmer = (farmer) => {
   return { lotCount: lots.length, totalKg, avgKgPerRai, avgMoisture };
 };
 
-export const summarizeGroup = (memberIds) => {
-  const members = memberIds.map(getFarmer).filter(Boolean);
+export const summarizeGroup = (state) => {
+  const members = listMembers(state);
   return {
     memberCount: members.length,
-    totalRai: members.reduce((sum, farmer) => sum + farmer.rai, 0),
-    gapPassed: members.filter((farmer) => farmer.gap === 'passed').length,
+    totalRai: members.reduce((sum, farmer) => sum + (farmer.rai || 0), 0),
+    organicCount: members.filter((farmer) => farmer.status === 'O').length,
+    conversionCount: members.filter((farmer) => ['T1', 'T2', 'T3'].includes(farmer.status)).length,
+    awaitingStatus: members.filter((farmer) => !farmer.status).length,
     districtCount: new Set(members.map((farmer) => `${farmer.place?.district}|${farmer.place?.province}`)).size,
     provinceCount: new Set(members.map((farmer) => farmer.place?.province)).size,
   };
 };
+
+// ตาราง AFL (Approved Farmer List) สำหรับส่ง CB
+export const buildAfl = (state) =>
+  listMembers(state).map((farmer) => ({
+    memberCode: farmer.memberCode || '-',
+    name: farmer.name,
+    village: farmer.village || '-',
+    area: farmer.area || '-',
+    rai: farmer.rai || 0,
+    crops: (farmer.crops || []).join(', '),
+    joinedAt: farmer.joinedAt || '-',
+    status: farmer.status || null,
+    lastInspectedAt: farmer.ics?.lastInspectedAt || null,
+    icsResult: farmer.ics ? `${farmer.ics.passed}/${farmer.ics.total}` : '-',
+  }));
+
+// คณะกรรมการพิจารณาสถานะกำหนด C / T1 / T2 / T3 / O
+export const setMemberStatus = async (state, actor, memberId, status, { noConflict, cbApproved, note } = {}) => {
+  requireOfficer(actor, 'บันทึกสถานะสมาชิก');
+  if (!STATUS_ORDER.includes(status)) throw new Error('สถานะไม่ถูกต้อง');
+  if (!state.memberIds.includes(memberId)) throw new Error('ไม่พบสมาชิกรายนี้ในกลุ่ม');
+  if (!noConflict) throw new Error('ผู้ทบทวนต้องยืนยันว่าไม่มีผลประโยชน์ทับซ้อนก่อนบันทึกสถานะ');
+  if (status === 'O' && !cbApproved) throw new Error('สถานะ O ใช้ได้เมื่อหน่วยรับรอง (CB) อนุมัติแล้วเท่านั้น');
+  const farmer = findFarmer(state, memberId);
+  const entry = { status, at: todayIso(), by: actor.name || 'คณะกรรมการพิจารณาสถานะ', note: note || (status === 'O' ? 'CB อนุมัติแล้ว' : '') };
+  return save({
+    ...state,
+    memberInfo: {
+      ...state.memberInfo,
+      [memberId]: {
+        ...(state.memberInfo[memberId] || {}),
+        status,
+        statusHistory: [entry, ...(farmer?.statusHistory || [])],
+      },
+    },
+  });
+};
+
+// นำสมาชิกออกจากกลุ่มได้เฉพาะเจ้าหน้าที่
+export const removeMember = async (state, actor, memberId) => {
+  requireOfficer(actor, 'นำสมาชิกออกจากกลุ่ม');
+  return save({ ...state, memberIds: state.memberIds.filter((id) => id !== memberId) });
+};
+
+// ---------- กองกลาง ----------
 
 // น้ำหนักพืชชนิดหนึ่งในฤดูปีปัจจุบันของเกษตรกรหนึ่งคน
 export const cropKgThisSeason = (farmer, crop) =>
@@ -58,19 +149,31 @@ export const cropKgThisSeason = (farmer, crop) =>
     .reduce((sum, lot) => sum + lot.kg, 0);
 
 // กองกลางของพืชหนึ่งชนิด: ใครส่งเข้ามากี่กิโล คิดเป็นกี่ % (แบ่งตามน้ำหนักล้วน ไม่แยกเกรด)
-export const summarizePool = (memberIds, pool) => {
-  const rows = memberIds
-    .map(getFarmer)
-    .filter(Boolean)
-    .map((farmer) => ({ id: farmer.id, name: farmer.name, kg: cropKgThisSeason(farmer, pool.crop) }))
+// แยกยอดอินทรีย์ (สถานะ O) ออกจากระยะปรับเปลี่ยน/ทั่วไป เพราะขายเป็นอินทรีย์ได้เฉพาะสถานะ O
+export const summarizePool = (state, pool) => {
+  const rows = listMembers(state)
+    .map((farmer) => ({ id: farmer.id, name: farmer.name, status: farmer.status || null, kg: cropKgThisSeason(farmer, pool.crop) }))
     .filter((row) => row.kg > 0)
     .sort((a, b) => b.kg - a.kg);
   const totalKg = rows.reduce((sum, row) => sum + row.kg, 0);
+  const organicKg = rows.filter((row) => row.status === 'O').reduce((sum, row) => sum + row.kg, 0);
   return {
     totalKg,
+    organicKg,
+    otherKg: totalKg - organicKg,
     progressPct: Math.min(100, (totalKg / 1000 / pool.targetTons) * 100),
     rows: rows.map((row) => ({ ...row, share: totalKg ? row.kg / totalKg : 0 })),
   };
+};
+
+// สมดุลผลผลิต (Mass Balance) แบบหยาบ: ผลผลิตที่ส่งในฤดูนี้ ไม่ควรเกินกว่าที่แปลงผลิตได้
+export const massBalance = (farmer) => {
+  if (!farmer) return null;
+  return (farmer.crops || []).map((crop) => {
+    const soldKg = cropKgThisSeason(farmer, crop);
+    const maxKg = Math.round((farmer.rai || 0) * (MAX_YIELD_KG_PER_RAI[crop] || 500));
+    return { crop, soldKg, maxKg, ok: soldKg <= maxKg };
+  });
 };
 
 // แบ่งเงินตามสัดส่วนน้ำหนัก ปัดเป็นสตางค์ เศษที่เหลือจากการปัดให้คนที่ส่งมากที่สุด เพื่อให้ยอดรวมตรงพอดี
@@ -84,61 +187,210 @@ export const splitRevenue = (rows, totalBaht) => {
 
 // บันทึกการขาย: เฉพาะเจ้าหน้าที่
 export const recordSale = async (state, actor, sale) => {
-  if (actor?.role !== 'officer') throw new Error('เฉพาะเจ้าหน้าที่เท่านั้นที่บันทึกราคาขายได้');
+  requireOfficer(actor, 'บันทึกราคาขาย');
   const record = { id: `sale-${Date.now()}`, createdAt: new Date().toISOString(), recordedBy: actor.name || 'เจ้าหน้าที่', ...sale };
-  try {
-    return await save({ ...state, sales: [record, ...state.sales] });
-  } catch {
-    throw new Error('บันทึกไม่สำเร็จ รูปใบเสร็จอาจใหญ่เกินไป ลองถ่ายใหม่หรือเลือกรูปที่เล็กลง');
-  }
+  return save({ ...state, sales: [record, ...state.sales] });
 };
 
 export const deleteSale = (state, actor, saleId) => {
-  if (actor?.role !== 'officer') return Promise.reject(new Error('เฉพาะเจ้าหน้าที่เท่านั้นที่ลบรายการขายได้'));
+  if (!isOfficer(actor)) return Promise.reject(new Error('เฉพาะเจ้าหน้าที่เท่านั้นที่ลบรายการขายได้'));
   return save({ ...state, sales: state.sales.filter((sale) => sale.id !== saleId) });
 };
 
-export const canInvite = (farmer) => farmer?.gap === 'passed';
+// ---------- ใบสมัครเข้ากลุ่ม 5 ขั้น ----------
 
-export const sendInvite = async (state, sender, targetId) => {
-  const target = getFarmer(targetId);
-  if (!target) throw new Error('ไม่พบเกษตรกรรายนี้');
-  if (!canInvite(target)) throw new Error('เชิญได้เฉพาะเกษตรกรที่ผ่านมาตรฐาน GAP');
-  if (state.memberIds.includes(targetId)) throw new Error('เกษตรกรรายนี้อยู่ในกลุ่มแล้ว');
-  if (state.invites.some((invite) => invite.toId === targetId && invite.status === 'pending')) {
-    throw new Error('ส่งคำเชิญไปแล้ว กำลังรอตอบรับ');
-  }
-  const invite = {
-    id: `inv-${Date.now()}`,
-    toId: targetId,
-    fromId: sender?.id || 'unknown',
-    fromName: sender?.name || 'สมาชิก',
-    status: 'pending',
-    createdAt: new Date().toISOString(),
-  };
-  return save({ ...state, invites: [invite, ...state.invites] });
+// '25/08/2505' (พ.ศ.) -> อายุเป็นปี
+export const ageFromThaiDob = (dob, now = new Date()) => {
+  const match = String(dob || '').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (!match) return null;
+  const [, d, m, y] = match.map(Number);
+  const year = y > 2400 ? y - 543 : y;
+  const birth = new Date(year, m - 1, d);
+  if (Number.isNaN(birth.getTime()) || birth.getMonth() !== m - 1) return null;
+  let age = now.getFullYear() - birth.getFullYear();
+  if (now.getMonth() < birth.getMonth() || (now.getMonth() === birth.getMonth() && now.getDate() < birth.getDate())) age -= 1;
+  return age;
 };
 
-export const cancelInvite = (state, inviteId) =>
-  save({ ...state, invites: state.invites.filter((invite) => invite.id !== inviteId) });
+// ตรวจคุณสมบัติตามระเบียบ: errors = ยื่นไม่ได้, warnings = ยื่นได้แต่ให้เจ้าหน้าที่พิจารณา
+export const checkEligibility = (applicant) => {
+  const errors = [];
+  const warnings = [];
+  if (!applicant?.name?.trim()) errors.push('กรอกชื่อ-นามสกุลผู้สมัคร');
+  const age = ageFromThaiDob(applicant?.dob);
+  if (age === null) errors.push('กรอกวันเกิดเป็น วว/ดด/ปปปป (พ.ศ.)');
+  else if (age < RULES_NUMBERS.minAge) errors.push(`ผู้สมัครต้องอายุ ${RULES_NUMBERS.minAge} ปีขึ้นไป`);
+  if (!applicant?.province?.trim() || !applicant?.subdistrict?.trim()) errors.push('กรอกที่ตั้งแปลง (ตำบล อำเภอ จังหวัด)');
+  if (!(Number(applicant?.rai) > 0)) errors.push('กรอกพื้นที่ปลูก (ไร่)');
+  else if (Number(applicant.rai) >= RULES_NUMBERS.smallholderMaxRai) {
+    warnings.push(`พื้นที่ ${applicant.rai} ไร่ เกินเกณฑ์รายย่อย (น้อยกว่า ${RULES_NUMBERS.smallholderMaxRai} ไร่) ต้องแสดงว่ารายได้จากการผลิตไม่เกิน 25,000 EUR`);
+  }
+  if (!applicant?.crops?.length) errors.push('เลือกพืชที่ปลูก');
+  if (applicant?.labor !== 'family') warnings.push('ไม่ได้ใช้แรงงานครอบครัวเป็นหลัก ให้เจ้าหน้าที่พิจารณาตามเกณฑ์รายย่อย');
+  if (applicant?.otherGroup) errors.push('เป็นสมาชิกได้เพียงกลุ่มเดียว ต้องลาออกจากกลุ่มเดิมก่อน');
+  if (!applicant?.consent) errors.push('ผู้สมัครต้องยอมรับวัตถุประสงค์และระเบียบของกลุ่ม');
+  return { ok: errors.length === 0, errors, warnings, age };
+};
 
-// ต้นแบบ: จำลองว่าอีกฝ่ายกดรับหรือปฏิเสธ (ของจริงอีกฝ่ายกดในแอปของเขาเอง)
-export const simulateInviteResponse = (state, inviteId, accepted) => {
-  const invite = state.invites.find((item) => item.id === inviteId);
-  if (!invite || invite.status !== 'pending') return Promise.resolve(state);
+export const OPEN_STEPS = [1, 2, 3, 4, 5];
+
+export const submitApplication = async (state, actor, { applicantId = null, applicant }) => {
+  const check = checkEligibility(applicant);
+  if (!check.ok) throw new Error(check.errors.join('\n'));
+  if (applicantId && state.memberIds.includes(applicantId)) throw new Error('เกษตรกรรายนี้เป็นสมาชิกอยู่แล้ว');
+  const duplicate = state.applications.find((app) =>
+    OPEN_STEPS.includes(app.current) &&
+    ((applicantId && app.applicantId === applicantId) || (applicant.phone && app.applicant.phone === applicant.phone))
+  );
+  if (duplicate) throw new Error('มีใบสมัครของผู้สมัครรายนี้ที่ยังดำเนินการอยู่แล้ว');
+  const application = {
+    id: `app-${Date.now()}`,
+    applicantId,
+    applicant: { ...applicant, rai: Number(applicant.rai), age: check.age },
+    warnings: check.warnings,
+    filledBy: { id: actor?.id || 'unknown', name: actor?.name || 'ผู้สมัคร', role: actor?.role || 'farmer' },
+    createdAt: new Date().toISOString(),
+    current: 1,
+    steps: {},
+  };
+  return save({ ...state, applications: [application, ...state.applications] });
+};
+
+const updateApplication = (state, appId, change) => {
+  const app = state.applications.find((item) => item.id === appId);
+  if (!app) throw new Error('ไม่พบใบสมัคร');
+  if (!OPEN_STEPS.includes(app.current)) throw new Error('ใบสมัครนี้ปิดแล้ว');
+  const next = change(app);
+  return { ...state, applications: state.applications.map((item) => (item.id === appId ? next : item)) };
+};
+
+const nextMemberCode = (state) => {
+  const yearBe = new Date().getFullYear() + 543;
+  const existing = [
+    ...NETWORK_FARMERS.map((farmer) => farmer.memberCode),
+    ...Object.values(state.memberInfo || {}).map((info) => info.memberCode),
+  ].filter(Boolean);
+  const maxSeq = existing.reduce((max, code) => Math.max(max, Number(String(code).split('-').pop()) || 0), 0);
+  return `PKM-${yearBe}-${String(maxSeq + 1).padStart(4, '0')}`;
+};
+
+// ขั้น 1: ทีมเอกสารตรวจความครบถ้วนของใบสมัครและเอกสาร
+export const confirmDocuments = async (state, actor, appId) => {
+  requireOfficer(actor, 'ตรวจเอกสารใบสมัคร');
+  return save(updateApplication(state, appId, (app) => {
+    if (app.current !== 1) return app;
+    const docs = app.applicant.docs || {};
+    if (!docs.idCard || !docs.land) throw new Error('ยังขาดรูปสำเนาบัตรประชาชน หรือสำเนาโฉนด/สัญญาเช่าที่ดิน');
+    return { ...app, current: 2, steps: { ...app.steps, apply: stamp(actor) } };
+  }));
+};
+
+// ขั้น 2: ลงพื้นที่ตรวจแปลงจริงและประเมินความเสี่ยง (ต้องมีพิกัดหรือรูปหลักฐานการลงพื้นที่)
+export const recordFieldVisit = async (state, actor, appId, { risk = {}, gps = null, photo = null, note = '', passed }) => {
+  requireOfficer(actor, 'บันทึกผลการลงตรวจแปลง');
+  if (!gps && !photo) throw new Error('ต้องบันทึกพิกัด GPS หรือแนบรูปหลักฐานการลงพื้นที่อย่างน้อย 1 อย่าง');
+  const allPassed = RISK_CHECKS.every((item) => risk[item.id]);
+  if (passed && !allPassed) throw new Error('ยังมีข้อประเมินความเสี่ยงที่ไม่ผ่าน บันทึกเป็น "ผ่าน" ไม่ได้');
+  return save(updateApplication(state, appId, (app) => {
+    if (app.current !== 2) return app;
+    const visit = stamp(actor, { risk, gps, photo, note, passed: Boolean(passed) });
+    return passed
+      ? { ...app, current: 3, steps: { ...app.steps, visit } }
+      : { ...app, current: 'rejected', rejectedAt: visit.at, rejectedReason: note || 'ผลประเมินความเสี่ยงแปลงไม่ผ่าน', steps: { ...app.steps, visit } };
+  }));
+};
+
+// ขั้น 3: งานนอกแอป มาติ๊กว่าทำแล้ว part = meeting | chair | fee
+export const recordApprovalPart = async (state, actor, appId, part, { photo = null } = {}) => {
+  requireOfficer(actor, 'บันทึกผลการอนุมัติ');
+  if (!['meeting', 'chair', 'fee'].includes(part)) throw new Error('ขั้นตอนไม่ถูกต้อง');
+  return save(updateApplication(state, appId, (app) => {
+    if (app.current !== 3) return app;
+    const approval = { ...(app.steps.approval || {}) };
+    if (part !== 'meeting' && !approval.meeting) throw new Error('ต้องบันทึกมติที่ประชุมกรรมการก่อน');
+    approval[part] = stamp(actor, photo ? { photo } : {});
+    const complete = approval.meeting && approval.chair && approval.fee;
+    return { ...app, current: complete ? 4 : 3, steps: { ...app.steps, approval } };
+  }));
+};
+
+// ขั้น 4: เซ็นสัญญาการผลิตแล้ว → ระบบออกรหัสสมาชิก
+export const recordContract = async (state, actor, appId, { photo = null } = {}) => {
+  requireOfficer(actor, 'บันทึกการเซ็นสัญญา');
+  const memberCode = nextMemberCode(state);
+  return save(updateApplication(state, appId, (app) => {
+    if (app.current !== 4) return app;
+    return { ...app, current: 5, steps: { ...app.steps, contract: stamp(actor, { photo, memberCode }) } };
+  }));
+};
+
+// ขั้น 5: อบรมแล้ว → เป็นสมาชิก รอคณะกรรมการพิจารณาสถานะ (C/T1/T2/T3/O)
+export const recordTraining = async (state, actor, appId, { topic = '' } = {}) => {
+  requireOfficer(actor, 'บันทึกการอบรม');
+  const app = state.applications.find((item) => item.id === appId);
+  if (!app || app.current !== 5) return state;
+  const training = stamp(actor, { topic: topic || 'ระบบ ICS · กฎการทำอินทรีย์ · มาตรฐานที่ขอรับรอง' });
+  const contract = app.steps.contract;
+  let memberId = app.applicantId;
+  let customFarmers = state.customFarmers;
+  if (!memberId) {
+    memberId = `new-${app.id.slice(4)}`;
+    const a = app.applicant;
+    customFarmers = [...customFarmers, {
+      id: memberId,
+      name: a.name,
+      area: `ต.${a.subdistrict} อ.${a.district} จ.${a.province}`,
+      place: { subdistrict: a.subdistrict, district: a.district, province: a.province },
+      village: a.village || '-',
+      distanceKm: null,
+      plots: 1,
+      crops: a.crops,
+      rai: a.rai,
+      lots: [],
+    }];
+  }
   return save({
     ...state,
-    memberIds: accepted && !state.memberIds.includes(invite.toId)
-      ? [...state.memberIds, invite.toId]
-      : state.memberIds,
-    invites: state.invites.map((item) =>
-      item.id === inviteId ? { ...item, status: accepted ? 'accepted' : 'declined' } : item
+    customFarmers,
+    memberIds: state.memberIds.includes(memberId) ? state.memberIds : [...state.memberIds, memberId],
+    memberInfo: {
+      ...state.memberInfo,
+      [memberId]: { memberCode: contract.memberCode, joinedAt: contract.at, status: null, statusHistory: [] },
+    },
+    applications: state.applications.map((item) =>
+      item.id === appId ? { ...item, current: 'member', memberId, steps: { ...item.steps, training } } : item
     ),
   });
 };
 
-// นำสมาชิกออกจากกลุ่มได้เฉพาะเจ้าหน้าที่
-export const removeMember = async (state, actor, memberId) => {
-  if (actor?.role !== 'officer') throw new Error('เฉพาะเจ้าหน้าที่เท่านั้นที่นำสมาชิกออกจากกลุ่มได้');
-  return save({ ...state, memberIds: state.memberIds.filter((id) => id !== memberId) });
+export const rejectApplication = async (state, actor, appId, reason) => {
+  requireOfficer(actor, 'แจ้งผลไม่รับเข้ากลุ่ม');
+  return save(updateApplication(state, appId, (app) => ({
+    ...app, current: 'rejected', rejectedAt: todayIso(), rejectedReason: reason || 'ไม่ผ่านการพิจารณา',
+  })));
+};
+
+// ผู้กรอกใบสมัครยกเลิกได้ก่อนกรรมการพิจารณา
+export const cancelApplication = async (state, actor, appId) => {
+  const app = state.applications.find((item) => item.id === appId);
+  if (!app) return state;
+  if (app.filledBy.id !== actor?.id && !isOfficer(actor)) throw new Error('ยกเลิกได้เฉพาะผู้กรอกใบสมัครหรือเจ้าหน้าที่');
+  if (!(app.current === 1 || app.current === 2)) throw new Error('ใบสมัครเข้าสู่การพิจารณาของกรรมการแล้ว ยกเลิกเองไม่ได้');
+  return save({ ...state, applications: state.applications.filter((item) => item.id !== appId) });
+};
+
+// กำหนดเวลาตามระเบียบ: แจ้งผลภายใน 60 วัน / ชำระเงินภายใน 7 วันหลังมติอนุมัติ
+export const applicationTimers = (app, now = new Date()) => {
+  const days = daysBetween(app.createdAt, now);
+  const open = OPEN_STEPS.includes(app.current) && app.current <= 3;
+  const meetingAt = app.steps?.approval?.meeting?.at;
+  const feeDays = meetingAt && !app.steps?.approval?.fee ? daysBetween(meetingAt, now) : null;
+  return {
+    days,
+    daysLeft: RULES_NUMBERS.decisionDays - days,
+    decisionLate: open && !meetingAt && days > RULES_NUMBERS.decisionDays,
+    decisionSoon: open && !meetingAt && days >= RULES_NUMBERS.decisionDays - 10,
+    feeDays,
+    feeLate: feeDays !== null && feeDays > RULES_NUMBERS.feeDays,
+  };
 };

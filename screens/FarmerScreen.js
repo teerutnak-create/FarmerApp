@@ -26,12 +26,29 @@ import FarmerNetworkScreen from './FarmerNetworkScreen';
 import { formatPlace } from '../data/farmerNetwork';
 import { getFarmer } from '../services/farmerNetworkService';
 
-// สถานะ GAP ของเกษตรกรสำหรับหน้าแรก (จากข้อมูลตัวอย่างของเครือข่าย)
-const GAP_HOME_LABEL = {
-  passed: { icon: '✅', value: 'ผ่าน', profile: 'ผ่านการรับรอง', color: '#15693a' },
-  renewing: { icon: '⏳', value: 'รอต่ออายุ', profile: 'หมดอายุ · ยื่นต่ออายุแล้ว รอผล', color: '#b45309' },
-  expired: { icon: '⚠️', value: 'หมดอายุ', profile: 'หมดอายุ', color: '#b91c1c' },
-  pending: { icon: '⏳', value: 'รอตรวจ', profile: 'รอการตรวจประเมิน', color: '#b45309' },
+import { MEMBER_STATUS } from '../data/icsRules';
+
+// สถานะของเกษตรกรในตาราง AFL (คณะกรรมการพิจารณาสถานะกำหนด) สำหรับหน้าแรก · ไม่ใช่ใบรับรอง
+const icsHomeLabel = (farmer) => {
+  if (!farmer?.memberCode) {
+    return { icon: '📝', value: 'ยังไม่เป็นสมาชิก', profile: 'ยังไม่เป็นสมาชิก · สมัครได้ที่แท็บเครือข่าย (5 ขั้นตอน)', color: '#52645a' };
+  }
+  const ics = farmer.ics;
+  const icsText = ics ? ` · ตรวจภายในล่าสุดผ่าน ${ics.passed}/${ics.total} ข้อ` : ' · รอตรวจภายในประจำปี';
+  const fix = ics?.followUp ? ` · ต้องแก้ไข: ${ics.followUp}` : '';
+  if (!farmer.status) {
+    return { icon: '📋', value: 'รอพิจารณา', profile: `${farmer.memberCode} · รอคณะกรรมการพิจารณาสถานะ${icsText}`, color: '#52645a' };
+  }
+  const info = MEMBER_STATUS[farmer.status];
+  if (farmer.status === 'O') {
+    return { icon: '✅', value: 'อินทรีย์ (O)', profile: `${farmer.memberCode} · ${info.label} ขายเป็นอินทรีย์ได้${icsText}${fix}`, color: '#15693a' };
+  }
+  return {
+    icon: ics?.followUp ? '⚠️' : '⏳',
+    value: `ปรับเปลี่ยน ${info.short}`,
+    profile: `${farmer.memberCode} · ${info.label} ยังขายเป็นอินทรีย์ไม่ได้${icsText}${fix}`,
+    color: ics?.followUp ? '#b91c1c' : '#b45309',
+  };
 };
 import { SharedBottomNav, SharedTabContent } from './SharedBottomTabs';
 import OfficialMarketWeatherCards from '../components/OfficialMarketWeatherCards';
@@ -91,9 +108,7 @@ const TILE_COLORS = {
 export default function FarmerScreen({ user, logs, reminderStatus, onLog, onLogout }) {
   // ที่ตั้งแปลงและสถานะของเกษตรกรคนนี้ (ไม่ผูกกับ ต.ผักไหม — ขึ้นกับแปลงของแต่ละคน)
   const farmProfile = getFarmer(user?.id);
-  const farmGap = farmProfile
-    ? GAP_HOME_LABEL[farmProfile.gap === 'expired' && farmProfile.renewal ? 'renewing' : farmProfile.gap]
-    : null;
+  const farmIcs = icsHomeLabel(farmProfile);
   const [recordMode, setRecordMode] = useState('daily');
   const [bottomTab, setBottomTab] = useState('home');
   const [showProfileModal, setShowProfileModal] = useState(false);
@@ -412,7 +427,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onLogo
   ];
 
   const searchItems = [
-    ...quickMenuItems.map((it) => ({ ...it, keywords: it.key === 'form' ? 'บันทึก กิจกรรม รายวัน ปุ๋ย น้ำ' : it.key === 'plot' ? 'แปลง ที่ดิน ไร่ แผนที่' : it.key === 'yield' ? 'ผลผลิต เก็บเกี่ยว ข้าว' : it.key === 'photo' ? 'กล้อง รูป ภาพ gps พิกัด' : it.key === 'news' ? 'ราคา ข่าว ตลาด อากาศ' : it.key === 'annual' ? 'ปฏิทิน แผน ปี' : it.key === 'community' ? 'กลุ่ม แดชบอร์ด ชุมชน' : it.key === 'network' ? 'สมาชิก เชิญ เครือข่าย วิสาหกิจ gap มาตรฐาน ล็อต' : 'โปรไฟล์ บัญชี' })),
+    ...quickMenuItems.map((it) => ({ ...it, keywords: it.key === 'form' ? 'บันทึก กิจกรรม รายวัน ปุ๋ย น้ำ' : it.key === 'plot' ? 'แปลง ที่ดิน ไร่ แผนที่' : it.key === 'yield' ? 'ผลผลิต เก็บเกี่ยว ข้าว' : it.key === 'photo' ? 'กล้อง รูป ภาพ gps พิกัด' : it.key === 'news' ? 'ราคา ข่าว ตลาด อากาศ' : it.key === 'annual' ? 'ปฏิทิน แผน ปี' : it.key === 'community' ? 'กลุ่ม แดชบอร์ด ชุมชน' : it.key === 'network' ? 'สมาชิก คำขอเข้ากลุ่ม เครือข่าย วิสาหกิจ ics อินทรีย์ ล็อต' : 'โปรไฟล์ บัญชี' })),
     { key: 'assistant', icon: '🤖', label: 'ผู้ช่วย AI', keywords: 'ถาม แชท ช่วย ai', onPress: () => setPage('assistant') },
     { key: 'moisture', icon: '💧', label: 'วัดความชื้นดิน', keywords: 'ความชื้น เซนเซอร์ น้ำ', onPress: () => { setPage('home'); setRecordMode('daily'); setBottomTab('home'); setShowMore(true); } },
     { key: 'tab-chat', icon: '💬', label: 'แชท/ปรึกษา (ผู้ช่วย AI)', keywords: 'คุย เจ้าหน้าที่ ai ถาม', onPress: () => { setPage('home'); setBottomTab('chat'); } },
@@ -595,7 +610,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onLogo
           </View>
           <View style={h.statRow}>
             {[
-              { icon: farmGap?.icon || '🛡️', value: farmGap?.value || 'ยังไม่ระบุ', label: 'มาตรฐาน GAP' },
+              { icon: farmIcs.icon, value: farmIcs.value, label: 'สถานะสมาชิก' },
               {
                 icon: '🗺️',
                 value: farmProfile ? `${farmProfile.plots} แปลง` : 'ยังไม่ระบุ',
@@ -974,8 +989,8 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onLogo
               <Text style={f.infoValue}>{farmProfile?.place ? formatPlace(farmProfile.place) : 'ยังไม่ระบุ (ถ่ายรูปแปลงเพื่อบันทึก GPS)'}</Text>
             </View>
             <View style={f.infoRow}>
-              <Text style={f.infoLabel}>🛡️ สถานะ GAP:</Text>
-              <Text style={[f.infoValue, { color: farmGap?.color || '#52645a' }]}>{farmGap?.profile || 'ยังไม่ระบุ'}</Text>
+              <Text style={f.infoLabel}>🌿 สถานะสมาชิก (AFL):</Text>
+              <Text style={[f.infoValue, { color: farmIcs.color }]}>{farmIcs.profile}</Text>
             </View>
 
             <TouchableOpacity style={f.closeModalBtn} onPress={goHomeDaily}>

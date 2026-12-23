@@ -1,10 +1,11 @@
 // api/trace.js
+import { ICS_RULES, MEMBER_STATUS } from '../data/icsRules.js';
 const TESTER_10_DAYS_LOGS = [
   {
     date: '20 พ.ย. 2569',
     plot: 'แปลง A1 (ข้าวหอมมะลิ 105)',
     activity: 'ตรวจเช็กความชื้นก่อนเก็บเกี่ยว',
-    activityNote: 'เมล็ดข้าวสุกเหลืองสม่ำเสมอเกิน 85% พร้อมเก็บเกี่ยวตามมาตรฐาน GAP',
+    activityNote: 'เมล็ดข้าวสุกเหลืองสม่ำเสมอเกิน 85% พร้อมเก็บเกี่ยว',
     input: 'งดใช้ปุ๋ยและสารทุกชนิด (ระยะปลอดภัยก่อนเก็บเกี่ยว)',
     selfMade: 'ไม่ได้ทำ',
     water: 'ระบายน้ำออกจากแปลงแห้งสนิทแล้ว',
@@ -26,7 +27,7 @@ const TESTER_10_DAYS_LOGS = [
     date: '18 พ.ย. 2569',
     plot: 'แปลง A1 (ข้าวหอมมะลิ 105)',
     activity: 'จัดเตรียมลานตากและกระสอบสะอาด',
-    activityNote: 'ทำความสะอาดผ้าใบและภาชนะบรรจุตามข้อกำหนด GAP หมวดที่ 5',
+    activityNote: 'ทำความสะอาดผ้าใบและภาชนะบรรจุแยกจากผลผลิตทั่วไปตามกฎ ICS ข้อ 9',
     input: 'ไม่ได้ทำ',
     selfMade: 'ไม่ได้ทำ',
     water: 'ไม่ได้ทำ',
@@ -112,13 +113,7 @@ const TESTER_10_DAYS_LOGS = [
   },
 ];
 
-const GAP_STANDARDS = [
-  '1. แหล่งน้ำสะอาด ไร้สารปนเปื้อน',
-  '2. พื้นที่ปลูกไม่มีประวัติสารพิษตกค้าง',
-  '3. วัตถุอันตรายจัดเก็บมิดชิด',
-  '4. จัดการคุณภาพก่อนการเก็บเกี่ยว',
-  '5. ภาชนะบรรจุและสถานที่พักสะอาด',
-];
+const ICS_CRITERIA = ICS_RULES.map((rule) => rule.title);
 
 function escapeHtml(str = '') {
   return String(str)
@@ -135,9 +130,11 @@ export default function handler(req, res) {
     lot = 'PKM-20261120-089-A1',
     farmer = 'ป้าเทสเตอร์',
     farmerId = 'FRM-TESTER-01',
-    passed = '5',
-    total = '5',
+    passed = '10',
+    total = '10',
     days = '10',
+    status = '',
+    member = '',
   } = req.query;
 
   // ลิงก์เก่าแบบ mode=demo ให้เปิดหน้าประวัติการบันทึก
@@ -148,6 +145,13 @@ export default function handler(req, res) {
   const safePassed = escapeHtml(passed);
   const safeTotal = escapeHtml(total);
   const safeDays = escapeHtml(days);
+  const statusInfo = MEMBER_STATUS[status] || null;
+  const isOrganic = status === 'O';
+  const statusLabel = statusInfo ? statusInfo.label : 'รอคณะกรรมการพิจารณาสถานะ';
+  const saleNote = isOrganic
+    ? 'ผลผลิตจากสมาชิกสถานะ O ที่ CB อนุมัติแล้ว · จำหน่ายเป็นผลผลิตอินทรีย์ได้'
+    : 'ผลผลิตระยะปรับเปลี่ยน/ทั่วไป · ยังจำหน่ายเป็นผลผลิตอินทรีย์ไม่ได้';
+  const safeMember = escapeHtml(member);
 
   const today = new Date();
   const issueDate = today.toLocaleDateString('th-TH', {
@@ -155,15 +159,8 @@ export default function handler(req, res) {
     month: 'long',
     year: 'numeric',
   });
-  const nextYear = new Date(today);
-  nextYear.setFullYear(today.getFullYear() + 1);
-  const expireDate = nextYear.toLocaleDateString('th-TH', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
 
-  const baseQuery = `lot=${encodeURIComponent(lot)}&farmer=${encodeURIComponent(farmer)}&farmerId=${encodeURIComponent(farmerId)}&passed=${encodeURIComponent(passed)}&total=${encodeURIComponent(total)}&days=${encodeURIComponent(days)}`;
+  const baseQuery = `lot=${encodeURIComponent(lot)}&farmer=${encodeURIComponent(farmer)}&farmerId=${encodeURIComponent(farmerId)}&passed=${encodeURIComponent(passed)}&total=${encodeURIComponent(total)}&days=${encodeURIComponent(days)}&status=${encodeURIComponent(status)}&member=${encodeURIComponent(member)}`;
   const certLink = `/api/trace?mode=cert&${baseQuery}`;
   const logsLink = `/api/trace?mode=logs&${baseQuery}`;
 
@@ -172,16 +169,22 @@ export default function handler(req, res) {
   const certBody = `
     <div class="cert-card">
       <div class="proto-banner">ต้นแบบ (Prototype) · ผลการตรวจภายในของกลุ่ม ไม่ใช่ใบรับรองจากหน่วยรับรอง</div>
-      <div class="cert-ribbon">✓ ผ่านการตรวจประเมินภายในกลุ่ม (ICS) ตามเกณฑ์ GAP</div>
+      <div class="cert-ribbon">✓ ผ่านการตรวจภายในของกลุ่ม (ICS)</div>
       <div class="cert-emblem">🌾</div>
       <div class="cert-org">กลุ่มวิสาหกิจชุมชน ต.ผักไหม อ.ห้วยทับทัน จ.ศรีสะเกษ</div>
-      <h1 class="cert-title">หนังสือรับรองผลการตรวจประเมินภายใน (ตามเกณฑ์ GAP)</h1>
-      <p class="cert-sub">ออกโดยผู้ตรวจภายในของกลุ่มผ่านแอปแปลงใจ แสดงว่าแปลงนี้บันทึกกิจกรรมครบถ้วนและผ่านการตรวจภายใน เอกสารนี้ไม่ใช่ใบรับรองมาตรฐาน GAP ที่ออกโดยกรมการข้าวหรือหน่วยรับรอง</p>
+      <h1 class="cert-title">ผลการตรวจภายใน (ICS) ตามกฎเกษตรอินทรีย์ 10 ข้อ</h1>
+      <p class="cert-sub">ออกโดยผู้ตรวจภายในของกลุ่มผ่านแอปแปลงใจ แสดงว่าแปลงนี้บันทึกกิจกรรมครบถ้วนและผ่านการตรวจภายใน ใช้เตรียมข้อมูลส่งต่อหน่วยรับรองภายนอก (CB) เอกสารนี้ไม่ใช่ใบรับรองเกษตรอินทรีย์</p>
 
       <div class="farmer-highlight">
         <div class="label">ชื่อเกษตรกรเจ้าของแปลง</div>
         <div class="name">คุณ${safeFarmer}</div>
-        <div class="meta">รหัสเกษตรกร: ${safeFarmerId} · พันธุ์ข้าวหอมมะลิ 105</div>
+        <div class="meta">${safeMember ? `รหัสสมาชิก: ${safeMember}` : `รหัสเกษตรกร: ${safeFarmerId}`} · พันธุ์ข้าวหอมมะลิ 105</div>
+      </div>
+
+      <div class="status-box ${isOrganic ? 'status-o' : 'status-t'}">
+        <div class="status-label">สถานะสมาชิก (ตาราง AFL)</div>
+        <div class="status-val">${escapeHtml(statusLabel)}</div>
+        <div class="status-note">${isOrganic ? '🌿' : '⏳'} ${escapeHtml(saleNote)}</div>
       </div>
 
       <div class="info-grid">
@@ -198,14 +201,14 @@ export default function handler(req, res) {
           <div class="info-val">${issueDate}</div>
         </div>
         <div class="info-box">
-          <div class="info-label">ใช้อ้างอิงผลตรวจถึง</div>
-          <div class="info-val">${expireDate}</div>
+          <div class="info-label">ขั้นต่อไป</div>
+          <div class="info-val">${isOrganic ? 'CB (CERES) อนุมัติแล้ว · ตรวจติดตามรายปี' : 'ส่งต่อหน่วยรับรอง (CB) ตรวจ'}</div>
         </div>
       </div>
 
-      <div class="section-title">หัวข้อตามเกณฑ์ GAP ที่ผ่านการตรวจภายใน</div>
+      <div class="section-title">กฎ 10 ข้อที่ผ่านการตรวจภายใน</div>
       <ul class="gap-list">
-        ${GAP_STANDARDS.map((item) => `<li><span class="check">✓</span><span>${item}</span></li>`).join('')}
+        ${ICS_CRITERIA.map((item) => `<li><span class="check">✓</span><span>${item}</span></li>`).join('')}
       </ul>
 
       <div class="auditor-box">
@@ -495,7 +498,13 @@ export default function handler(req, res) {
     .row:last-child { border-bottom: none; padding-bottom: 0; }
     .row span { color: #64748b; flex-shrink: 0; }
     .row strong { color: #1e293b; text-align: right; font-weight: 500; }
-  </style>
+    .status-box { border-radius: 16px; padding: 14px 16px; margin: 0 0 18px; text-align: left; }
+  .status-o { background: #dcfce7; border: 1px solid #86efac; }
+  .status-t { background: #fef3c7; border: 1px solid #fcd34d; }
+  .status-label { font-size: 12px; color: #475569; }
+  .status-val { font-size: 18px; font-weight: 800; color: #0f172a; margin-top: 2px; }
+  .status-note { font-size: 13px; margin-top: 4px; color: #334155; }
+</style>
 </head>
 <body>
   <div class="container">
