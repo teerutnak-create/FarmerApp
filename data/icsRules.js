@@ -51,10 +51,10 @@ export const isOrganicStatus = (status) => status === 'O';
 // ขั้นตอนรับสมาชิกใหม่ 5 ขั้น
 // where: 'app' = ทำในแอป, 'offline' = ทำนอกแอปแล้วมาติ๊ก
 export const MEMBERSHIP_STEPS = [
-  { step: 1, key: 'apply', title: 'ยื่นใบสมัคร', who: 'ผู้สมัคร / ทีมเอกสาร', where: 'app' },
+  { step: 1, key: 'apply', title: 'ยื่นใบสมัคร + ออกรหัสผู้สมัคร', who: 'เจ้าหน้าที่ผู้รับใบสมัคร / ทีมเอกสาร', where: 'app' },
   { step: 2, key: 'visit', title: 'ลงตรวจแปลง + ประเมินความเสี่ยง', who: 'ผู้จัดการ ICS / ทีมเอกสาร', where: 'app' },
   { step: 3, key: 'approval', title: 'กรรมการอนุมัติ + ค่าสมัคร/ค่าหุ้น', who: 'คณะกรรมการ / ประธาน / เหรัญญิก', where: 'offline' },
-  { step: 4, key: 'contract', title: 'เซ็นสัญญาการผลิต + ออกรหัสสมาชิก', who: 'ผู้จัดการ ICS', where: 'offline' },
+  { step: 4, key: 'contract', title: 'เซ็นสัญญาการผลิต', who: 'ผู้จัดการ ICS', where: 'offline' },
   { step: 5, key: 'training', title: 'อบรมสมาชิกใหม่', who: 'กลุ่ม / คณะกรรมการส่งเสริม', where: 'offline' },
 ];
 

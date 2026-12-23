@@ -17,9 +17,11 @@ import {
   recordFieldVisit,
   recordTraining,
   rejectApplication,
+  resetApplicantPin,
   submitApplication,
 } from '../../services/farmerNetworkService';
 import { currentGps, pickPhoto } from '../../lib/pickPhoto';
+import { notify } from '../../utils/notify';
 
 const CROP_OPTIONS = ['ข้าวหอมมะลิ 105', 'ถั่วเหลือง'];
 const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
@@ -72,6 +74,23 @@ export function StepTracker({ app }) {
   );
 }
 
+// สถานะของผู้สมัคร (ยังไม่ใช่สมาชิกจนผ่านขั้น 5) · short = ป้ายสั้น, text = คำอธิบาย
+export const APPLICANT_STATUS = {
+  1: { short: 'รอตรวจสอบเอกสาร', text: 'ทีมเอกสารกำลังตรวจความครบถ้วนของใบสมัครและเอกสารประกอบ' },
+  2: { short: 'รอลงตรวจแปลง', text: 'ผู้จัดการ ICS จะลงพื้นที่ตรวจแปลงจริงและประเมินความเสี่ยงของแปลง' },
+  3: { short: 'รอคณะกรรมการพิจารณา', text: `ที่ประชุมคณะกรรมการพิจารณาใบสมัคร · แจ้งผลภายใน ${RULES_NUMBERS.decisionDays} วันนับจากวันยื่น` },
+  4: { short: 'ผ่านการพิจารณา · รอทำสัญญา', text: 'คณะกรรมการอนุมัติแล้ว รอนัดเซ็นสัญญาการผลิต' },
+  5: { short: 'รอเข้ารับการอบรม', text: 'เซ็นสัญญาแล้ว รอเข้ารับการอบรมสมาชิกใหม่ก่อนเริ่มเป็นสมาชิก' },
+  member: { short: 'อนุมัติเป็นสมาชิกแล้ว', text: 'เป็นสมาชิกแล้ว · รอคณะกรรมการพิจารณาสถานะการผลิต (C/T1/T2/T3/O)' },
+  rejected: { short: 'ไม่ผ่านการพิจารณา', text: 'ใบสมัครไม่ผ่านการพิจารณา' },
+};
+
+const credentialText = (res) =>
+  `รหัสผู้สมัคร: ${res.login}\n` +
+  `เข้าสู่ระบบด้วยรหัสนี้${res.phoneLogin ? ` หรือเบอร์ ${res.phoneLogin}` : ''}\n` +
+  `รหัสผ่านชั่วคราว: ${res.pin}\n\n` +
+  'แจ้งให้ผู้สมัครทราบ · รหัสผ่านแสดงครั้งนี้ครั้งเดียว · รหัสผู้สมัครจะใช้เป็นรหัสสมาชิกเมื่อได้รับอนุมัติ';
+
 // ---------- ฟอร์มใบสมัคร ----------
 export function ApplicationForm({ state, user, prefill, onDone, onCancel, run }) {
   const [form, setForm] = useState(() => ({
@@ -101,7 +120,6 @@ export function ApplicationForm({ state, user, prefill, onDone, onCancel, run })
     }
   };
   const check = checkEligibility(form);
-  const filledForOther = Boolean(prefill) || user?.role === 'officer';
 
   const field = (key, label, props = {}) => (
     <View style={m.field}>
@@ -112,9 +130,9 @@ export function ApplicationForm({ state, user, prefill, onDone, onCancel, run })
 
   return (
     <View style={m.card}>
-      <Text style={m.title}>📝 ใบสมัครเข้ากลุ่ม (ขั้นที่ 1)</Text>
+      <Text style={m.title}>📝 รับใบสมัคร (ขั้นที่ 1)</Text>
       <Text style={m.note}>
-        {filledForOther ? `กรอกแทนผู้สมัคร โดย ${user?.name || '-'} · ` : ''}รับสมัครได้ทุกพื้นที่ · หลังยื่น ทีมเอกสารจะตรวจเอกสาร แล้วผู้จัดการ ICS ลงตรวจแปลงก่อนเข้าที่ประชุมกรรมการ
+        เจ้าหน้าที่ผู้รับใบสมัคร: {user?.name || '-'} · รับสมัครได้ทุกพื้นที่ · เมื่อบันทึก ระบบออกรหัสผู้สมัครและสร้างบัญชีให้ผู้สมัครเข้ามาดูสถานะได้ทันที ผู้สมัครยังไม่ใช่สมาชิกจนผ่านครบ 5 ขั้น
       </Text>
       {field('name', 'ชื่อ-นามสกุลผู้สมัคร *', { placeholder: 'เช่น นางมาลี ศรีสุข' })}
       {field('phone', 'เบอร์โทรศัพท์', { placeholder: '08X-XXX-XXXX', keyboardType: 'phone-pad' })}
@@ -166,12 +184,13 @@ export function ApplicationForm({ state, user, prefill, onDone, onCancel, run })
           style={[m.primaryBtn, !check.ok && m.btnDisabled]}
           disabled={!check.ok}
           onPress={() => run(async () => {
-            const next = await submitApplication(state, user, { applicantId: prefill?.id || null, applicant: form });
+            const res = await submitApplication(state, user, { applicantId: prefill?.id || null, applicant: form });
+            notify('รับใบสมัครแล้ว ✅', credentialText(res));
             onDone();
-            return next;
+            return res.state;
           })}
         >
-          <Text style={m.primaryText}>📨 ยื่นใบสมัคร</Text>
+          <Text style={m.primaryText}>📨 บันทึกใบสมัคร + ออกรหัสผู้สมัคร</Text>
         </TouchableOpacity>
         <TouchableOpacity style={m.ghostBtn} onPress={onCancel}><Text style={m.ghostText}>ยกเลิก</Text></TouchableOpacity>
       </View>
@@ -180,15 +199,6 @@ export function ApplicationForm({ state, user, prefill, onDone, onCancel, run })
 }
 
 // ---------- การ์ดใบสมัคร ----------
-const STEP_STATUS_TEXT = {
-  1: 'รอทีมเอกสารตรวจความครบถ้วน',
-  2: 'รอผู้จัดการ ICS ลงตรวจแปลงและประเมินความเสี่ยง',
-  3: 'รอที่ประชุมคณะกรรมการพิจารณา',
-  4: 'อนุมัติแล้ว · รอเซ็นสัญญาการผลิต',
-  5: 'เซ็นสัญญาแล้ว · รออบรมสมาชิกใหม่',
-  member: 'เป็นสมาชิกแล้ว · รอคณะกรรมการพิจารณาสถานะ (C/T1/T2/T3/O)',
-  rejected: 'ไม่รับเข้ากลุ่ม',
-};
 
 function DoneLine({ label, stamp }) {
   if (!stamp) return null;
@@ -232,12 +242,24 @@ export function ApplicationCard({ app, state, user, run }) {
       </View>
       <Text style={m.sub}>📍 {a.village ? `${a.village} ` : ''}ต.{a.subdistrict} อ.{a.district || '-'} จ.{a.province}</Text>
       <Text style={m.sub}>🌾 {a.crops.join(' · ')} · {a.rai} ไร่ · อายุ {a.age} ปี · {a.labor === 'family' ? 'แรงงานครอบครัว' : 'จ้างแรงงาน'}</Text>
-      <Text style={m.sub}>กรอกโดย {app.filledBy.name}{app.filledBy.name !== a.name ? ' (กรอกแทน)' : ''} · {formatThaiDay(app.createdAt)}</Text>
+      {app.memberCode ? (
+        <Text style={m.code}>
+          🪪 {app.current === 'member' ? 'รหัสสมาชิก' : 'รหัสผู้สมัคร'} {app.memberCode}
+          {app.current === 'member' ? '' : ' · ใช้เป็นรหัสสมาชิกเมื่อได้รับอนุมัติ'}
+        </Text>
+      ) : null}
+      <Text style={m.sub}>รับใบสมัครโดย {app.filledBy.name} · {formatThaiDay(app.createdAt)}</Text>
       <StepTracker app={app} />
-      <Text style={[m.status, app.current === 'rejected' && { color: '#991b1b' }, app.current === 'member' && { color: '#166534' }]}>
-        {STEP_STATUS_TEXT[app.current]}
-        {app.current === 'rejected' && app.rejectedReason ? ` · ${app.rejectedReason}` : ''}
-      </Text>
+      <View style={[m.statusBox, app.current === 'rejected' && m.statusBoxRed, app.current === 'member' && m.statusBoxGreen]}>
+        <Text style={[m.status, app.current === 'rejected' && { color: '#991b1b' }, app.current === 'member' && { color: '#166534' }]}>
+          สถานะ: {APPLICANT_STATUS[app.current]?.short}
+          {typeof app.current === 'number' ? ` (ขั้นที่ ${app.current}/5)` : ''}
+        </Text>
+        <Text style={m.statusText}>
+          {APPLICANT_STATUS[app.current]?.text}
+          {app.current === 'rejected' && app.rejectedReason ? ` · ${app.rejectedReason}` : ''}
+        </Text>
+      </View>
       {timers.decisionLate && <Text style={m.alertRed}>⏰ เกิน {RULES_NUMBERS.decisionDays} วันแล้ว ยังไม่ได้แจ้งผลผู้สมัคร</Text>}
       {!timers.decisionLate && timers.decisionSoon && <Text style={m.alertOrange}>⏰ เหลือ {timers.daysLeft} วัน ต้องแจ้งผลภายใน {RULES_NUMBERS.decisionDays} วันนับจากวันยื่น</Text>}
       {timers.feeLate && <Text style={m.alertRed}>💰 มติอนุมัติมาแล้ว {timers.feeDays} วัน ยังไม่ได้รับค่าสมัคร/ค่าหุ้น (กำหนด {RULES_NUMBERS.feeDays} วัน)</Text>}
@@ -255,7 +277,7 @@ export function ApplicationCard({ app, state, user, run }) {
       <DoneLine label="มติที่ประชุมกรรมการอนุมัติ" stamp={s.approval?.meeting} />
       <DoneLine label="ประธานลงนามรับเข้า" stamp={s.approval?.chair} />
       <DoneLine label={`รับค่าสมัคร ${RULES_NUMBERS.applicationFee} บาท + ค่าหุ้น ${RULES_NUMBERS.minShares} หุ้น (${RULES_NUMBERS.minShares * RULES_NUMBERS.sharePrice} บาท)`} stamp={s.approval?.fee} />
-      {s.contract && <DoneLine label={`เซ็นสัญญาการผลิต · รหัสสมาชิก ${s.contract.memberCode}`} stamp={s.contract} />}
+      <DoneLine label="เซ็นสัญญาการผลิต" stamp={s.contract} />
       <DoneLine label={`อบรมสมาชิกใหม่${s.training?.topic ? ` (${s.training.topic})` : ''}`} stamp={s.training} />
 
       {isOfficer && app.current === 1 && (
@@ -336,7 +358,7 @@ export function ApplicationCard({ app, state, user, run }) {
           <Text style={m.note}>สัญญาระบุ: กลุ่มเป็นผู้ยื่นรับรอง CERES · งดเคมี ไม่ปนผลผลิต · จดบันทึกและเก็บใบเสร็จ · ยินยอมให้ CERES เข้าตรวจ</Text>
           <PhotoSlot label="รูปสัญญาที่เซ็นแล้ว" photo={proof} onPick={() => grabPhoto(setProof)} />
           <TouchableOpacity style={m.primaryBtn} onPress={() => run(() => recordContract(state, user, app.id, { photo: proof }))}>
-            <Text style={m.primaryText}>✓ เซ็นสัญญาแล้ว ออกรหัสสมาชิก</Text>
+            <Text style={m.primaryText}>✓ เซ็นสัญญาแล้ว</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -346,12 +368,27 @@ export function ApplicationCard({ app, state, user, run }) {
           <Text style={m.panelTitle}>ขั้น 5 · อบรมสมาชิกใหม่</Text>
           <TextInput style={m.input} value={topic} onChangeText={setTopic} placeholder="หัวข้ออบรม (ว่างไว้ = ระบบ ICS · กฎอินทรีย์ · มาตรฐาน)" placeholderTextColor="#90a4ae" />
           <TouchableOpacity style={m.primaryBtn} onPress={() => run(() => recordTraining(state, user, app.id, { topic }))}>
-            <Text style={m.primaryText}>✓ อบรมแล้ว รับเป็นสมาชิก</Text>
+            <Text style={m.primaryText}>✓ อบรมแล้ว อนุมัติเป็นสมาชิก ({app.memberCode || 'รหัสเดิม'})</Text>
           </TouchableOpacity>
         </View>
       )}
 
-      {!isOfficer && (app.current === 1 || app.current === 2) && app.filledBy.id === user?.id && (
+      {isOfficer && app.account && app.current !== 'rejected' && (
+        <TouchableOpacity
+          style={[m.ghostBtn, { marginTop: 8 }]}
+          onPress={async () => {
+            try {
+              notify('ออกรหัสผ่านใหม่แล้ว 🔑', credentialText(await resetApplicantPin(state, user, app.id)));
+            } catch (error) {
+              run(() => Promise.reject(error));
+            }
+          }}
+        >
+          <Text style={m.ghostText}>🔑 ออกรหัสผ่านชั่วคราวใหม่ให้ผู้สมัคร</Text>
+        </TouchableOpacity>
+      )}
+
+      {isOfficer && (app.current === 1 || app.current === 2) && (
         <TouchableOpacity style={[m.ghostBtn, { marginTop: 8 }]} onPress={() => run(() => cancelApplication(state, user, app.id))}>
           <Text style={m.ghostText}>ยกเลิกใบสมัคร</Text>
         </TouchableOpacity>
@@ -408,6 +445,11 @@ const m = StyleSheet.create({
   dotTextOn: { color: '#ffffff' },
   trackLabel: { fontSize: 10.5, color: '#64748b', textAlign: 'center', lineHeight: 14 },
   trackLabelActive: { color: '#92400e', fontWeight: '800' },
+  code: { fontSize: 14, fontWeight: '800', color: '#1f6f43', marginTop: 2 },
+  statusBox: { backgroundColor: '#fff7ed', borderRadius: 12, padding: 10, marginTop: 8, borderWidth: 1, borderColor: '#fed7aa' },
+  statusBoxRed: { backgroundColor: '#fef2f2', borderColor: '#fecaca' },
+  statusBoxGreen: { backgroundColor: '#effaf2', borderColor: '#bfe6c9' },
+  statusText: { fontSize: 13, color: '#475569', marginTop: 2, lineHeight: 19 },
   status: { fontSize: 14, fontWeight: '800', color: '#92400e', marginTop: 4 },
   alertRed: { fontSize: 13, fontWeight: '700', color: '#b91c1c' },
   alertOrange: { fontSize: 13, fontWeight: '700', color: '#b45309' },

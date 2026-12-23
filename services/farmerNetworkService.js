@@ -3,10 +3,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DEFAULT_MEMBER_IDS, NETWORK_FARMERS, POOL_SEASON_YEAR } from '../data/farmerNetwork';
 import { MAX_YIELD_KG_PER_RAI, RISK_CHECKS, RULES_NUMBERS, STATUS_ORDER } from '../data/icsRules';
+import { createApplicantAccount, removeApplicantAccount, resetApplicantAccountPin } from './localAuthService';
 
 const STORAGE_KEY = 'plangjai_farmer_network_v2';
 
-// applications = ใบสมัครเข้ากลุ่ม | customFarmers = ผู้สมัครที่ไม่มีในรายชื่อเดิม
+// applications = ใบสมัคร (ผู้สมัครยังไม่ใช่สมาชิกจนผ่านขั้น 5) | customFarmers = ผู้สมัครที่ไม่มีในรายชื่อเดิม
 // memberInfo = ข้อมูลสมาชิกที่เพิ่ม/แก้ในเครื่อง (รหัสสมาชิก วันเซ็นสัญญา สถานะ AFL)
 const initialState = () => ({
   memberIds: [...DEFAULT_MEMBER_IDS],
@@ -234,7 +235,11 @@ export const checkEligibility = (applicant) => {
 
 export const OPEN_STEPS = [1, 2, 3, 4, 5];
 
+// รับใบสมัครได้เฉพาะเจ้าหน้าที่ (ผู้สมัครยื่นคำร้องกับเจ้าหน้าที่ ไม่ได้สมัครผ่านเว็บเอง)
+// ตอนรับใบสมัคร ระบบออกรหัสผู้สมัครและสร้างบัญชีให้ทันที รหัสนี้ใช้เป็นรหัสสมาชิกเมื่อได้รับอนุมัติ (ไม่ออกรหัสใหม่)
+// คืนค่า { state, memberCode, login, phoneLogin, pin } · pin แสดงให้เจ้าหน้าที่ครั้งเดียว ไม่เก็บไว้
 export const submitApplication = async (state, actor, { applicantId = null, applicant }) => {
+  requireOfficer(actor, 'รับใบสมัคร');
   const check = checkEligibility(applicant);
   if (!check.ok) throw new Error(check.errors.join('\n'));
   if (applicantId && state.memberIds.includes(applicantId)) throw new Error('เกษตรกรรายนี้เป็นสมาชิกอยู่แล้ว');
@@ -243,9 +248,15 @@ export const submitApplication = async (state, actor, { applicantId = null, appl
     ((applicantId && app.applicantId === applicantId) || (applicant.phone && app.applicant.phone === applicant.phone))
   );
   if (duplicate) throw new Error('มีใบสมัครของผู้สมัครรายนี้ที่ยังดำเนินการอยู่แล้ว');
+  const stampNow = Date.now();
+  const personId = applicantId || `cand-${stampNow}`;
+  const memberCode = nextMemberCode(state);
+  const account = await createApplicantAccount({ id: personId, name: applicant.name, phone: applicant.phone, dob: applicant.dob, memberCode });
   const application = {
-    id: `app-${Date.now()}`,
-    applicantId,
+    id: `app-${stampNow}`,
+    applicantId: personId,
+    memberCode,
+    account: { login: memberCode, phoneLogin: account.phoneLogin },
     applicant: { ...applicant, rai: Number(applicant.rai), age: check.age },
     warnings: check.warnings,
     filledBy: { id: actor?.id || 'unknown', name: actor?.name || 'ผู้สมัคร', role: actor?.role || 'farmer' },
@@ -253,8 +264,21 @@ export const submitApplication = async (state, actor, { applicantId = null, appl
     current: 1,
     steps: {},
   };
-  return save({ ...state, applications: [application, ...state.applications] });
+  const next = await save({ ...state, applications: [application, ...state.applications] });
+  return { state: next, memberCode, login: account.login, phoneLogin: account.phoneLogin, pin: account.pin };
 };
+
+// ออกรหัสผ่านชั่วคราวใหม่ให้ผู้สมัคร (กรณีลืม) · คืนค่า { login, phoneLogin, pin }
+export const resetApplicantPin = async (state, actor, appId) => {
+  requireOfficer(actor, 'ออกรหัสผ่านใหม่ให้ผู้สมัคร');
+  const app = state.applications.find((item) => item.id === appId);
+  if (!app?.account) throw new Error('ใบสมัครนี้ไม่มีบัญชีผู้สมัคร');
+  return resetApplicantAccountPin(app.applicantId);
+};
+
+// ใบสมัครล่าสุดของผู้ใช้คนนี้ (ให้ผู้สมัครดูความคืบหน้าของตัวเอง)
+export const findMyApplication = (state, userId) =>
+  (state?.applications || []).find((app) => app.applicantId === userId) || null;
 
 const updateApplication = (state, appId, change) => {
   const app = state.applications.find((item) => item.id === appId);
@@ -269,6 +293,7 @@ const nextMemberCode = (state) => {
   const existing = [
     ...NETWORK_FARMERS.map((farmer) => farmer.memberCode),
     ...Object.values(state.memberInfo || {}).map((info) => info.memberCode),
+    ...(state.applications || []).map((app) => app.memberCode),
   ].filter(Boolean);
   const maxSeq = existing.reduce((max, code) => Math.max(max, Number(String(code).split('-').pop()) || 0), 0);
   return `PKM-${yearBe}-${String(maxSeq + 1).padStart(4, '0')}`;
@@ -314,13 +339,12 @@ export const recordApprovalPart = async (state, actor, appId, part, { photo = nu
   }));
 };
 
-// ขั้น 4: เซ็นสัญญาการผลิตแล้ว → ระบบออกรหัสสมาชิก
+// ขั้น 4: เซ็นสัญญาการผลิตแล้ว (ใช้รหัสเดิมที่ออกตอนรับใบสมัคร)
 export const recordContract = async (state, actor, appId, { photo = null } = {}) => {
   requireOfficer(actor, 'บันทึกการเซ็นสัญญา');
-  const memberCode = nextMemberCode(state);
   return save(updateApplication(state, appId, (app) => {
     if (app.current !== 4) return app;
-    return { ...app, current: 5, steps: { ...app.steps, contract: stamp(actor, { photo, memberCode }) } };
+    return { ...app, current: 5, steps: { ...app.steps, contract: stamp(actor, { photo }) } };
   }));
 };
 
@@ -331,10 +355,9 @@ export const recordTraining = async (state, actor, appId, { topic = '' } = {}) =
   if (!app || app.current !== 5) return state;
   const training = stamp(actor, { topic: topic || 'ระบบ ICS · กฎการทำอินทรีย์ · มาตรฐานที่ขอรับรอง' });
   const contract = app.steps.contract;
-  let memberId = app.applicantId;
+  const memberId = app.applicantId || `new-${app.id.slice(4)}`;
   let customFarmers = state.customFarmers;
-  if (!memberId) {
-    memberId = `new-${app.id.slice(4)}`;
+  if (!getFarmer(memberId) && !customFarmers.some((farmer) => farmer.id === memberId)) {
     const a = app.applicant;
     customFarmers = [...customFarmers, {
       id: memberId,
@@ -355,7 +378,7 @@ export const recordTraining = async (state, actor, appId, { topic = '' } = {}) =
     memberIds: state.memberIds.includes(memberId) ? state.memberIds : [...state.memberIds, memberId],
     memberInfo: {
       ...state.memberInfo,
-      [memberId]: { memberCode: contract.memberCode, joinedAt: contract.at, status: null, statusHistory: [] },
+      [memberId]: { memberCode: app.memberCode || contract.memberCode, joinedAt: contract.at, status: null, statusHistory: [] },
     },
     applications: state.applications.map((item) =>
       item.id === appId ? { ...item, current: 'member', memberId, steps: { ...item.steps, training } } : item
@@ -364,18 +387,19 @@ export const recordTraining = async (state, actor, appId, { topic = '' } = {}) =
 };
 
 export const rejectApplication = async (state, actor, appId, reason) => {
-  requireOfficer(actor, 'แจ้งผลไม่รับเข้ากลุ่ม');
+  requireOfficer(actor, 'แจ้งผลไม่ผ่านการพิจารณา');
   return save(updateApplication(state, appId, (app) => ({
     ...app, current: 'rejected', rejectedAt: todayIso(), rejectedReason: reason || 'ไม่ผ่านการพิจารณา',
   })));
 };
 
-// ผู้กรอกใบสมัครยกเลิกได้ก่อนกรรมการพิจารณา
+// เจ้าหน้าที่ยกเลิกใบสมัครได้ก่อนกรรมการพิจารณา (ลบบัญชีผู้สมัครด้วย)
 export const cancelApplication = async (state, actor, appId) => {
   const app = state.applications.find((item) => item.id === appId);
   if (!app) return state;
-  if (app.filledBy.id !== actor?.id && !isOfficer(actor)) throw new Error('ยกเลิกได้เฉพาะผู้กรอกใบสมัครหรือเจ้าหน้าที่');
-  if (!(app.current === 1 || app.current === 2)) throw new Error('ใบสมัครเข้าสู่การพิจารณาของกรรมการแล้ว ยกเลิกเองไม่ได้');
+  requireOfficer(actor, 'ยกเลิกใบสมัคร');
+  if (!(app.current === 1 || app.current === 2)) throw new Error('ใบสมัครเข้าสู่การพิจารณาของกรรมการแล้ว ยกเลิกไม่ได้ ให้บันทึกเป็นไม่ผ่านการพิจารณาแทน');
+  if (app.account) await removeApplicantAccount(app.applicantId);
   return save({ ...state, applications: state.applications.filter((item) => item.id !== appId) });
 };
 

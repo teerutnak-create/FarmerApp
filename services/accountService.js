@@ -9,7 +9,7 @@ import {
   signOut as signOutSupabase,
   signUp as signUpSupabase,
 } from './authService';
-import { restoreLocalSession, signIn as signInLocal, signOutLocal } from './localAuthService';
+import { hasLocalAccount, restoreLocalSession, signIn as signInLocal, signOutLocal } from './localAuthService';
 
 const findDemoUser = (login, password) => {
   const identifier = normalizeLoginIdentifier(login);
@@ -44,7 +44,8 @@ const toThaiError = (error, fallback) => {
 };
 
 export const signIn = async (login, password) => {
-  if (findDemoUser(login, password)) {
+  // บัญชีทดลอง หรือบัญชีผู้สมัครที่เจ้าหน้าที่สร้างให้ในเครื่องนี้ (ต้นแบบ)
+  if (findDemoUser(login, password) || (await hasLocalAccount(login))) {
     // บัญชีทดลอง: ออกจากบัญชี Supabase ที่อาจค้างอยู่ก่อน แล้วใช้เซสชันในเครื่อง
     await signOutSupabase().catch((error) => console.warn('Clearing Supabase session failed:', error));
     return signInLocal(login, password);

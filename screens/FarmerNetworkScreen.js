@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Image, Platform, StyleSheet } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { View, ScrollView } from '../components/ui/Primitives';
@@ -6,11 +6,12 @@ import { TouchableOpacity } from '../components/ui/Touch';
 import { Text, TextInput } from '../components/ui/Typography';
 import { HOME_GROUP, NETWORK_FARMERS, POOLS, POOL_SEASON_YEAR } from '../data/farmerNetwork';
 import { MEMBER_STATUS, STATUS_ORDER } from '../data/icsRules';
-import { ApplicationCard, ApplicationForm, formatThaiDay } from '../components/network/MembershipViews';
+import { APPLICANT_STATUS, ApplicationCard, ApplicationForm, StepTracker, formatThaiDay } from '../components/network/MembershipViews';
 import {
   buildAfl,
   cropKgThisSeason,
   deleteSale,
+  findMyApplication,
   listMembers,
   loadNetworkState,
   recordSale,
@@ -30,7 +31,8 @@ const POOL_BAR_COLORS = {
 };
 
 // ป้ายสถานะในตาราง AFL (กำหนดโดยคณะกรรมการพิจารณาสถานะ) ไม่ใช่ใบรับรอง
-const statusBadge = (farmer, mode) => {
+const statusBadge = (farmer, mode, app) => {
+  if (mode !== 'member' && app && typeof app.current === 'number') return { label: `ผู้สมัคร · ${APPLICANT_STATUS[app.current].short}`, bg: '#ffedd5', fg: '#9a3412' };
   if (mode !== 'member') return { label: 'ยังไม่เป็นสมาชิก', bg: '#e9eef0', fg: '#475569' };
   if (!farmer.status) return { label: 'รอพิจารณาสถานะ', bg: '#e9eef0', fg: '#475569' };
   const info = MEMBER_STATUS[farmer.status];
@@ -126,11 +128,16 @@ export default function FarmerNetworkScreen({ user }) {
     [state]
   );
   const pendingIds = useMemo(() => new Set(openApps.map((app) => app.applicantId).filter(Boolean)), [openApps]);
-  // เกษตรกรเห็นเฉพาะใบสมัครที่ตัวเองกรอกหรือของตัวเอง เจ้าหน้าที่เห็นทั้งหมด
-  const visibleApps = useMemo(
-    () => (state?.applications || []).filter((app) => isOfficer || app.filledBy.id === user?.id || app.applicantId === user?.id),
-    [state, isOfficer, user?.id]
-  );
+  // ใบสมัครเป็นงานของเจ้าหน้าที่เท่านั้น เกษตรกรไม่เห็นแท็บนี้
+  const visibleApps = useMemo(() => (isOfficer ? state?.applications || [] : []), [state, isOfficer]);
+  // ผู้สมัครที่ล็อกอินด้วยบัญชีที่เจ้าหน้าที่สร้างให้ เห็นใบสมัครของตัวเอง (อ่านอย่างเดียว)
+  const myApp = useMemo(() => (isOfficer ? null : findMyApplication(state, user?.id)), [state, isOfficer, user?.id]);
+  const autoTabbed = useRef(false);
+  useEffect(() => {
+    if (!state || autoTabbed.current) return;
+    autoTabbed.current = true;
+    if (myApp && myApp.current !== 'member') setTab('mine');
+  }, [state, myApp]);
   const outsiders = useMemo(() => {
     if (!state) return [];
     const q = query.trim().toLowerCase();
@@ -145,7 +152,7 @@ export default function FarmerNetworkScreen({ user }) {
   }
 
   const group = summarizeGroup(state);
-  const pendingCount = (isOfficer ? openApps : visibleApps.filter((app) => typeof app.current === 'number')).length;
+  const pendingCount = openApps.length;
   const pool = POOLS.find((item) => item.key === poolKey);
   const poolSummary = summarizePool(state, pool);
 
@@ -238,7 +245,7 @@ export default function FarmerNetworkScreen({ user }) {
 
   const renderFarmerCard = (farmer, mode) => {
     const stats = summarizeFarmer(farmer);
-    const badge = statusBadge(farmer, mode);
+    const badge = statusBadge(farmer, mode, isOfficer ? openApps.find((app) => app.applicantId === farmer.id) : null);
     const expanded = expandedId === farmer.id;
     const showHistory = historyId === farmer.id;
     const track = mode === 'member' ? memberTrack(farmer) : null;
@@ -413,21 +420,21 @@ export default function FarmerNetworkScreen({ user }) {
 
         {mode === 'outsider' && (
           <Text style={n.addHint}>
-            ถ้าเข้ากลุ่ม: {POOLS.map((item) => ({ item, kg: cropKgThisSeason(farmer, item.crop) }))
+            ถ้าได้รับอนุมัติเป็นสมาชิก: {POOLS.map((item) => ({ item, kg: cropKgThisSeason(farmer, item.crop) }))
               .filter(({ kg }) => kg > 0)
               .map(({ item, kg }) => `${item.icon} +${(kg / 1000).toFixed(1)} ตัน`)
               .join('  ') || 'ไม่มีผลผลิตปีนี้'}
           </Text>
         )}
 
-        {mode === 'outsider' && (
+        {mode === 'outsider' && isOfficer && (
           pendingIds.has(farmer.id) ? (
             <View style={[n.inviteBtn, n.inviteBtnWaiting]}>
-              <Text style={n.inviteWaitingText}>ยื่นใบสมัครแล้ว · ดูความคืบหน้าในแท็บใบสมัคร</Text>
+              <Text style={n.inviteWaitingText}>รับใบสมัครแล้ว · ติดตามความคืบหน้าในแท็บใบสมัคร</Text>
             </View>
           ) : (
             <TouchableOpacity style={n.inviteBtn} onPress={() => setApplyFor(farmer)}>
-              <Text style={n.inviteText}>📝 กรอกใบสมัครเข้ากลุ่ม</Text>
+              <Text style={n.inviteText}>📝 รับใบสมัคร</Text>
             </TouchableOpacity>
           )
         )}
@@ -477,16 +484,24 @@ export default function FarmerNetworkScreen({ user }) {
 
       <View style={n.tabs}>
         {[
+          ...(myApp ? [{ key: 'mine', label: 'ใบสมัคร' }] : []),
           { key: 'members', label: `สมาชิก (${members.length})` },
           { key: 'pool', label: 'กองกลาง' },
-          { key: 'find', label: 'ค้นหา/สมัคร' },
-          { key: 'invites', label: `ใบสมัคร${pendingCount ? ` (${pendingCount})` : ''}` },
+          { key: 'find', label: isOfficer ? 'ค้นหา/รับสมัคร' : 'ค้นหา' },
+          ...(isOfficer ? [{ key: 'invites', label: `ใบสมัคร${pendingCount ? ` (${pendingCount})` : ''}` }] : []),
         ].map((item) => (
           <TouchableOpacity key={item.key} style={[n.tab, tab === item.key && n.tabActive]} onPress={() => setTab(item.key)}>
             <Text style={[n.tabText, tab === item.key && n.tabTextActive]}>{item.label}</Text>
           </TouchableOpacity>
         ))}
       </View>
+
+      {tab === 'mine' && myApp && (
+        <>
+          <Text style={n.note}>ติดตามว่าใบสมัครของคุณอยู่ขั้นไหนของการตรวจสอบ · เจ้าหน้าที่ของกลุ่มเป็นผู้ดำเนินการแต่ละขั้น หากมีข้อสงสัยติดต่อเจ้าหน้าที่ ICS</Text>
+          <ApplicationCard app={myApp} state={state} user={user} run={run} />
+        </>
+      )}
 
       {tab === 'members' && (
         <>
@@ -678,7 +693,15 @@ export default function FarmerNetworkScreen({ user }) {
               ขั้นตอน 5 ขั้น: ① ยื่นใบสมัคร + เอกสาร → ② ลงตรวจแปลงและประเมินความเสี่ยง → ③ กรรมการอนุมัติ + ค่าสมัคร/ค่าหุ้น → ④ เซ็นสัญญาการผลิต + รหัสสมาชิก → ⑤ อบรม · ผลผลิตยิ่งรวมมาก กองกลางยิ่งใหญ่ ต่อรองราคาได้มากขึ้น
             </Text>
           </View>
-          {applyFor ? (
+          {!isOfficer && (
+            <View style={n.reachBox}>
+              <Text style={n.reachTitle}>📋 สนใจสมัครเป็นสมาชิก?</Text>
+              <Text style={n.reachText}>
+                ผู้สมัครยื่นคำร้องกับเจ้าหน้าที่ ICS ของกลุ่มโดยตรง พร้อมสำเนาบัตรประชาชนและเอกสารสิทธิ์ที่ดิน (หรือสัญญาเช่า) · เจ้าหน้าที่เป็นผู้รับและบันทึกใบสมัครในแอป สมาชิกสมัครแทนกันผ่านแอปไม่ได้
+              </Text>
+            </View>
+          )}
+          {!isOfficer ? null : applyFor ? (
             <ApplicationForm
               key={applyFor === 'new' ? 'new' : applyFor.id}
               state={state}
@@ -690,7 +713,7 @@ export default function FarmerNetworkScreen({ user }) {
             />
           ) : (
             <TouchableOpacity style={n.inviteBtn} onPress={() => setApplyFor('new')}>
-              <Text style={n.inviteText}>📝 กรอกใบสมัครให้ผู้สมัครรายใหม่ (ไม่มีในรายชื่อ)</Text>
+              <Text style={n.inviteText}>📝 รับใบสมัครจากผู้สมัครรายใหม่ (ไม่มีในรายชื่อ)</Text>
             </TouchableOpacity>
           )}
           {outsiders.length === 0
@@ -716,7 +739,7 @@ export default function FarmerNetworkScreen({ user }) {
               ? 'งานในแอป: ตรวจเอกสาร ลงตรวจแปลง · งานนอกแอป (ประชุม ลงนาม รับเงิน เซ็นสัญญา อบรม): ทำแล้วมาติ๊กพร้อมวันที่และรูปหลักฐาน'
               : 'ติดตามใบสมัครที่คุณยื่นหรือกรอกแทน · เจ้าหน้าที่ของกลุ่มเป็นผู้ดำเนินการแต่ละขั้น'}
           </Text>
-          {visibleApps.length === 0 && <Text style={n.empty}>ยังไม่มีใบสมัคร ไปที่แท็บ "ค้นหา/สมัคร" เพื่อกรอกใบสมัคร</Text>}
+          {visibleApps.length === 0 && <Text style={n.empty}>ยังไม่มีใบสมัคร ไปที่แท็บ "ค้นหา/รับสมัคร" เพื่อบันทึกใบสมัครที่ได้รับ</Text>}
           {visibleApps.map((app) => (
             <ApplicationCard key={app.id} app={app} state={state} user={user} run={run} />
           ))}

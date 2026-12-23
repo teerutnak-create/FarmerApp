@@ -77,6 +77,8 @@ const toPublicUser = (user) => ({
   groupName: user.groupName,
   isDemo: Boolean(user.isDemo),
   isLocal: !user.isDemo,
+  isApplicant: Boolean(user.isApplicant),
+  memberCode: user.memberCode || null,
 });
 
 const saveSession = async (user) => {
@@ -110,7 +112,7 @@ export const signIn = async (loginIdentifier, password) => {
   }
 
   const users = await getStoredUsers();
-  const storedUser = users.find((candidate) => candidate.login === login);
+  const storedUser = users.find((candidate) => candidate.login === login || (candidate.aliases || []).includes(login));
   if (!storedUser || !storedUser.passwordSalt || !storedUser.passwordHash) {
     throw new Error('เบอร์โทร/รหัสเจ้าหน้าที่ หรือรหัสผ่านไม่ถูกต้อง');
   }
@@ -161,6 +163,76 @@ export const signUp = async ({ name, phone, dob, password, role }) => {
   await writeJson(USERS_STORAGE_KEY, [...users, user]);
   await saveSession(user);
   return toPublicUser(user);
+};
+
+// ---------- บัญชีผู้สมัคร (เจ้าหน้าที่สร้างให้ตอนรับใบสมัคร) ----------
+// ต้นแบบ: เก็บในเครื่องนี้เท่านั้น (isDemo = ไม่ซิงก์ Supabase) · ล็อกอินด้วยรหัสผู้สมัคร/รหัสสมาชิก หรือเบอร์โทร
+const randomPin = () => {
+  const bytes = Crypto.getRandomBytes(4);
+  const value = ((bytes[0] << 24) | (bytes[1] << 16) | (bytes[2] << 8) | bytes[3]) >>> 0;
+  return String(100000 + (value % 900000));
+};
+
+const loginTaken = (users, login) =>
+  USERS.some((user) => user.login.toLowerCase() === login) ||
+  users.some((user) => user.login === login || (user.aliases || []).includes(login));
+
+export const hasLocalAccount = async (loginIdentifier) => {
+  try {
+    const login = normalizeLoginIdentifier(loginIdentifier);
+    return (await getStoredUsers()).some((user) => user.login === login || (user.aliases || []).includes(login));
+  } catch {
+    return false;
+  }
+};
+
+export const createApplicantAccount = async ({ id, name, phone, dob, memberCode }) => {
+  const users = await getStoredUsers();
+  if (users.some((user) => user.id === id)) throw new Error('ผู้สมัครรายนี้มีบัญชีอยู่แล้ว');
+  const login = normalizeLoginIdentifier(memberCode);
+  if (loginTaken(users, login)) throw new Error(`รหัส ${memberCode} ถูกใช้แล้ว`);
+  let alias = null;
+  if (String(phone || '').trim()) {
+    alias = normalizeLoginIdentifier(phone);
+    if (loginTaken(users, alias)) throw new Error('เบอร์โทรนี้มีบัญชีอยู่แล้ว ใช้เบอร์อื่นหรือเว้นว่างไว้');
+  }
+  const pin = randomPin();
+  const passwordSalt = Crypto.randomUUID();
+  const user = {
+    id,
+    name: String(name || '').trim(),
+    login,
+    aliases: alias ? [alias] : [],
+    phone: alias || '',
+    dob: dob || '',
+    groupId: DEFAULT_GROUP_ID,
+    groupName: DEFAULT_GROUP_NAME,
+    role: 'farmer',
+    memberCode,
+    passwordSalt,
+    passwordHash: await hashPassword(passwordSalt, pin),
+    isDemo: true,
+    isApplicant: true,
+    createdAt: new Date().toISOString(),
+  };
+  await writeJson(USERS_STORAGE_KEY, [...users, user]);
+  return { login: memberCode, phoneLogin: alias, pin };
+};
+
+export const resetApplicantAccountPin = async (id) => {
+  const users = await getStoredUsers();
+  const user = users.find((item) => item.id === id && item.isApplicant);
+  if (!user) throw new Error('ไม่พบบัญชีของผู้สมัครรายนี้ในเครื่องนี้');
+  const pin = randomPin();
+  const passwordSalt = Crypto.randomUUID();
+  const next = { ...user, passwordSalt, passwordHash: await hashPassword(passwordSalt, pin) };
+  await writeJson(USERS_STORAGE_KEY, users.map((item) => (item.id === id ? next : item)));
+  return { login: user.memberCode, phoneLogin: user.aliases?.[0] || null, pin };
+};
+
+export const removeApplicantAccount = async (id) => {
+  const users = await getStoredUsers();
+  await writeJson(USERS_STORAGE_KEY, users.filter((item) => !(item.id === id && item.isApplicant)));
 };
 
 export const restoreLocalSession = async () => {

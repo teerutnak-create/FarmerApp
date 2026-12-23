@@ -24,14 +24,22 @@ import YieldScreen from './YieldScreen';
 import AssistantScreen from './AssistantScreen';
 import FarmerNetworkScreen from './FarmerNetworkScreen';
 import { formatPlace } from '../data/farmerNetwork';
-import { getFarmer } from '../services/farmerNetworkService';
+import { findFarmer, findMyApplication, loadNetworkState } from '../services/farmerNetworkService';
+import { APPLICANT_STATUS, StepTracker } from '../components/network/MembershipViews';
 
 import { MEMBER_STATUS } from '../data/icsRules';
 
 // สถานะของเกษตรกรในตาราง AFL (คณะกรรมการพิจารณาสถานะกำหนด) สำหรับหน้าแรก · ไม่ใช่ใบรับรอง
-const icsHomeLabel = (farmer) => {
+const icsHomeLabel = (farmer, app) => {
+  if (!farmer?.memberCode && app && app.current !== 'member') {
+    const info = APPLICANT_STATUS[app.current];
+    if (app.current === 'rejected') {
+      return { icon: '✗', value: 'ไม่ผ่าน', profile: `ผู้สมัคร ${app.memberCode} · ${info.text}${app.rejectedReason ? ` · ${app.rejectedReason}` : ''}`, color: '#b91c1c' };
+    }
+    return { icon: '📋', value: `ขั้น ${app.current}/5`, profile: `ผู้สมัคร ${app.memberCode} · ${info.short} · ${info.text}`, color: '#b45309' };
+  }
   if (!farmer?.memberCode) {
-    return { icon: '📝', value: 'ยังไม่เป็นสมาชิก', profile: 'ยังไม่เป็นสมาชิก · สมัครได้ที่แท็บเครือข่าย (5 ขั้นตอน)', color: '#52645a' };
+    return { icon: '📝', value: 'ยังไม่เป็นสมาชิก', profile: 'ยังไม่เป็นสมาชิก · ยื่นใบสมัครกับเจ้าหน้าที่ ICS ของกลุ่ม', color: '#52645a' };
   }
   const ics = farmer.ics;
   const icsText = ics ? ` · ตรวจภายในล่าสุดผ่าน ${ics.passed}/${ics.total} ข้อ` : ' · รอตรวจภายในประจำปี';
@@ -107,10 +115,18 @@ const TILE_COLORS = {
 
 export default function FarmerScreen({ user, logs, reminderStatus, onLog, onLogout }) {
   // ที่ตั้งแปลงและสถานะของเกษตรกรคนนี้ (ไม่ผูกกับ ต.ผักไหม — ขึ้นกับแปลงของแต่ละคน)
-  const farmProfile = getFarmer(user?.id);
-  const farmIcs = icsHomeLabel(farmProfile);
   const [recordMode, setRecordMode] = useState('daily');
   const [bottomTab, setBottomTab] = useState('home');
+  // ข้อมูลสมาชิก/ใบสมัครจากระบบเครือข่าย (ผู้สมัครเห็นความคืบหน้าของตัวเอง)
+  const [netState, setNetState] = useState(null);
+  useEffect(() => {
+    let active = true;
+    loadNetworkState().then((loaded) => { if (active) setNetState(loaded); }).catch(() => {});
+    return () => { active = false; };
+  }, [user?.id, bottomTab]);
+  const farmProfile = findFarmer(netState, user?.id);
+  const myApplication = findMyApplication(netState, user?.id);
+  const farmIcs = icsHomeLabel(farmProfile, myApplication);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [showDailyTutorials, setShowDailyTutorials] = useState(false);
@@ -601,6 +617,15 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onLogo
             </TouchableOpacity>
           ))}
 
+          {myApplication && myApplication.current !== 'member' && (
+            <View style={h.applicantCard}>
+              <Text style={h.applicantTitle}>📋 ใบสมัครของคุณ · {myApplication.memberCode}</Text>
+              <Text style={h.applicantStatus}>สถานะ: {APPLICANT_STATUS[myApplication.current]?.short}</Text>
+              <StepTracker app={myApplication} />
+              <Text style={h.applicantNote}>ดูรายละเอียดได้ที่แท็บเครือข่าย → ใบสมัคร · รหัสนี้จะเป็นรหัสสมาชิกเมื่อได้รับอนุมัติ</Text>
+            </View>
+          )}
+
           {/* 🟢 ภาพรวมของฉัน */}
           <View style={h.sectionRow}>
             <Text style={h.sectionTitle}>ภาพรวมของฉัน</Text>
@@ -610,7 +635,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onLogo
           </View>
           <View style={h.statRow}>
             {[
-              { icon: farmIcs.icon, value: farmIcs.value, label: 'สถานะสมาชิก' },
+              { icon: farmIcs.icon, value: farmIcs.value, label: myApplication && !farmProfile?.memberCode ? 'สถานะใบสมัคร' : 'สถานะสมาชิก' },
               {
                 icon: '🗺️',
                 value: farmProfile ? `${farmProfile.plots} แปลง` : 'ยังไม่ระบุ',
@@ -1417,6 +1442,10 @@ const h = StyleSheet.create({
   sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 },
   sectionTitle: { fontSize: 18, fontWeight: '800', color: '#1d2a22' },
   sectionLink: { fontSize: 14, fontWeight: '700', color: '#1f8a4c' },
+  applicantCard: { backgroundColor: '#fff7ed', borderRadius: 20, padding: 14, gap: 6, borderWidth: 1.5, borderColor: '#fed7aa', marginBottom: 14 },
+  applicantTitle: { fontSize: 16, fontWeight: '800', color: '#7c2d12' },
+  applicantStatus: { fontSize: 15, fontWeight: '700', color: '#9a3412' },
+  applicantNote: { fontSize: 12, color: '#7a5b14', lineHeight: 18 },
   statRow: { flexDirection: 'row', gap: 10 },
   statCard: { flex: 1, backgroundColor: '#ffffff', borderRadius: 20, paddingVertical: 14, paddingHorizontal: 8, alignItems: 'center', gap: 2, borderWidth: 1, borderColor: '#dcebdf', borderBottomWidth: 3, borderBottomColor: '#c6dfcc', boxShadow: '0 8px 18px rgba(20,60,35,0.08)' },
   statValue: { fontSize: 18, fontWeight: '800', color: '#1d2a22', marginTop: 4 },
