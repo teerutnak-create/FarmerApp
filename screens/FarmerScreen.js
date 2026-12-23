@@ -24,7 +24,7 @@ import YieldScreen from './YieldScreen';
 import AssistantScreen from './AssistantScreen';
 import FarmerNetworkScreen from './FarmerNetworkScreen';
 import { formatPlace } from '../data/farmerNetwork';
-import { findFarmer, findMyApplication, loadNetworkState } from '../services/farmerNetworkService';
+import { findFarmer, findMyApplication, findMyJoinRequest, isGroupMember, loadNetworkState } from '../services/farmerNetworkService';
 import { APPLICANT_STATUS, StepTracker } from '../components/network/MembershipViews';
 
 import { MEMBER_STATUS } from '../data/icsRules';
@@ -126,7 +126,13 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onLogo
   }, [user?.id, bottomTab]);
   const farmProfile = findFarmer(netState, user?.id);
   const myApplication = findMyApplication(netState, user?.id);
-  const farmIcs = icsHomeLabel(farmProfile, myApplication);
+  const myJoinRequest = findMyJoinRequest(netState, user?.id);
+  const noGroupYet = user?.role !== 'officer' && Boolean(netState) && !isGroupMember(netState, user?.id) && !myApplication;
+  const farmIcs = noGroupYet
+    ? (myJoinRequest?.status === 'pending'
+      ? { icon: '📨', value: 'ส่งคำขอแล้ว', profile: 'ส่งคำขอเข้าร่วมกลุ่มแล้ว · รอเจ้าหน้าที่ติดต่อกลับเพื่อรับใบสมัคร', color: '#b45309' }
+      : { icon: '🤝', value: 'ยังไม่มีกลุ่ม', profile: 'ยังไม่ได้อยู่ในกลุ่มวิสาหกิจชุมชน · ส่งคำขอเข้าร่วมกลุ่มได้ที่แท็บเครือข่าย', color: '#52645a' })
+    : icsHomeLabel(farmProfile, myApplication);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [showDailyTutorials, setShowDailyTutorials] = useState(false);
@@ -616,6 +622,21 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onLogo
               <Sprout size={92} />
             </TouchableOpacity>
           ))}
+
+          {noGroupYet && (
+            <TouchableOpacity style={h.applicantCard} onPress={() => setBottomTab('network')}>
+              <Text style={h.applicantTitle}>
+                {myJoinRequest?.status === 'pending' ? '📨 ส่งคำขอเข้าร่วมกลุ่มแล้ว' : '🤝 คุณยังไม่ได้อยู่ในกลุ่มวิสาหกิจชุมชน'}
+              </Text>
+              <Text style={h.applicantNote}>
+                {myJoinRequest?.status === 'pending'
+                  ? 'รอเจ้าหน้าที่ของกลุ่มติดต่อกลับเพื่อรับใบสมัคร · แตะเพื่อดูคำขอ'
+                  : myJoinRequest?.status === 'declined'
+                    ? `คำขอก่อนหน้ายังไม่ได้รับ (${myJoinRequest.reason}) · แตะเพื่อส่งคำขอใหม่`
+                    : 'ส่งคำขอเข้าร่วมกลุ่มในพื้นที่ของคุณ แล้วเจ้าหน้าที่จะติดต่อกลับ · แตะเพื่อส่งคำขอ'}
+              </Text>
+            </TouchableOpacity>
+          )}
 
           {myApplication && myApplication.current !== 'member' && (
             <View style={h.applicantCard}>

@@ -6,12 +6,15 @@ import { TouchableOpacity } from '../components/ui/Touch';
 import { Text, TextInput } from '../components/ui/Typography';
 import { HOME_GROUP, NETWORK_FARMERS, POOLS, POOL_SEASON_YEAR } from '../data/farmerNetwork';
 import { MEMBER_STATUS, STATUS_ORDER } from '../data/icsRules';
+import { JoinRequestForm, JoinRequestInbox, JoinRequestStatus, requestToPrefill } from '../components/network/JoinRequestViews';
 import { APPLICANT_STATUS, ApplicationCard, ApplicationForm, StepTracker, formatThaiDay } from '../components/network/MembershipViews';
 import {
   buildAfl,
   cropKgThisSeason,
   deleteSale,
   findMyApplication,
+  findMyJoinRequest,
+  isGroupMember,
   listMembers,
   loadNetworkState,
   recordSale,
@@ -132,12 +135,18 @@ export default function FarmerNetworkScreen({ user }) {
   const visibleApps = useMemo(() => (isOfficer ? state?.applications || [] : []), [state, isOfficer]);
   // ผู้สมัครที่ล็อกอินด้วยบัญชีที่เจ้าหน้าที่สร้างให้ เห็นใบสมัครของตัวเอง (อ่านอย่างเดียว)
   const myApp = useMemo(() => (isOfficer ? null : findMyApplication(state, user?.id)), [state, isOfficer, user?.id]);
+  // บัญชีใหม่ที่ยังไม่มีกลุ่ม (ไม่เป็นสมาชิก ไม่มีใบสมัคร) ส่งคำขอเข้าร่วมกลุ่มได้เอง
+  const myRequest = useMemo(() => (isOfficer ? null : findMyJoinRequest(state, user?.id)), [state, isOfficer, user?.id]);
+  const canRequestJoin = !isOfficer && Boolean(state) && !isGroupMember(state, user?.id) && !myApp;
+  const pendingRequests = (state?.joinRequests || []).filter((req) => req.status === 'pending');
+  const [acceptReq, setAcceptReq] = useState(null);
   const autoTabbed = useRef(false);
   useEffect(() => {
     if (!state || autoTabbed.current) return;
     autoTabbed.current = true;
     if (myApp && myApp.current !== 'member') setTab('mine');
-  }, [state, myApp]);
+    else if (canRequestJoin) setTab('join');
+  }, [state, myApp, canRequestJoin]);
   const outsiders = useMemo(() => {
     if (!state) return [];
     const q = query.trim().toLowerCase();
@@ -152,7 +161,7 @@ export default function FarmerNetworkScreen({ user }) {
   }
 
   const group = summarizeGroup(state);
-  const pendingCount = openApps.length;
+  const pendingCount = openApps.length + pendingRequests.length;
   const pool = POOLS.find((item) => item.key === poolKey);
   const poolSummary = summarizePool(state, pool);
 
@@ -485,6 +494,7 @@ export default function FarmerNetworkScreen({ user }) {
       <View style={n.tabs}>
         {[
           ...(myApp ? [{ key: 'mine', label: 'ใบสมัคร' }] : []),
+          ...(canRequestJoin ? [{ key: 'join', label: 'เข้าร่วมกลุ่ม' }] : []),
           { key: 'members', label: `สมาชิก (${members.length})` },
           { key: 'pool', label: 'กองกลาง' },
           { key: 'find', label: isOfficer ? 'ค้นหา/รับสมัคร' : 'ค้นหา' },
@@ -495,6 +505,14 @@ export default function FarmerNetworkScreen({ user }) {
           </TouchableOpacity>
         ))}
       </View>
+
+      {tab === 'join' && canRequestJoin && (
+        <>
+          <Text style={n.note}>บัญชีของคุณยังไม่ได้อยู่ในกลุ่มวิสาหกิจชุมชน · ส่งคำขอถึงเจ้าหน้าที่ของกลุ่มในพื้นที่ แล้วเจ้าหน้าที่จะติดต่อกลับเพื่อรับใบสมัคร</Text>
+          {myRequest && <JoinRequestStatus req={myRequest} state={state} user={user} run={run} />}
+          {(!myRequest || myRequest.status === 'declined') && <JoinRequestForm state={state} user={user} run={run} />}
+        </>
+      )}
 
       {tab === 'mine' && myApp && (
         <>
@@ -724,6 +742,19 @@ export default function FarmerNetworkScreen({ user }) {
 
       {tab === 'invites' && (
         <>
+          {isOfficer && acceptReq && (
+            <ApplicationForm
+              key={acceptReq.id}
+              state={state}
+              user={user}
+              prefill={requestToPrefill(acceptReq)}
+              fromRequest={acceptReq}
+              run={run}
+              onCancel={() => setAcceptReq(null)}
+              onDone={() => setAcceptReq(null)}
+            />
+          )}
+          {isOfficer && !acceptReq && <JoinRequestInbox state={state} user={user} run={run} onAccept={setAcceptReq} />}
           {isOfficer && (
             <View style={n.boardRow}>
               {[1, 2, 3, 4, 5].map((step) => (

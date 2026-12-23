@@ -15,6 +15,7 @@ const initialState = () => ({
   customFarmers: [],
   memberInfo: {},
   sales: [],
+  joinRequests: [],
 });
 
 export const loadNetworkState = async () => {
@@ -31,6 +32,7 @@ export const loadNetworkState = async () => {
       customFarmers: Array.isArray(parsed.customFarmers) ? parsed.customFarmers : [],
       memberInfo: parsed.memberInfo && typeof parsed.memberInfo === 'object' ? parsed.memberInfo : {},
       sales: Array.isArray(parsed.sales) ? parsed.sales : [],
+      joinRequests: Array.isArray(parsed.joinRequests) ? parsed.joinRequests : [],
     };
   } catch {
     return initialState();
@@ -238,8 +240,12 @@ export const OPEN_STEPS = [1, 2, 3, 4, 5];
 // รับใบสมัครได้เฉพาะเจ้าหน้าที่ (ผู้สมัครยื่นคำร้องกับเจ้าหน้าที่ ไม่ได้สมัครผ่านเว็บเอง)
 // ตอนรับใบสมัคร ระบบออกรหัสผู้สมัครและสร้างบัญชีให้ทันที รหัสนี้ใช้เป็นรหัสสมาชิกเมื่อได้รับอนุมัติ (ไม่ออกรหัสใหม่)
 // คืนค่า { state, memberCode, login, phoneLogin, pin } · pin แสดงให้เจ้าหน้าที่ครั้งเดียว ไม่เก็บไว้
-export const submitApplication = async (state, actor, { applicantId = null, applicant }) => {
+export const submitApplication = async (state, actor, { applicantId = null, applicant, fromRequestId = null }) => {
   requireOfficer(actor, 'รับใบสมัคร');
+  // รับเรื่องจากคำขอในแอป: ผูกใบสมัครกับบัญชีเดิมของผู้ขอ ไม่สร้างบัญชีใหม่
+  const request = fromRequestId ? (state.joinRequests || []).find((item) => item.id === fromRequestId) : null;
+  if (fromRequestId && (!request || request.status !== 'pending')) throw new Error('คำขอนี้ถูกดำเนินการไปแล้ว');
+  if (request) applicantId = request.accountId;
   const check = checkEligibility(applicant);
   if (!check.ok) throw new Error(check.errors.join('\n'));
   if (applicantId && state.memberIds.includes(applicantId)) throw new Error('เกษตรกรรายนี้เป็นสมาชิกอยู่แล้ว');
@@ -251,12 +257,15 @@ export const submitApplication = async (state, actor, { applicantId = null, appl
   const stampNow = Date.now();
   const personId = applicantId || `cand-${stampNow}`;
   const memberCode = nextMemberCode(state);
-  const account = await createApplicantAccount({ id: personId, name: applicant.name, phone: applicant.phone, dob: applicant.dob, memberCode });
+  const account = request
+    ? { login: null, phoneLogin: request.phone, pin: null }
+    : await createApplicantAccount({ id: personId, name: applicant.name, phone: applicant.phone, dob: applicant.dob, memberCode });
   const application = {
     id: `app-${stampNow}`,
     applicantId: personId,
     memberCode,
-    account: { login: memberCode, phoneLogin: account.phoneLogin },
+    account: request ? null : { login: memberCode, phoneLogin: account.phoneLogin },
+    fromRequestId: request?.id || null,
     applicant: { ...applicant, rai: Number(applicant.rai), age: check.age },
     warnings: check.warnings,
     filledBy: { id: actor?.id || 'unknown', name: actor?.name || 'ผู้สมัคร', role: actor?.role || 'farmer' },
@@ -264,8 +273,13 @@ export const submitApplication = async (state, actor, { applicantId = null, appl
     current: 1,
     steps: {},
   };
-  const next = await save({ ...state, applications: [application, ...state.applications] });
-  return { state: next, memberCode, login: account.login, phoneLogin: account.phoneLogin, pin: account.pin };
+  const joinRequests = request
+    ? state.joinRequests.map((item) => (item.id === request.id
+      ? { ...item, status: 'accepted', decidedAt: application.createdAt, decidedBy: actor.name, applicationId: application.id }
+      : item))
+    : state.joinRequests || [];
+  const next = await save({ ...state, joinRequests, applications: [application, ...state.applications] });
+  return { state: next, memberCode, login: account.login, phoneLogin: account.phoneLogin, pin: account.pin, ownAccount: Boolean(request) };
 };
 
 // ออกรหัสผ่านชั่วคราวใหม่ให้ผู้สมัคร (กรณีลืม) · คืนค่า { login, phoneLogin, pin }
@@ -274,6 +288,61 @@ export const resetApplicantPin = async (state, actor, appId) => {
   const app = state.applications.find((item) => item.id === appId);
   if (!app?.account) throw new Error('ใบสมัครนี้ไม่มีบัญชีผู้สมัคร');
   return resetApplicantAccountPin(app.applicantId);
+};
+
+// ---------- คำขอเข้าร่วมกลุ่ม (บัญชีใหม่ที่ยังไม่มีกลุ่ม กดส่งเองได้) ----------
+// คำขอไม่ใช่ใบสมัคร: แค่แจ้งความประสงค์ เจ้าหน้าที่ติดต่อกลับแล้ว "รับเรื่อง" เปิดใบสมัคร 5 ขั้นให้ (ผูกกับบัญชีเดิม)
+export const isGroupMember = (state, userId) => Boolean(userId && (state?.memberIds || []).includes(userId));
+
+export const findMyJoinRequest = (state, userId) =>
+  (state?.joinRequests || []).find((req) => req.accountId === userId) || null;
+
+export const sendJoinRequest = async (state, actor, { groupId, village = '', subdistrict = '', district = '', province = '', crops = [], rai = '', phone = '', note = '' }) => {
+  if (!actor?.id) throw new Error('กรุณาเข้าสู่ระบบก่อนส่งคำขอ');
+  if (isOfficer(actor)) throw new Error('บัญชีเจ้าหน้าที่ส่งคำขอเข้าร่วมกลุ่มไม่ได้');
+  if (isGroupMember(state, actor.id)) throw new Error('คุณเป็นสมาชิกกลุ่มอยู่แล้ว');
+  if (findMyApplication(state, actor.id)?.current && OPEN_STEPS.includes(findMyApplication(state, actor.id).current)) {
+    throw new Error('คุณมีใบสมัครที่กำลังดำเนินการอยู่แล้ว');
+  }
+  if ((state.joinRequests || []).some((req) => req.accountId === actor.id && req.status === 'pending')) {
+    throw new Error('คุณส่งคำขอไว้แล้ว รอเจ้าหน้าที่ติดต่อกลับ');
+  }
+  if (!groupId) throw new Error('กรุณาเลือกกลุ่มที่ต้องการเข้าร่วม');
+  if (!String(subdistrict).trim() || !String(province).trim()) throw new Error('กรุณากรอกตำบลและจังหวัดของแปลง');
+  const contact = String(phone || actor.phone || '').trim();
+  if (!contact) throw new Error('กรุณากรอกเบอร์โทรให้เจ้าหน้าที่ติดต่อกลับ');
+  const request = {
+    id: `req-${Date.now()}`,
+    accountId: actor.id,
+    name: actor.name || '-',
+    phone: contact,
+    dob: actor.dob || '',
+    groupId,
+    village, subdistrict, district, province,
+    crops, rai,
+    note: String(note || '').trim(),
+    status: 'pending',
+    createdAt: new Date().toISOString(),
+  };
+  return save({ ...state, joinRequests: [request, ...(state.joinRequests || [])] });
+};
+
+export const cancelJoinRequest = async (state, actor, requestId) => {
+  const req = (state.joinRequests || []).find((item) => item.id === requestId);
+  if (!req) return state;
+  if (req.accountId !== actor?.id) throw new Error('ยกเลิกได้เฉพาะคำขอของตัวเอง');
+  if (req.status !== 'pending') throw new Error('เจ้าหน้าที่ดำเนินการกับคำขอนี้แล้ว');
+  return save({ ...state, joinRequests: state.joinRequests.filter((item) => item.id !== requestId) });
+};
+
+export const declineJoinRequest = async (state, actor, requestId, reason) => {
+  requireOfficer(actor, 'ตอบคำขอเข้าร่วมกลุ่ม');
+  return save({
+    ...state,
+    joinRequests: state.joinRequests.map((item) => (item.id === requestId && item.status === 'pending'
+      ? { ...item, status: 'declined', decidedAt: new Date().toISOString(), decidedBy: actor.name, reason: reason || 'ยังไม่รับคำขอในตอนนี้' }
+      : item)),
+  });
 };
 
 // ใบสมัครล่าสุดของผู้ใช้คนนี้ (ให้ผู้สมัครดูความคืบหน้าของตัวเอง)

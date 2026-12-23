@@ -85,18 +85,20 @@ export const APPLICANT_STATUS = {
   rejected: { short: 'ไม่ผ่านการพิจารณา', text: 'ใบสมัครไม่ผ่านการพิจารณา' },
 };
 
-const credentialText = (res) =>
-  `รหัสผู้สมัคร: ${res.login}\n` +
+const credentialText = (res) => res.ownAccount
+  ? `รหัสผู้สมัคร: ${res.memberCode}\n\nผู้สมัครใช้บัญชีเดิมของตัวเองล็อกอินได้เลย และจะเห็นสถานะใบสมัครในแอป · รหัสนี้จะใช้เป็นรหัสสมาชิกเมื่อได้รับอนุมัติ`
+  : `รหัสผู้สมัคร: ${res.login}\n` +
   `เข้าสู่ระบบด้วยรหัสนี้${res.phoneLogin ? ` หรือเบอร์ ${res.phoneLogin}` : ''}\n` +
   `รหัสผ่านชั่วคราว: ${res.pin}\n\n` +
   'แจ้งให้ผู้สมัครทราบ · รหัสผ่านแสดงครั้งนี้ครั้งเดียว · รหัสผู้สมัครจะใช้เป็นรหัสสมาชิกเมื่อได้รับอนุมัติ';
 
 // ---------- ฟอร์มใบสมัคร ----------
-export function ApplicationForm({ state, user, prefill, onDone, onCancel, run }) {
+// fromRequest = คำขอเข้าร่วมกลุ่มที่ส่งมาจากบัญชีในแอป (ผูกใบสมัครกับบัญชีเดิม)
+export function ApplicationForm({ state, user, prefill, fromRequest = null, onDone, onCancel, run }) {
   const [form, setForm] = useState(() => ({
     name: prefill?.name || '',
-    phone: '',
-    dob: '',
+    phone: prefill?.phone || '',
+    dob: prefill?.dob || '',
     village: prefill?.village || '',
     subdistrict: prefill?.place?.subdistrict || '',
     district: prefill?.place?.district || '',
@@ -132,7 +134,11 @@ export function ApplicationForm({ state, user, prefill, onDone, onCancel, run })
     <View style={m.card}>
       <Text style={m.title}>📝 รับใบสมัคร (ขั้นที่ 1)</Text>
       <Text style={m.note}>
-        เจ้าหน้าที่ผู้รับใบสมัคร: {user?.name || '-'} · รับสมัครได้ทุกพื้นที่ · เมื่อบันทึก ระบบออกรหัสผู้สมัครและสร้างบัญชีให้ผู้สมัครเข้ามาดูสถานะได้ทันที ผู้สมัครยังไม่ใช่สมาชิกจนผ่านครบ 5 ขั้น
+        เจ้าหน้าที่ผู้รับใบสมัคร: {user?.name || '-'} · รับสมัครได้ทุกพื้นที่ ·{' '}
+        {fromRequest
+          ? 'รับเรื่องจากคำขอในแอป: ใบสมัครผูกกับบัญชีเดิมของผู้ขอ ผู้ขอเห็นสถานะได้ทันที'
+          : 'เมื่อบันทึก ระบบออกรหัสผู้สมัครและสร้างบัญชีให้ผู้สมัครเข้ามาดูสถานะได้ทันที'}
+        {' '}· ผู้สมัครยังไม่ใช่สมาชิกจนผ่านครบ 5 ขั้น
       </Text>
       {field('name', 'ชื่อ-นามสกุลผู้สมัคร *', { placeholder: 'เช่น นางมาลี ศรีสุข' })}
       {field('phone', 'เบอร์โทรศัพท์', { placeholder: '08X-XXX-XXXX', keyboardType: 'phone-pad' })}
@@ -184,7 +190,7 @@ export function ApplicationForm({ state, user, prefill, onDone, onCancel, run })
           style={[m.primaryBtn, !check.ok && m.btnDisabled]}
           disabled={!check.ok}
           onPress={() => run(async () => {
-            const res = await submitApplication(state, user, { applicantId: prefill?.id || null, applicant: form });
+            const res = await submitApplication(state, user, { applicantId: fromRequest ? null : prefill?.id || null, applicant: form, fromRequestId: fromRequest?.id || null });
             notify('รับใบสมัครแล้ว ✅', credentialText(res));
             onDone();
             return res.state;
