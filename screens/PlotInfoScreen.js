@@ -20,14 +20,14 @@ import {
   STANDARDS,
 } from '../data/profile';
 
-export default function PlotInfoScreen({ onSave, onClose }) {
-  const [plot, setPlot] = useState(null);
-  const [rai, setRai] = useState(5);
-  const [soil, setSoil] = useState(null);
-  const [chem, setChem] = useState(null);
-  const [facilities, setFacilities] = useState([]);
-  const [standards, setStandards] = useState([]);
-  const [voiceNotes, setVoiceNotes] = useState({});
+export default function PlotInfoScreen({ onSave, onClose, initialData = null }) {
+  const [plot, setPlot] = useState(initialData?.plot ?? null);
+  const [rai, setRai] = useState(Number.isFinite(Number(initialData?.rai)) ? Number(initialData.rai) : 5);
+  const [soil, setSoil] = useState(initialData?.soil ?? null);
+  const [chem, setChem] = useState(initialData?.chem ?? null);
+  const [facilities, setFacilities] = useState(Array.isArray(initialData?.facilities) ? initialData.facilities : []);
+  const [standards, setStandards] = useState(Array.isArray(initialData?.standards) ? initialData.standards : []);
+  const [voiceNotes, setVoiceNotes] = useState(initialData?.voiceNotes && typeof initialData.voiceNotes === 'object' ? initialData.voiceNotes : {});
   const [activeVoiceField, setActiveVoiceField] = useState(null);
 
   const toggle = (list, setList, x) =>
@@ -84,7 +84,7 @@ export default function PlotInfoScreen({ onSave, onClose }) {
 
     onSave('ข้อมูลแปลง', extra);
 
-    notify('บันทึกสำเร็จ! ✅', extra.summary, onClose);
+    notify(initialData ? 'แก้ไขสำเร็จ! ✅' : 'บันทึกสำเร็จ! ✅', extra.summary, onClose);
   };
 
   const isFormComplete =
@@ -103,7 +103,9 @@ export default function PlotInfoScreen({ onSave, onClose }) {
         <TouchableOpacity onPress={onClose} style={styles.backBtn} activeOpacity={0.7}>
           <Text style={styles.backBtnText}>← ย้อนกลับ</Text>
         </TouchableOpacity>
-        <Text style={styles.topTitle}>บันทึกข้อมูลแปลงนา</Text>
+        <Text style={styles.topTitle}>
+          {initialData ? 'แก้ไขข้อมูลแปลงนา' : 'บันทึกข้อมูลแปลงนา'}
+        </Text>
         <View style={{ width: 60 }} />
       </View>
 
@@ -304,7 +306,9 @@ export default function PlotInfoScreen({ onSave, onClose }) {
           disabled={!isFormComplete}
           activeOpacity={0.8}
         >
-          <Text style={styles.saveBigBtnText}>💾 บันทึกข้อมูลแปลงนา</Text>
+          <Text style={styles.saveBigBtnText}>
+            {initialData ? '💾 บันทึกการแก้ไข' : '💾 บันทึกข้อมูลแปลงนา'}
+          </Text>
         </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
