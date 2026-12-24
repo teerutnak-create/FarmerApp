@@ -1177,7 +1177,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
             />
           ) : (
             <>
-            <View style={q.header}>
+            <View style={[q.header, themeMode === 'dark' && q.headerDark]}>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={q.hello} numberOfLines={1}>สวัสดีครับ</Text>
                 <Text style={q.name} numberOfLines={1}>{user?.name || 'เจ้าหน้าที่สมศรี'}</Text>
@@ -3003,11 +3003,13 @@ const o = StyleSheet.create({
 
 // สไตล์หน้าหลักเจ้าหน้าที่แบบใหม่: พื้นฟ้าอ่อน การ์ดขาวมุมมน เงาอ่อน สีฟ้าเป็นหลัก
 const q = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18, paddingTop: 14, paddingBottom: 8, backgroundColor: '#eff7ff' },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18, paddingTop: 14, paddingBottom: 18, marginBottom: 10, backgroundColor: '#94e4ff', borderBottomLeftRadius: 32, borderBottomRightRadius: 32 },
+  // ธีมมืด: หัวจอสีกรมท่าเข้ม
+  headerDark: { backgroundColor: '#0f3147', borderBottomWidth: 2, borderBottomColor: '#5fb7d8' },
   hello: { fontSize: 14, color: '#5b6b80' },
   name: { fontSize: 22, fontWeight: '800', color: '#0f172a' },
   iconBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 8px rgba(21,101,192,0.10)' },
-  avatar: { width: 46, height: 46, borderRadius: 23, backgroundColor: '#1565c0', alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: '#d6e8fb' },
+  avatar: { width: 46, height: 46, borderRadius: 23, backgroundColor: '#0f3147', alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: '#ffffff' },
   avatarText: { color: '#ffffff', fontSize: 19, fontWeight: '800' },
   searchPill: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 18, marginBottom: 6, backgroundColor: '#ffffff', borderRadius: 18, paddingHorizontal: 14, height: 48, boxShadow: '0 2px 10px rgba(21,101,192,0.08)' },
   searchInput: { flex: 1, fontSize: 15, color: '#0f172a', paddingVertical: 0 },

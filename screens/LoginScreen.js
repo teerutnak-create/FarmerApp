@@ -239,7 +239,7 @@ export default function LoginScreen({ onLogin }) {
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#d6f2bd" />
+      <StatusBar barStyle="dark-content" backgroundColor="#d2f3e2" />
       <SceneBackground finished={introDone} />
 
       <ScrollView
@@ -355,9 +355,9 @@ export default function LoginScreen({ onLogin }) {
                         padding: '0 20px',
                         fontFamily: FONT.semiBold,
                         fontSize: 17,
-                        color: '#12301f',
+                        color: '#0e3b2c',
                         marginBottom: 14,
-                        border: '1.5px solid #bfe0ae',
+                        border: '1.5px solid #bff3d9',
                       },
                     })
                   ) : (
@@ -432,7 +432,7 @@ export default function LoginScreen({ onLogin }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#d6f2bd',
+    backgroundColor: '#d2f3e2',
   },
   scrollContent: {
     flexGrow: 1,
@@ -462,13 +462,13 @@ const styles = StyleSheet.create({
     height: 44,
     borderRadius: 22,
     borderWidth: 1,
-    borderColor: '#2f8a4c',
+    borderColor: '#1d6b4e',
     backgroundColor: 'rgba(255,255,255,0.85)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   skipText: {
-    color: '#1b5e30',
+    color: '#0e3b2c',
     fontSize: 15,
     fontWeight: '600',
   },
@@ -478,7 +478,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   inputLabel: {
-    color: '#1f4d33',
+    color: '#0e3b2c',
     fontSize: 14,
     fontWeight: '600',
     alignSelf: 'flex-start',
@@ -491,10 +491,10 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
     borderRadius: 26,
     borderWidth: 1.5,
-    borderColor: '#bfe0ae',
+    borderColor: '#bff3d9',
     paddingHorizontal: 20,
     fontSize: 17,
-    color: '#12301f',
+    color: '#0e3b2c',
     marginBottom: 14,
   },
   datePickerInput: {
@@ -503,28 +503,28 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
     borderRadius: 26,
     borderWidth: 1.5,
-    borderColor: '#bfe0ae',
+    borderColor: '#bff3d9',
     paddingHorizontal: 20,
     justifyContent: 'center',
     marginBottom: 14,
   },
   datePickerText: {
     fontSize: 16,
-    color: '#12301f',
+    color: '#0e3b2c',
   },
   // --- หมายเหตุประเภทบัญชี ---
   roleNote: {
     width: '100%',
-    backgroundColor: '#eef7e8',
+    backgroundColor: '#eaf6ef',
     borderRadius: 16,
     paddingVertical: 10,
     paddingHorizontal: 12,
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: '#cfe6c2',
+    borderColor: '#bff3d9',
   },
   roleNoteText: {
-    color: '#2f5a3e',
+    color: '#1d6b4e',
     fontSize: 13,
     textAlign: 'center',
   },
@@ -546,7 +546,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
   },
   signUpButtonText: {
-    color: '#1b6a33',
+    color: '#1d6b4e',
     fontSize: 15,
     fontWeight: 'bold',
     textDecorationLine: 'underline',
@@ -562,13 +562,13 @@ const styles = StyleSheet.create({
   hintBox: {
     marginTop: 8,
     padding: 10,
-    backgroundColor: '#eaf7e0',
+    backgroundColor: '#eaf6ef',
     borderRadius: 14,
     width: '100%',
     alignItems: 'center',
   },
   hintTitle: {
-    color: '#1f4d33',
+    color: '#0e3b2c',
     fontSize: 12,
     fontWeight: 'bold',
     marginBottom: 4,

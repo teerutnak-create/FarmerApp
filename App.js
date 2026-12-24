@@ -3,7 +3,7 @@ import { Alert, AppState, StatusBar, StyleSheet, Platform } from 'react-native';
 import { ActivityIndicator, SafeAreaView, View } from './components/ui/Primitives';
 import { useFonts } from 'expo-font';
 import { FONT_FILES, Text } from './components/ui/Typography';
-import { ThemeLock, ThemeProvider, initThemeMode } from './components/ui/theme';
+import { BrandRoleContext, ThemeLock, ThemeProvider, initThemeMode } from './components/ui/theme';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Network from 'expo-network';
 import LoginScreen from './screens/LoginScreen';
@@ -456,6 +456,8 @@ function AppContent() {
     // ฝั่งเจ้าหน้าที่ (Officer)
     if (currentUser.role === 'officer' || currentUser.type === 'officer') {
       return (
+        // ใต้หน้าของเจ้าหน้าที่ใช้ธีมฟ้า (รวมหน้าที่ใช้ร่วมกับเกษตรกร)
+        <BrandRoleContext.Provider value="officer">
         <OfficerScreen
           user={currentUser}
           logs={logs}
@@ -469,6 +471,7 @@ function AppContent() {
           onDeleteActivityField={handleDeleteActivityField}
           onRefresh={handleRefreshLogs}
         />
+        </BrandRoleContext.Provider>
       );
     }
 

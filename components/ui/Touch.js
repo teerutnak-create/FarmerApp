@@ -3,7 +3,9 @@
 // เบาเครื่อง: ใช้ค่า Animated ตัวเดียวต่อปุ่ม และใช้ native driver บนมือถือ
 import { forwardRef, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Platform, Pressable, StyleSheet } from 'react-native';
-import { mapStyle, useThemeMode } from './theme';
+import { themeStyle, useBrandRole, useThemeMode } from './theme';
+import { WithBackground } from './Primitives';
+import { buttonShape } from './shape';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -30,7 +32,12 @@ export const TouchableOpacity = forwardRef(function TouchableOpacity(
   ref
 ) {
   const dark = useThemeMode() === 'dark';
-  const style = dark ? mapStyle(rawStyle) : rawStyle;
+  const role = useBrandRole();
+  const themed = themeStyle(rawStyle, dark, role);
+  // ขนาดจริงของปุ่ม ใช้เลือกทรงแคปซูล/วงกลม/การ์ดตามดีไซน์
+  const [size, setSize] = useState(null);
+  const shape = buttonShape(themed, size);
+  const style = shape ? [themed, shape] : themed;
   const [press] = useState(() => new Animated.Value(0));
   // ระยะที่ปุ่มจะยุบ (ปรับตามขนาดปุ่มเมื่อวัดขนาดได้) เก็บเป็น Animated เพื่อไม่ต้อง render ใหม่
   const [squash] = useState(() => new Animated.Value(reduceMotion ? 0 : 0.04));
@@ -73,6 +80,9 @@ export const TouchableOpacity = forwardRef(function TouchableOpacity(
       onLayout={(event) => {
         const { width, height } = event.nativeEvent.layout;
         squash.setValue(reduceMotion ? 0 : 1 - scaleFor(width, height));
+        const w = Math.round(width);
+        const h = Math.round(height);
+        setSize((prev) => (prev && prev.width === w && prev.height === h ? prev : { width: w, height: h }));
         onLayout?.(event);
       }}
       onPressIn={(event) => {
@@ -84,7 +94,7 @@ export const TouchableOpacity = forwardRef(function TouchableOpacity(
         onPressOut?.(event);
       }}
     >
-      {children}
+      {typeof children === 'function' ? children : <WithBackground style={style}>{children}</WithBackground>}
     </AnimatedPressable>
   );
 });

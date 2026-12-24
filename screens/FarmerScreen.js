@@ -532,7 +532,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
       <StatusBar barStyle="dark-content" />
 
       {/* 🟢 ส่วนหัว: คำทักทาย ธีม แจ้งเตือน โปรไฟล์ และช่องค้นหา */}
-      <View style={h.header}>
+      <View style={[h.header, themeMode === 'dark' && h.headerDark]}>
         <TouchableOpacity style={{ flex: 1, minWidth: 0 }} onPress={goHomeDaily} accessibilityLabel="กลับหน้าหลัก">
           <Text style={h.hello} numberOfLines={1}>สวัสดีครับ</Text>
           <Text style={h.name} numberOfLines={1}>คุณ{user?.name || 'เกษตรกร'}</Text>
@@ -1511,13 +1511,15 @@ const f = StyleSheet.create({
 
 // สไตล์หน้าหลักแบบใหม่: พื้นขาวสะอาด การ์ดมุมมน เงาอ่อน สีเขียวเป็นหลัก
 const h = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18, paddingTop: 14, paddingBottom: 8, backgroundColor: '#f5f8f4' },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18, paddingTop: 14, paddingBottom: 18, marginBottom: 10, backgroundColor: '#54ffb1', borderBottomLeftRadius: 32, borderBottomRightRadius: 32 },
+  // ธีมมืด: หัวจอสีเขียวเข้ม ไม่ให้แถบสีสว่างจ้าตา
+  headerDark: { backgroundColor: '#0e3b2c', borderBottomWidth: 2, borderBottomColor: '#36d695' },
   hello: { fontSize: 14, color: '#5f6f66' },
   name: { fontSize: 22, fontWeight: '800', color: '#1d2a22' },
   iconBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 8px rgba(20,60,35,0.08)' },
   iconText: { fontSize: 20 },
   bellDot: { position: 'absolute', top: 9, right: 10, width: 9, height: 9, borderRadius: 5, backgroundColor: '#ef4444' },
-  avatar: { width: 46, height: 46, borderRadius: 23, backgroundColor: '#1f8a4c', alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: '#d8efdd' },
+  avatar: { width: 46, height: 46, borderRadius: 23, backgroundColor: '#0e3b2c', alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: '#ffffff' },
   avatarText: { color: '#ffffff', fontSize: 19, fontWeight: '800' },
   searchPill: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 18, marginBottom: 6, backgroundColor: '#ffffff', borderRadius: 18, paddingHorizontal: 14, height: 48, boxShadow: '0 2px 10px rgba(20,60,35,0.06)' },
   searchIcon: { fontSize: 16, marginRight: 8 },

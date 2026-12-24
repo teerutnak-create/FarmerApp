@@ -1,5 +1,7 @@
-// ส่วนประกอบพื้นฐานที่รองรับธีมมืด (ใช้แทนของ react-native ได้เลย)
-import { forwardRef } from 'react';
+// ส่วนประกอบพื้นฐานที่รองรับธีมของแอป (ใช้แทนของ react-native ได้เลย)
+// - แปลงสีเดิมเป็นสีของธีม (เขียวมิ้นต์/ฟ้า) และธีมมืด
+// - ส่งสีพื้นหลังต่อให้ Text เลือกสีตัวอักษรที่อ่านออก
+import { forwardRef, useContext, useState } from 'react';
 import {
   ActivityIndicator as RNActivityIndicator,
   KeyboardAvoidingView as RNKeyboardAvoidingView,
@@ -8,44 +10,89 @@ import {
   Switch as RNSwitch,
   View as RNView,
 } from 'react-native';
-import { mapColor, mapStyle, useThemeMode } from './theme';
+import { boxShape } from './shape';
+import { BackgroundContext, lastBackground, themeColor, themeStyle, useBrandRole, useThemeMode } from './theme';
 
-export const View = forwardRef(function View({ style, ...props }, ref) {
-  const dark = useThemeMode() === 'dark';
-  return <RNView ref={ref} {...props} style={dark ? mapStyle(style) : style} />;
-});
+// ครอบลูกด้วยสีพื้นหลังของกล่องนี้ (ถ้ามี) เพื่อให้ข้อความด้านในรู้ว่าอยู่บนสีอะไร
+export function WithBackground({ style, children }) {
+  const parent = useContext(BackgroundContext);
+  const bg = lastBackground(style);
+  if (!bg || bg === parent) return children;
+  return <BackgroundContext.Provider value={bg}>{children}</BackgroundContext.Provider>;
+}
 
-export const SafeAreaView = forwardRef(function SafeAreaView({ style, ...props }, ref) {
+export const View = forwardRef(function View({ style, children, onLayout, ...props }, ref) {
   const dark = useThemeMode() === 'dark';
-  return <RNSafeAreaView ref={ref} {...props} style={dark ? mapStyle(style) : style} />;
-});
-
-export const KeyboardAvoidingView = forwardRef(function KeyboardAvoidingView({ style, ...props }, ref) {
-  const dark = useThemeMode() === 'dark';
-  return <RNKeyboardAvoidingView ref={ref} {...props} style={dark ? mapStyle(style) : style} />;
-});
-
-export const ScrollView = forwardRef(function ScrollView({ style, contentContainerStyle, ...props }, ref) {
-  const dark = useThemeMode() === 'dark';
+  const role = useBrandRole();
+  const themed = themeStyle(style, dark, role);
+  // กล่องที่มีพื้นสี: เตี้ยเป็นแคปซูล สูงเป็นการ์ดทรงใบไม้ตามดีไซน์
+  const [height, setHeight] = useState(null);
+  const { shape, measure } = lastBackground(themed) ? boxShape(themed, height) : { shape: null, measure: false };
+  const handleLayout = measure
+    ? (event) => {
+        const h = Math.round(event.nativeEvent.layout.height);
+        setHeight((prev) => (prev === h ? prev : h));
+        onLayout?.(event);
+      }
+    : onLayout;
   return (
-    <RNScrollView
-      ref={ref}
-      {...props}
-      style={dark ? mapStyle(style) : style}
-      contentContainerStyle={dark ? mapStyle(contentContainerStyle) : contentContainerStyle}
-    />
+    <RNView ref={ref} {...props} onLayout={handleLayout} style={shape ? [themed, shape] : themed}>
+      <WithBackground style={themed}>{children}</WithBackground>
+    </RNView>
+  );
+});
+
+export const SafeAreaView = forwardRef(function SafeAreaView({ style, children, ...props }, ref) {
+  const dark = useThemeMode() === 'dark';
+  const role = useBrandRole();
+  const themed = themeStyle(style, dark, role);
+  return (
+    <RNSafeAreaView ref={ref} {...props} style={themed}>
+      <WithBackground style={themed}>{children}</WithBackground>
+    </RNSafeAreaView>
+  );
+});
+
+export const KeyboardAvoidingView = forwardRef(function KeyboardAvoidingView({ style, children, ...props }, ref) {
+  const dark = useThemeMode() === 'dark';
+  const role = useBrandRole();
+  const themed = themeStyle(style, dark, role);
+  return (
+    <RNKeyboardAvoidingView ref={ref} {...props} style={themed}>
+      <WithBackground style={themed}>{children}</WithBackground>
+    </RNKeyboardAvoidingView>
+  );
+});
+
+export const ScrollView = forwardRef(function ScrollView({ style, contentContainerStyle, children, ...props }, ref) {
+  const dark = useThemeMode() === 'dark';
+  const role = useBrandRole();
+  const themed = themeStyle(style, dark, role);
+  const themedContent = themeStyle(contentContainerStyle, dark, role);
+  return (
+    <RNScrollView ref={ref} {...props} style={themed} contentContainerStyle={themedContent}>
+      <WithBackground style={themed}>
+        <WithBackground style={themedContent}>{children}</WithBackground>
+      </WithBackground>
+    </RNScrollView>
   );
 });
 
 export const Switch = forwardRef(function Switch({ trackColor, thumbColor, ...props }, ref) {
   const dark = useThemeMode() === 'dark';
-  const track = dark && trackColor
-    ? { ...trackColor, false: trackColor.false ? mapColor(trackColor.false, 'bg') : trackColor.false }
+  const role = useBrandRole();
+  const track = trackColor
+    ? {
+        ...trackColor,
+        false: trackColor.false ? themeColor(trackColor.false, 'bg', dark, role) : trackColor.false,
+        true: trackColor.true ? themeColor(trackColor.true, 'line', false, role) : trackColor.true,
+      }
     : trackColor;
   return <RNSwitch ref={ref} {...props} trackColor={track} thumbColor={thumbColor} />;
 });
 
 export const ActivityIndicator = forwardRef(function ActivityIndicator({ color, ...props }, ref) {
   const dark = useThemeMode() === 'dark';
-  return <RNActivityIndicator ref={ref} {...props} color={dark && color ? mapColor(color, 'text') : color} />;
+  const role = useBrandRole();
+  return <RNActivityIndicator ref={ref} {...props} color={color ? themeColor(color, 'text', dark, role) : color} />;
 });

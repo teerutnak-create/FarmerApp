@@ -71,7 +71,7 @@ export function ThemeProvider({ children }) {
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
     document.documentElement.style.colorScheme = mode;
-    document.body.style.backgroundColor = mode === 'dark' ? PAGE_DARK : '#f4f1ea';
+    document.body.style.backgroundColor = mode === 'dark' ? PAGE_DARK : BRAND.farmer.page;
   }, [mode]);
 
   return <ThemeContext.Provider value={mode}>{children}</ThemeContext.Provider>;
@@ -90,6 +90,7 @@ const CARD_DARK = '#16291f';
 // สีพื้นหลังหน้าจอทั้งหน้าที่ใช้ในแอป (จะเป็นสีมืดที่สุด)
 const PAGE_COLORS = new Set([
   '#f4f1ea', '#f5f8f4', '#f3faec', '#eff7ff', '#f4f7f2', '#f0f4f0', '#f1f8e9', '#f0f9ff', '#f1faf4', '#f4f9f5', '#f0fdf4', '#f6f3ec',
+  '#eaf6ef', '#e8f5fb',
 ]);
 
 const parseColor = (color) => {
@@ -154,6 +155,134 @@ const hslToHex = (h, s, l) => {
   return `#${hex(r)}${hex(g)}${hex(b)}`;
 };
 
+// ---------- ธีมสีของแอป (เกษตรกร = เขียวมิ้นต์, เจ้าหน้าที่ = ฟ้า) ----------
+// สีเขียว/ฟ้าเดิมที่เขียนไว้ในหน้าจอ จะถูกแปลงเป็นโทนของธีมนี้ตามความสว่าง
+export const BRAND = {
+  farmer: {
+    page: '#eaf6ef', tint: '#d2f3e2', soft: '#bff3d9', accent: '#54ffb1',
+    leaf: '#36d695', mid: '#1d6b4e', deep: '#0e3b2c', onAccent: '#0e3b2c',
+  },
+  officer: {
+    page: '#e8f5fb', tint: '#dbeff8', soft: '#c4ebfa', accent: '#94e4ff',
+    leaf: '#5fb7d8', mid: '#2a6f91', deep: '#0f3147', onAccent: '#0f3147',
+  },
+};
+
+const GREEN_PAGES = new Set([
+  '#f4f1ea', '#f5f8f4', '#f3faec', '#f4f7f2', '#f0f4f0', '#f1f8e9', '#f1faf4', '#f4f9f5', '#f0fdf4', '#f6f3ec',
+]);
+const BLUE_PAGES = new Set(['#eff7ff', '#f0f9ff']);
+
+const familyOf = (h, s) => {
+  if (s < 0.2) return null;
+  const deg = h * 360;
+  if (deg >= 85 && deg <= 170) return BRAND.farmer;
+  if (deg >= 185 && deg <= 228) return BRAND.officer;
+  return null;
+};
+
+// บทบาทของหน้าจอ: ใต้หน้าของเจ้าหน้าที่ สีเขียวเดิมจะเป็นโทนฟ้าด้วย
+export const BrandRoleContext = createContext('farmer');
+export const useBrandRole = () => useContext(BrandRoleContext);
+
+const BRAND_VALUES = new Set([...Object.values(BRAND.farmer), ...Object.values(BRAND.officer)]);
+const brandCache = new Map();
+
+// แปลงสีเดิมให้เป็นสีของธีม (ใช้ทั้งธีมสว่างและก่อนแปลงเป็นธีมมืด)
+export const brandColor = (color, kind, role = 'farmer') => {
+  const key = `${role}|${kind}|${color}`;
+  if (brandCache.has(key)) return brandCache.get(key);
+  let result = color;
+  const lower = typeof color === 'string' ? color.trim().toLowerCase() : '';
+  const rgb = parseColor(color);
+  if (BRAND_VALUES.has(lower)) {
+    // สีธีมเกษตรกรที่เขียนไว้ตรงๆ ใต้หน้าเจ้าหน้าที่ ให้ใช้สีตำแหน่งเดียวกันของธีมฟ้า
+    const slot = role === 'officer' && Object.keys(BRAND.farmer).find((k) => BRAND.farmer[k] === lower);
+    result = slot ? BRAND.officer[slot] : color;
+  }
+  else if (kind === 'bg' && GREEN_PAGES.has(lower)) result = role === 'officer' ? BRAND.officer.page : BRAND.farmer.page;
+  else if (kind === 'bg' && BLUE_PAGES.has(lower)) result = BRAND.officer.page;
+  else if (rgb && rgb.a >= 0.95) {
+    const [h, s, l] = rgbToHsl(rgb);
+    const found = familyOf(h, s);
+    const fam = role === 'officer' && found ? BRAND.officer : found;
+    if (fam) {
+      if (kind === 'bg') {
+        if (l >= 0.97) result = color;
+        else if (l >= 0.9) result = fam.tint;
+        else if (l >= 0.78) result = fam.soft;
+        else if (l >= 0.2) result = fam.accent;
+        else result = fam.deep;
+      } else if (kind === 'text') {
+        if (l < 0.3) result = fam.deep;
+        else if (l < 0.55) result = fam.mid;
+        else if (l < 0.9) result = fam.soft;
+      } else if (l >= 0.78) result = fam.soft;
+      else if (l >= 0.2) result = fam.leaf;
+      else result = fam.deep;
+    }
+  }
+  brandCache.set(key, result);
+  return result;
+};
+
+// ---------- ตัวอักษรอ่านออกเสมอ ----------
+const luminance = (color) => {
+  const rgb = parseColor(color);
+  if (!rgb) return null;
+  const f = (c) => {
+    const v = c / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * f(rgb.r) + 0.7152 * f(rgb.g) + 0.0722 * f(rgb.b);
+};
+
+const contrastCache = new Map();
+
+// ถ้าสีตัวอักษรกลืนกับพื้นหลัง (เช่น ตัวขาวบนปุ่มมิ้นต์) เปลี่ยนเป็นสีเข้ม/สว่างของธีมให้อ่านออก
+export const readableOn = (color, background) => {
+  if (!color || !background) return color;
+  const key = `${color}|${background}`;
+  if (contrastCache.has(key)) return contrastCache.get(key);
+  let result = color;
+  const bgRgb = parseColor(background);
+  const fg = luminance(color);
+  const bg = luminance(background);
+  if (bgRgb && bgRgb.a >= 0.95 && fg !== null && bg !== null) {
+    const ratio = (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
+    if (ratio < 2.2) {
+      if (bg > 0.4) {
+        const fam = familyOf(...rgbToHsl(bgRgb));
+        result = fam ? fam.deep : '#1d2a22';
+      } else {
+        result = '#ffffff';
+      }
+    }
+  }
+  contrastCache.set(key, result);
+  return result;
+};
+
+// หาสีพื้นหลังสุดท้ายของสไตล์ (ออบเจ็กต์หรืออาเรย์ซ้อน) โดยไม่ต้อง flatten ทั้งหมด
+export const lastBackground = (style) => {
+  if (!style) return null;
+  if (Array.isArray(style)) {
+    for (let i = style.length - 1; i >= 0; i -= 1) {
+      const found = lastBackground(style[i]);
+      if (found) return found;
+    }
+    return null;
+  }
+  if (typeof style === 'object' && typeof style.backgroundColor === 'string') {
+    const rgb = parseColor(style.backgroundColor);
+    return rgb && rgb.a >= 0.95 ? style.backgroundColor : null;
+  }
+  return null;
+};
+
+// สีพื้นหลังที่อยู่ด้านหลังข้อความ ส่งต่อจาก View ไปยัง Text
+export const BackgroundContext = createContext(null);
+
 const colorCache = new Map();
 
 // kind: 'bg' พื้นหลัง | 'text' ตัวอักษร/ไอคอน | 'line' เส้นขอบ
@@ -193,42 +322,64 @@ const KIND = {
   outlineColor: 'line',
 };
 
-const styleCache = new WeakMap();
+const styleCaches = {};
+const cacheFor = (dark, role) => {
+  const key = `${dark ? 'dark' : 'light'}|${role}`;
+  if (!styleCaches[key]) styleCaches[key] = new WeakMap();
+  return styleCaches[key];
+};
 
-const mapObject = (style) => {
-  const cached = styleCache.get(style);
+// สีของธีม: สว่าง = แปลงเป็นโทนแบรนด์, มืด = แปลงโทนแบรนด์ต่อเป็นสีมืด
+// ธีมมืดของเจ้าหน้าที่ใช้พื้นกรมท่าเข้มแทนเขียวเข้ม
+const OFFICER_DARK = { '#0d1a14': '#0b1722', '#16291f': '#132635' };
+
+export const themeColor = (color, kind, dark, role = 'farmer') => {
+  const branded = brandColor(color, kind, role);
+  if (!dark) return branded;
+  const mapped = mapColor(branded, kind);
+  return role === 'officer' && OFFICER_DARK[mapped] ? OFFICER_DARK[mapped] : mapped;
+};
+
+const mapObject = (style, dark, role) => {
+  const cache = cacheFor(dark, role);
+  const cached = cache.get(style);
   if (cached) return cached;
   let out = style;
   for (const key of Object.keys(style)) {
     const kind = KIND[key];
     const value = style[key];
     if (kind && typeof value === 'string') {
-      const mapped = mapColor(value, kind);
+      const mapped = themeColor(value, kind, dark, role);
       if (mapped !== value) {
         if (out === style) out = { ...style };
         out[key] = mapped;
       }
     }
   }
-  styleCache.set(style, out);
+  cache.set(style, out);
   return out;
 };
 
-// แปลงสไตล์ (ออบเจ็กต์ หรืออาเรย์ซ้อน) ให้เป็นสีของธีมมืด
-export const mapStyle = (style) => {
+// แปลงสไตล์ (ออบเจ็กต์ หรืออาเรย์ซ้อน) ให้เป็นสีของธีม
+export const themeStyle = (style, dark, role = 'farmer') => {
   if (!style) return style;
-  if (Array.isArray(style)) return style.map(mapStyle);
-  if (typeof style === 'object') return mapObject(style);
+  if (Array.isArray(style)) return style.map((item) => themeStyle(item, dark, role));
+  if (typeof style === 'object') return mapObject(style, dark, role);
   return style;
 };
+
+// แบบเดิม: แปลงเป็นสีของธีมมืด
+export const mapStyle = (style) => themeStyle(style, true);
 
 // ใช้กับสไตล์/สีที่เขียนนอกคอมโพเนนต์ของแอป เช่น <select> บนเว็บ
 export const useThemedStyle = (style) => {
   const mode = useThemeMode();
-  return mode === 'dark' ? mapStyle(style) : style;
+  const role = useBrandRole();
+  return themeStyle(style, mode === 'dark', role);
 };
 
 export const useThemedColor = (color, kind = 'text') => {
   const mode = useThemeMode();
-  return mode === 'dark' ? mapColor(color, kind) : color;
+  const role = useBrandRole();
+  return themeColor(color, kind, mode === 'dark', role);
 };
