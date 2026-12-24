@@ -504,7 +504,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
       v.desc.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  // เมนูไอคอน 4 คอลัมน์ (8 ปุ่ม) · การประเมินความเสี่ยงย้ายไปเป็นหมวด ค. ในหน้าตรวจของเจ้าหน้าที่แล้ว
+  // รายการเมนูทั้งหมด (ใช้ในค้นหา) · หน้าหลักแสดงเป็นไอคอน 3 × 2 · การประเมินความเสี่ยงย้ายไปเป็นหมวด ค. ในหน้าตรวจของเจ้าหน้าที่แล้ว
   // (หน้า RiskLogScreen ยังเปิดได้จากประวัติ เพื่อแก้บันทึกความเสี่ยงเก่า)
   const quickMenuItems = [
     { key: 'form', icon: '📝', label: 'บันทึกวันนี้', bg: '#e8f5e9', onPress: () => setPage('form') },
@@ -543,14 +543,13 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
       : 'สถานะในกลุ่ม';
   const tileOf = (key, extra = {}) => ({ ...quickMenuItems.find((item) => item.key === key), ...extra });
   const homeTiles = [
+    // เครือข่าย และ ราคา/ข่าว อยู่ในแถบเมนูด้านล่างแล้ว จึงไม่ซ้ำที่นี่ · สีเลื่อนทแยงให้แต่ละคอลัมน์ไม่ซ้ำกัน
     tileOf('photo', { color: '#bff3d9' }),
-    tileOf('plot', { color: '#d2f3e2' }),
-    tileOf('yield', { color: '#f2d58f' }),
-    tileOf('network', { color: '#efb8a0', label: 'เครือข่าย' }),
-    tileOf('news', { color: '#d2f3e2' }),
-    tileOf('annual', { color: '#f2d58f' }),
-    tileOf('community', { color: '#efb8a0', label: 'แดชบอร์ดกลุ่ม' }),
-    { key: 'history', icon: '📋', label: 'ประวัติ', color: '#bff3d9', onPress: () => setPage('history') },
+    tileOf('plot', { color: '#f2d58f' }),
+    tileOf('yield', { color: '#efb8a0' }),
+    tileOf('annual', { color: '#efb8a0' }),
+    tileOf('community', { color: '#bff3d9', label: 'แดชบอร์ดกลุ่ม' }),
+    { key: 'history', icon: '📋', label: 'ประวัติ', color: '#f2d58f', onPress: () => setPage('history') },
   ];
 
   return (
@@ -707,7 +706,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
             <View style={hm.ctaArrow}><Text style={hm.ctaArrowText}>→</Text></View>
           </TouchableOpacity>
 
-          {/* 🟢 เมนูไอคอน 4 × 2 */}
+          {/* 🟢 เมนูไอคอน 3 × 2 */}
           <View style={hm.grid}>
             {homeTiles.map((tile) => (
               <TouchableOpacity key={tile.key} style={hm.tile} onPress={tile.onPress} accessibilityLabel={tile.label}>
@@ -1505,7 +1504,7 @@ const hm = StyleSheet.create({
   ctaArrowText: { fontSize: 20, fontWeight: '700', color: '#0e3b2c' },
 
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 10 },
-  tile: { width: '25%', alignItems: 'center', paddingHorizontal: 4 },
+  tile: { width: '33.333%', alignItems: 'center', paddingHorizontal: 5 },
   tileIcon: { alignSelf: 'stretch', height: 52, ...corners(20, 20, 20, 20), alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
   tileLabel: { fontSize: 12, color: '#0e3b2c', textAlign: 'center' },
 
