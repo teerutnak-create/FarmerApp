@@ -61,7 +61,7 @@ const icsHomeLabel = (farmer, app) => {
   };
 };
 import { SharedBottomNav, SharedTabContent } from './SharedBottomTabs';
-import OfficialMarketWeatherCards from '../components/OfficialMarketWeatherCards';
+import GroupDashboard from '../components/dashboard/GroupDashboard';
 import { shouldRemindForDate } from '../lib/dailyLogReminderLogic';
 import { USERS as DEFAULT_USERS } from '../data/users';
 import ReadAloudLabel from '../components/ReadAloudLabel';
@@ -975,85 +975,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
           )}
 
           {recordMode === 'community' && (
-            <>
-              <View style={f.card}>
-                <Text style={f.cardTitle}>📊 แดชบอร์ดรวมของกลุ่ม ต.ผักไหม • ข้อมูลสาธิต</Text>
-                <View style={f.communityGrid}>
-                  <View style={f.communityStatBox}>
-                    <Text style={f.communityStatIcon}>🌾</Text>
-                    <Text style={f.communityStatNum}>125 ไร่</Text>
-                    <Text style={f.communityStatLabel}>พื้นที่ปลูกรวม</Text>
-                  </View>
-                  <View style={f.communityStatBox}>
-                    <Text style={f.communityStatIcon}>👨‍🌾</Text>
-                    <Text style={f.communityStatNum}>24 ราย</Text>
-                    <Text style={f.communityStatLabel}>สมาชิกกลุ่ม</Text>
-                  </View>
-                  <View style={f.communityStatBox}>
-                    <Text style={f.communityStatIcon}>📦</Text>
-                    <Text style={f.communityStatNum}>68 ตัน</Text>
-                    <Text style={f.communityStatLabel}>คาดการณ์ผลผลิต</Text>
-                  </View>
-                </View>
-              </View>
-
-              <OfficialMarketWeatherCards onAskAI={() => setPage('assistant')} />
-
-              <View style={f.card}>
-                <Text style={f.cardTitle}>🗓️ ปฏิทินรอบการผลิตของกลุ่ม • ข้อมูลสาธิต</Text>
-                <View style={{ flexDirection: 'row', gap: 6, marginTop: 4 }}>
-                  {['เตรียมดิน', 'หว่าน', 'บำรุง', 'เก็บเกี่ยว'].map((stage, index) => (
-                    <View
-                      key={stage}
-                      style={{
-                        flex: 1,
-                        alignItems: 'center',
-                        paddingVertical: 8,
-                        borderRadius: 10,
-                        borderWidth: 1,
-                        backgroundColor: index === 2 ? '#2e7d32' : index < 2 ? '#e8f5e9' : '#f9fafb',
-                        borderColor: index === 2 ? '#2e7d32' : index < 2 ? '#c8e6c9' : '#e5e7eb',
-                      }}
-                    >
-                      <Text style={{ fontSize: 11, fontWeight: 'bold', color: index === 2 ? '#fff' : index < 2 ? '#2e7d32' : '#6b7280' }}>
-                        {index < 2 ? '✓' : index + 1}
-                      </Text>
-                      <Text style={{ fontSize: 10, marginTop: 2, fontWeight: index === 2 ? 'bold' : '500', color: index === 2 ? '#fff' : '#4b5563' }}>
-                        {stage}
-                      </Text>
-                    </View>
-                  ))}
-                </View>
-                <Text style={{ fontSize: 11, fontWeight: 'bold', color: '#15693a', marginTop: 8 }}>
-                  ช่วงปัจจุบัน: บำรุงต้นข้าว
-                </Text>
-              </View>
-
-              <View style={f.card}>
-                <Text style={f.cardTitle}>📊 ภาพรวมการบันทึกและต้นทุน • ข้อมูลสาธิต</Text>
-                <View style={f.communityGrid}>
-                  <View style={f.communityStatBox}>
-                    <Text style={f.communityStatIcon}>📝</Text>
-                    <Text style={f.communityStatNum}>18/24 ราย</Text>
-                    <Text style={f.communityStatLabel}>สมาชิกบันทึกข้อมูลแล้ว</Text>
-                  </View>
-                  <View style={[f.communityStatBox, { backgroundColor: '#fffde7', borderColor: '#dce775' }]}>
-                    <Text style={f.communityStatIcon}>💵</Text>
-                    <Text style={f.communityStatNum}>1,250 บาท/ไร่</Text>
-                    <Text style={f.communityStatLabel}>ต้นทุนเฉลี่ยต่อไร่</Text>
-                  </View>
-                </View>
-              </View>
-
-              <View style={f.card}>
-                <Text style={f.cardTitle}>📣 ประกาศจากกลุ่ม • ข้อมูลสาธิต</Text>
-                <View style={f.announcementCard}>
-                  <Text style={f.announcementMeta}>ข้อมูลสาธิต • ประธานกลุ่ม • 17 พ.ย. 2569</Text>
-                  <Text style={f.announcementTitle}>นัดสมาชิกนำตัวอย่างข้าวมาตรวจความชื้น</Text>
-                  <Text style={f.announcementText}>วันศุกร์ เวลา 09.00 น. ณ ศาลากลุ่ม ก่อนวางแผนจำหน่ายผลผลิต</Text>
-                </View>
-              </View>
-            </>
+            <GroupDashboard netState={netState} onAskAI={() => setPage('assistant')} />
           )}
           </>
           )}
@@ -1432,11 +1354,6 @@ const f = StyleSheet.create({
   emptyText: { fontSize: 12, color: '#9ca3af', textAlign: 'center', marginVertical: 12 },
 
   // Community
-  communityGrid: { flexDirection: 'row', gap: 8 },
-  communityStatBox: { flex: 1, backgroundColor: '#f1f8e9', padding: 10, borderRadius: 18, alignItems: 'center', borderWidth: 1, borderColor: '#c8e6c9' },
-  communityStatIcon: { fontSize: 22, marginBottom: 4 },
-  communityStatNum: { fontSize: 14, fontWeight: 'bold', color: '#1d2a22' },
-  communityStatLabel: { fontSize: 10, color: '#4b5563', marginTop: 2, textAlign: 'center' },
   priceRow: { gap: 8 },
   priceCard: { backgroundColor: '#f9fbe7', padding: 12, borderRadius: 16, borderLeftWidth: 4, borderLeftColor: '#2e7d32' },
   priceLabel: { fontSize: 12, color: '#4b5563' },
@@ -1455,10 +1372,6 @@ const f = StyleSheet.create({
   forecastDayTitle: { fontSize: 10, color: '#374151', fontWeight: 'bold' },
   forecastTemperature: { fontSize: 11, color: '#1d2a22', fontWeight: 'bold', marginTop: 4 },
   forecastRain: { fontSize: 10, color: '#0284c7', marginTop: 2 },
-  announcementCard: { backgroundColor: '#f9fbe7', borderRadius: 16, padding: 12, borderLeftWidth: 4, borderLeftColor: '#7cb342' },
-  announcementMeta: { fontSize: 10, color: '#6b7280' },
-  announcementTitle: { fontSize: 13, color: '#1d2a22', fontWeight: 'bold', marginTop: 4 },
-  announcementText: { fontSize: 12, color: '#4b5563', marginTop: 3, lineHeight: 18 },
 
   // Timer
   timerBox: { padding: 12, borderRadius: 18, borderWidth: 1, alignItems: 'center' },
