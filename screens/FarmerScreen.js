@@ -108,6 +108,12 @@ const calculateAge = (dobString, defaultAge) => {
 };
 
 // ชื่อหัวจอของแต่ละแท็บ
+const MORE_FOCUS_TITLES = {
+  moisture: 'วัดความชื้นดิน',
+  videos: 'วิดีโอสอนใช้งาน',
+  annual: 'แผนรายปี',
+  community: 'ภาพรวมกลุ่ม',
+};
 const FARMER_TAB_TITLES = {
   network: 'เครือข่าย',
   notifications: 'ศูนย์การแจ้งเตือน',
@@ -142,8 +148,13 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [showDailyTutorials, setShowDailyTutorials] = useState(false);
-  // เปิดจากปุ่ม "วิดีโอสอนใช้งาน" ในหน้าหลัก: แสดงเฉพาะวิดีโอ ไม่แสดงการ์ดวัดความชื้น
-  const [videosOnly, setVideosOnly] = useState(false);
+  // หน้าเมนูเพิ่มเติมเปิดทีละหมวด ไม่ปนกัน: 'moisture' | 'videos' | 'annual' | 'community'
+  const [moreFocus, setMoreFocus] = useState(null);
+  const openMore = (focus) => {
+    setMoreFocus(focus);
+    setRecordMode(focus === 'annual' || focus === 'community' ? focus : 'daily');
+    setShowMore(true);
+  };
   // หน้าหลักแสดงเฉพาะเมนูหลัก ส่วนบริการประจำวัน แผนรายปี และภาพรวมกลุ่ม อยู่ในหน้า "เมนูเพิ่มเติม"
   const [showMore, setShowMore] = useState(false);
 
@@ -252,7 +263,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
   // 🟢 ฟังก์ชันย้อนกลับไปหน้าหลัก (บริการประจำวัน) สำหรับทุกปุ่ม
   const goHomeDaily = () => {
     setEditingLog(null);
-    setVideosOnly(false);
+    setMoreFocus(null);
     setPage('home');
     setShowMore(false);
     setRecordMode('daily');
@@ -515,8 +526,8 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
     { key: 'news', icon: '📈', label: 'ราคา/ข่าว', bg: '#f1f8e9', onPress: () => { setPage('home'); setBottomTab('news'); } },
     { key: 'plot', icon: '🗺️', label: 'ข้อมูลแปลง', bg: '#e8f5e9', onPress: () => setPage('plot') },
     { key: 'yield', icon: '📦', label: 'สรุปผลผลิต', bg: '#fffde7', onPress: () => setPage('yield') },
-    { key: 'annual', icon: '🗓️', label: 'แผนรายปี', bg: '#e8f5e9', onPress: () => { setPage('home'); setBottomTab('home'); setRecordMode('annual'); setShowMore(true); } },
-    { key: 'community', icon: '📊', label: 'แดชบอร์ดรวมของกลุ่ม', bg: '#e0f2f1', onPress: () => { setPage('home'); setBottomTab('home'); setRecordMode('community'); setShowMore(true); } },
+    { key: 'annual', icon: '🗓️', label: 'แผนรายปี', bg: '#e8f5e9', onPress: () => { setPage('home'); setBottomTab('home'); openMore('annual'); } },
+    { key: 'community', icon: '📊', label: 'แดชบอร์ดรวมของกลุ่ม', bg: '#e0f2f1', onPress: () => { setPage('home'); setBottomTab('home'); openMore('community'); } },
     { key: 'network', icon: '🤝', label: 'เครือข่ายเกษตรกร', bg: '#e8f5e9', onPress: () => { setPage('home'); setBottomTab('network'); } },
     { key: 'profile', icon: '👤', label: 'โปรไฟล์ฉัน', bg: '#f1f8e9', onPress: () => setShowProfileModal(true) },
   ];
@@ -525,11 +536,11 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
     ...quickMenuItems.map((it) => ({ ...it, keywords: it.key === 'form' ? 'บันทึก กิจกรรม รายวัน ปุ๋ย น้ำ' : it.key === 'plot' ? 'แปลง ที่ดิน ไร่ แผนที่' : it.key === 'yield' ? 'ผลผลิต เก็บเกี่ยว ข้าว' : it.key === 'photo' ? 'กล้อง รูป ภาพ gps พิกัด' : it.key === 'news' ? 'ราคา ข่าว ตลาด อากาศ' : it.key === 'annual' ? 'ปฏิทิน แผน ปี' : it.key === 'community' ? 'กลุ่ม แดชบอร์ด ชุมชน' : it.key === 'network' ? 'สมาชิก คำขอเข้ากลุ่ม เข้าร่วมกลุ่ม ใบสมัคร เครือข่าย วิสาหกิจ ics อินทรีย์ ล็อต' : 'โปรไฟล์ บัญชี' })),
     { key: 'history', icon: '📋', label: 'ประวัติการบันทึกของฉัน', keywords: 'ย้อนหลัง ประวัติ แก้ไข ลบ รายการ', onPress: () => setPage('history') },
     { key: 'assistant', icon: '🤖', label: 'ผู้ช่วย AI', keywords: 'ถาม แชท ช่วย ai', onPress: () => setPage('assistant') },
-    { key: 'moisture', icon: '💧', label: 'วัดความชื้นดิน', keywords: 'ความชื้น เซนเซอร์ น้ำ', onPress: () => { setPage('home'); setVideosOnly(false); setRecordMode('daily'); setBottomTab('home'); setShowMore(true); } },
+    { key: 'moisture', icon: '💧', label: 'วัดความชื้นดิน', keywords: 'ความชื้น เซนเซอร์ น้ำ', onPress: () => { setPage('home'); setBottomTab('home'); openMore('moisture'); } },
     { key: 'tab-chat', icon: '💬', label: 'แชท/ปรึกษา (ผู้ช่วย AI)', keywords: 'คุย เจ้าหน้าที่ ai ถาม', onPress: () => { setPage('home'); setBottomTab('chat'); } },
     { key: 'tab-noti', icon: '🔔', label: 'แจ้งเตือน', keywords: 'เตือน ข่าวสาร', onPress: () => { setPage('home'); setBottomTab('notifications'); } },
     { key: 'tab-acc', icon: '⚙️', label: 'บัญชี / ตั้งค่า', keywords: 'ธีม ตัวอักษร ออกจากระบบ ตั้งค่า', onPress: () => { setPage('home'); setBottomTab('settings'); } },
-    ...videoList.map((v) => ({ key: `vid-${v.id}`, icon: v.icon, label: v.title, hint: v.desc, keywords: 'วิดีโอ สอน คู่มือ', onPress: () => { goHomeDaily(); setVideosOnly(true); setShowMore(true); setShowDailyTutorials(true); handleSelectVideo(v); } })),
+    ...videoList.map((v) => ({ key: `vid-${v.id}`, icon: v.icon, label: v.title, hint: v.desc, keywords: 'วิดีโอ สอน คู่มือ', onPress: () => { goHomeDaily(); openMore('videos'); setShowDailyTutorials(true); handleSelectVideo(v); } })),
   ];
 
   // ค่าที่ใช้ในหน้าหลักตามดีไซน์
@@ -599,7 +610,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
       ) : (
       <>
       <TabHeader
-        title={showMore && bottomTab === 'home' && videosOnly ? 'วิดีโอสอนใช้งาน' : FARMER_TAB_TITLES[showMore && bottomTab === 'home' ? 'more' : bottomTab] || 'แปลงใจ'}
+        title={showMore && bottomTab === 'home' && moreFocus ? MORE_FOCUS_TITLES[moreFocus] : FARMER_TAB_TITLES[showMore && bottomTab === 'home' ? 'more' : bottomTab] || 'แปลงใจ'}
         subtitle={`คุณ${user?.name || 'เกษตรกร'}`}
         right={(
           <>
@@ -652,7 +663,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
             </TouchableOpacity>
             <TouchableOpacity
               style={hm.moistCard}
-              onPress={() => { setVideosOnly(false); setRecordMode('daily'); setShowMore(true); }}
+              onPress={() => openMore('moisture')}
               accessibilityLabel="วัดความชื้นดิน"
             >
               <Text style={[hm.cardLabel, hm.onDeep]} numberOfLines={1}>ความชื้นดิน</Text>
@@ -723,7 +734,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
 
           <TouchableOpacity
             style={hm.videoBtn}
-            onPress={() => { setVideosOnly(true); setRecordMode('daily'); setShowMore(true); }}
+            onPress={() => openMore('videos')}
             accessibilityLabel="วิดีโอสอนใช้งาน"
           >
             <View style={hm.videoIcon}><Text style={{ fontSize: 22 }}>🎬</Text></View>
@@ -742,10 +753,10 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
             <TouchableOpacity style={f.inlineBackBtn} onPress={goHomeDaily}>
               <Text style={f.inlineBackBtnText}>❮ หน้าหลัก</Text>
             </TouchableOpacity>
-            {!videosOnly && <Text style={f.moreTitle}>เมนูเพิ่มเติม</Text>}
+            {!moreFocus && <Text style={f.moreTitle}>เมนูเพิ่มเติม</Text>}
           </View>
-          {/* หมวดวิดีโอแสดงเฉพาะวิดีโอ ไม่มีแท็บแผนรายปี/ภาพรวมกลุ่มปน */}
-          {!videosOnly && (
+          {/* เปิดเป็นหมวดเดียว (ความชื้น/วิดีโอ/แผนรายปี/ภาพรวมกลุ่ม) จะไม่แสดงแท็บสลับหมวด */}
+          {!moreFocus && (
           <View style={f.moreTabs}>
             {[
               { key: 'daily', label: 'บริการประจำวัน' },
@@ -755,7 +766,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
               <TouchableOpacity
                 key={item.key}
                 style={[f.moreTab, recordMode === item.key && f.moreTabActive]}
-                onPress={() => { setVideosOnly(false); setRecordMode(item.key); }}
+                onPress={() => setRecordMode(item.key)}
               >
                 <Text style={[f.moreTabText, recordMode === item.key && f.moreTabTextActive]} numberOfLines={1}>{item.label}</Text>
               </TouchableOpacity>
@@ -767,7 +778,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
           {recordMode === 'daily' && (
             <>
               {/* การ์ดวัดความชื้น Real-time */}
-              {!videosOnly && (
+              {(!moreFocus || moreFocus === 'moisture') && (
               <View style={f.card}>
                 <View style={f.cardHeaderRow}>
                   <ReadAloudLabel
@@ -823,6 +834,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
               )}
 
               {/* วิดีโอคู่มือการใช้งาน */}
+              {(!moreFocus || moreFocus === 'videos') && (
               <View style={f.card}>
                 <Text style={f.cardTitle}>🎥 การสอนบันทึกกิจกรรมประจำวัน</Text>
 
@@ -872,6 +884,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
                   </View>
                 )}
               </View>
+              )}
             </>
           )}
 
