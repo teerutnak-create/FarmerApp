@@ -142,6 +142,8 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [showDailyTutorials, setShowDailyTutorials] = useState(false);
+  // เปิดจากปุ่ม "วิดีโอสอนใช้งาน" ในหน้าหลัก: แสดงเฉพาะวิดีโอ ไม่แสดงการ์ดวัดความชื้น
+  const [videosOnly, setVideosOnly] = useState(false);
   // หน้าหลักแสดงเฉพาะเมนูหลัก ส่วนบริการประจำวัน แผนรายปี และภาพรวมกลุ่ม อยู่ในหน้า "เมนูเพิ่มเติม"
   const [showMore, setShowMore] = useState(false);
 
@@ -250,6 +252,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
   // 🟢 ฟังก์ชันย้อนกลับไปหน้าหลัก (บริการประจำวัน) สำหรับทุกปุ่ม
   const goHomeDaily = () => {
     setEditingLog(null);
+    setVideosOnly(false);
     setPage('home');
     setShowMore(false);
     setRecordMode('daily');
@@ -522,11 +525,11 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
     ...quickMenuItems.map((it) => ({ ...it, keywords: it.key === 'form' ? 'บันทึก กิจกรรม รายวัน ปุ๋ย น้ำ' : it.key === 'plot' ? 'แปลง ที่ดิน ไร่ แผนที่' : it.key === 'yield' ? 'ผลผลิต เก็บเกี่ยว ข้าว' : it.key === 'photo' ? 'กล้อง รูป ภาพ gps พิกัด' : it.key === 'news' ? 'ราคา ข่าว ตลาด อากาศ' : it.key === 'annual' ? 'ปฏิทิน แผน ปี' : it.key === 'community' ? 'กลุ่ม แดชบอร์ด ชุมชน' : it.key === 'network' ? 'สมาชิก คำขอเข้ากลุ่ม เข้าร่วมกลุ่ม ใบสมัคร เครือข่าย วิสาหกิจ ics อินทรีย์ ล็อต' : 'โปรไฟล์ บัญชี' })),
     { key: 'history', icon: '📋', label: 'ประวัติการบันทึกของฉัน', keywords: 'ย้อนหลัง ประวัติ แก้ไข ลบ รายการ', onPress: () => setPage('history') },
     { key: 'assistant', icon: '🤖', label: 'ผู้ช่วย AI', keywords: 'ถาม แชท ช่วย ai', onPress: () => setPage('assistant') },
-    { key: 'moisture', icon: '💧', label: 'วัดความชื้นดิน', keywords: 'ความชื้น เซนเซอร์ น้ำ', onPress: () => { setPage('home'); setRecordMode('daily'); setBottomTab('home'); setShowMore(true); } },
+    { key: 'moisture', icon: '💧', label: 'วัดความชื้นดิน', keywords: 'ความชื้น เซนเซอร์ น้ำ', onPress: () => { setPage('home'); setVideosOnly(false); setRecordMode('daily'); setBottomTab('home'); setShowMore(true); } },
     { key: 'tab-chat', icon: '💬', label: 'แชท/ปรึกษา (ผู้ช่วย AI)', keywords: 'คุย เจ้าหน้าที่ ai ถาม', onPress: () => { setPage('home'); setBottomTab('chat'); } },
     { key: 'tab-noti', icon: '🔔', label: 'แจ้งเตือน', keywords: 'เตือน ข่าวสาร', onPress: () => { setPage('home'); setBottomTab('notifications'); } },
     { key: 'tab-acc', icon: '⚙️', label: 'บัญชี / ตั้งค่า', keywords: 'ธีม ตัวอักษร ออกจากระบบ ตั้งค่า', onPress: () => { setPage('home'); setBottomTab('settings'); } },
-    ...videoList.map((v) => ({ key: `vid-${v.id}`, icon: v.icon, label: v.title, hint: v.desc, keywords: 'วิดีโอ สอน คู่มือ', onPress: () => { goHomeDaily(); setShowMore(true); setShowDailyTutorials(true); handleSelectVideo(v); } })),
+    ...videoList.map((v) => ({ key: `vid-${v.id}`, icon: v.icon, label: v.title, hint: v.desc, keywords: 'วิดีโอ สอน คู่มือ', onPress: () => { goHomeDaily(); setVideosOnly(true); setShowMore(true); setShowDailyTutorials(true); handleSelectVideo(v); } })),
   ];
 
   // ค่าที่ใช้ในหน้าหลักตามดีไซน์
@@ -649,7 +652,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
             </TouchableOpacity>
             <TouchableOpacity
               style={hm.moistCard}
-              onPress={() => { setRecordMode('daily'); setShowMore(true); }}
+              onPress={() => { setVideosOnly(false); setRecordMode('daily'); setShowMore(true); }}
               accessibilityLabel="วัดความชื้นดิน"
             >
               <Text style={[hm.cardLabel, hm.onDeep]} numberOfLines={1}>ความชื้นดิน</Text>
@@ -718,8 +721,17 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
             ))}
           </View>
 
-          <TouchableOpacity style={hm.linkRow} onPress={() => { setRecordMode('daily'); setShowMore(true); }}>
-            <Text style={hm.link}>วัดความชื้นดิน และวิดีโอสอนใช้งาน</Text>
+          <TouchableOpacity
+            style={hm.videoBtn}
+            onPress={() => { setVideosOnly(true); setRecordMode('daily'); setShowMore(true); }}
+            accessibilityLabel="วิดีโอสอนใช้งาน"
+          >
+            <View style={hm.videoIcon}><Text style={{ fontSize: 22 }}>🎬</Text></View>
+            <View style={{ flex: 1 }}>
+              <Text style={hm.videoTitle}>วิดีโอสอนใช้งาน</Text>
+              <Text style={hm.videoSub}>ดูวิธีบันทึกงานในแปลงทีละขั้น</Text>
+            </View>
+            <Text style={hm.videoArrow}>›</Text>
           </TouchableOpacity>
           </>
           )}
@@ -741,7 +753,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
               <TouchableOpacity
                 key={item.key}
                 style={[f.moreTab, recordMode === item.key && f.moreTabActive]}
-                onPress={() => setRecordMode(item.key)}
+                onPress={() => { setVideosOnly(false); setRecordMode(item.key); }}
               >
                 <Text style={[f.moreTabText, recordMode === item.key && f.moreTabTextActive]} numberOfLines={1}>{item.label}</Text>
               </TouchableOpacity>
@@ -752,6 +764,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
           {recordMode === 'daily' && (
             <>
               {/* การ์ดวัดความชื้น Real-time */}
+              {!videosOnly && (
               <View style={f.card}>
                 <View style={f.cardHeaderRow}>
                   <ReadAloudLabel
@@ -804,6 +817,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
                   </TouchableOpacity>
                 </View>
               </View>
+              )}
 
               {/* วิดีโอคู่มือการใช้งาน */}
               <View style={f.card}>
@@ -1508,8 +1522,22 @@ const hm = StyleSheet.create({
   tileIcon: { alignSelf: 'stretch', height: 52, ...corners(20, 20, 20, 20), alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
   tileLabel: { fontSize: 12, color: '#0e3b2c', textAlign: 'center' },
 
-  linkRow: { alignSelf: 'flex-start', paddingVertical: 4 },
-  link: { fontSize: 13, color: '#0e3b2c', textDecorationLine: 'underline' },
+  videoBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#ffffff',
+    ...corners(24, 24, 24, 24),
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderWidth: 1,
+    borderColor: '#d2f3e2',
+    marginBottom: 72, // เว้นที่ให้ปุ่มผู้ช่วย AI ลอยไม่ทับลูกศร
+  },
+  videoIcon: { width: 46, height: 46, ...corners(16, 16, 16, 16), backgroundColor: '#d2f3e2', alignItems: 'center', justifyContent: 'center' },
+  videoTitle: { fontSize: 17, fontWeight: '800', color: '#0e3b2c' },
+  videoSub: { fontSize: 12, color: '#1d6b4e', marginTop: 2 },
+  videoArrow: { fontSize: 26, color: '#0e3b2c', fontWeight: '700' },
 });
 
 // สไตล์หน้าหลักแบบใหม่: พื้นขาวสะอาด การ์ดมุมมน เงาอ่อน สีเขียวเป็นหลัก
