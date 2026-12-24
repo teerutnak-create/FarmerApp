@@ -31,6 +31,7 @@ const isImageRequest = (text) =>
 // 🟢 1. แถบเมนูด้านล่าง (ใช้ร่วมกันทั้ง 2 ฝั่ง)
 export function SharedBottomNav({ activeTab, onSelectTab, unreadCount = 0, role = 'farmer' }) {
   const st = role === 'officer' ? officerSt : farmerSt;
+  const dark = useThemeMode() === 'dark';
   const tabs = [
     { key: 'home', icon: '🏠', label: 'หน้าหลัก' },
     { key: 'network', icon: '🤝', label: 'เครือข่าย' },
@@ -40,7 +41,7 @@ export function SharedBottomNav({ activeTab, onSelectTab, unreadCount = 0, role 
   ];
 
   return (
-    <View style={st.bottomNav}>
+    <View style={[st.bottomNav, dark && st.bottomNavDark]}>
       {tabs.map((tab) => {
         const isActive = activeTab === tab.key;
         return (
@@ -49,7 +50,7 @@ export function SharedBottomNav({ activeTab, onSelectTab, unreadCount = 0, role 
             style={st.bottomNavItem}
             onPress={() => onSelectTab(tab.key)}
           >
-            <View style={[st.bottomNavPill, isActive && st.bottomNavPillActive]}>
+            <View style={[st.bottomNavPill, isActive && st.bottomNavPillActive, isActive && dark && st.bottomNavPillActiveDark]}>
               <View style={[st.bottomNavIconWrap, isActive && st.bottomNavIconWrapActive]}>
                 <Text style={[st.bottomNavIcon, isActive && st.bottomNavActive]}>
                   {tab.icon}
@@ -60,7 +61,7 @@ export function SharedBottomNav({ activeTab, onSelectTab, unreadCount = 0, role 
                   </View>
                 )}
               </View>
-              <Text style={[st.bottomNavText, isActive && st.bottomNavTextActive]} numberOfLines={1}>
+              <Text style={[st.bottomNavText, isActive && st.bottomNavTextActive, isActive && dark && st.bottomNavTextActiveDark]} numberOfLines={1}>
                 {tab.label}
               </Text>
             </View>
@@ -632,7 +633,7 @@ export function SharedTabContent({
 
     return (
       <ScrollView contentContainerStyle={st.scrollPad}>
-        <Text style={[st.sectionTitle, { fontSize: fs(15) }]}>🔔 ศูนย์การแจ้งเตือน</Text>
+        {/* ชื่อ "ศูนย์การแจ้งเตือน" อยู่ที่หัวจอของแท็บแล้ว */}
         {alerts.map((item) => (
           <View key={item.id} style={st.alertCard}>
             <View style={[st.alertIconBox, { backgroundColor: item.bg }]}>
@@ -730,26 +731,30 @@ export function SharedTabContent({
 }
 
 const farmerSt = StyleSheet.create({
-  // แถบล่างแบบเรียบ: พื้นขาว ไอคอนที่เลือกอยู่มีวงพื้นอ่อน และตัวอักษรสีเขียว
+  // แถบล่างสีธีม มุมบนโค้ง แท็บที่เลือกอยู่เป็นแคปซูลสีเข้ม
   bottomNav: {
-    boxShadow: '0 -4px 16px rgba(20, 60, 35, 0.08)',
+    boxShadow: '0 -4px 16px rgba(14, 59, 44, 0.12)',
     flexDirection: 'row',
-    backgroundColor: '#ffffff',
-    borderTopWidth: 1,
-    borderTopColor: '#eef2ee',
-    paddingTop: 6,
-    paddingBottom: 8,
-    paddingHorizontal: 4,
+    backgroundColor: '#54ffb1',
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    paddingTop: 8,
+    paddingBottom: 10,
+    paddingHorizontal: 6,
   },
-  bottomNavPill: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, paddingVertical: 2, minWidth: 58 },
-  bottomNavPillActive: {},
+  bottomNavPill: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6, paddingVertical: 4, minWidth: 60, borderRadius: 999 },
+  bottomNavPillActive: { backgroundColor: '#0e3b2c' },
+  // ธีมมืด: แถบสีเข้ม แท็บที่เลือกเป็นแคปซูลสีธีม
+  bottomNavDark: { backgroundColor: '#0e3b2c', boxShadow: '0 -4px 16px rgba(0, 0, 0, 0.35)', borderTopWidth: 1, borderTopColor: '#1d6b4e' },
+  bottomNavPillActiveDark: { backgroundColor: '#54ffb1' },
+  bottomNavTextActiveDark: { color: '#0e3b2c' },
   bottomNavItem: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   bottomNavIconWrap: { width: 44, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  bottomNavIconWrapActive: { backgroundColor: '#e3f4e6' },
-  bottomNavIcon: { fontSize: 21, opacity: 0.6 },
+  bottomNavIconWrapActive: {},
+  bottomNavIcon: { fontSize: 21, opacity: 0.75 },
   bottomNavActive: { opacity: 1 },
-  bottomNavText: { fontSize: 11, color: '#7b8a80', marginTop: 2, fontWeight: '600' },
-  bottomNavTextActive: { color: '#1f8a4c', fontWeight: 'bold' },
+  bottomNavText: { fontSize: 11, color: '#0e3b2c', marginTop: 2, fontWeight: '600' },
+  bottomNavTextActive: { color: '#54ffb1', fontWeight: 'bold' },
   badgeDot: {
     position: 'absolute',
     top: -3,
@@ -829,9 +834,10 @@ const farmerSt = StyleSheet.create({
 
 // โทนฟ้าของเจ้าหน้าที่: ใช้โครงเดียวกับเกษตรกร เปลี่ยนเฉพาะสี
 const OFFICER_COLORS = {
-  bottomNavIconWrapActive: { backgroundColor: '#dcecfd' },
-  bottomNavTextActive: { color: '#1565c0', fontWeight: 'bold' },
-  bottomNav: { borderTopColor: '#e3eefa' },
+  bottomNavPillActive: { backgroundColor: '#0f3147' },
+  bottomNavText: { color: '#0f3147' },
+  bottomNavTextActive: { color: '#94e4ff', fontWeight: 'bold' },
+  bottomNav: { backgroundColor: '#94e4ff', boxShadow: '0 -4px 16px rgba(15, 49, 71, 0.12)' },
   card: { borderColor: '#d9e8f8', borderBottomColor: '#c2d9f2' },
   alertCard: { borderColor: '#d9e8f8', borderBottomColor: '#c2d9f2' },
   sectionTitle: { color: '#0c4a6e' },

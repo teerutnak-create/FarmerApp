@@ -4,7 +4,8 @@
 import { Fragment, createContext, forwardRef, useContext } from 'react';
 import { Platform, StyleSheet, Text as RNText, TextInput as RNTextInput, View } from 'react-native';
 import AppIcon, { ICON_NAMES } from './AppIcon';
-import { mapColor, mapStyle, useThemeMode } from './theme';
+import { inputShape } from './shape';
+import { BackgroundContext, readableOn, themeColor, themeStyle, useBrandRole, useThemeMode } from './theme';
 
 export const FONT = {
   regular: 'Anuphan_400Regular',
@@ -63,12 +64,18 @@ const isOnlyIcon = (children) => {
 
 export const Text = forwardRef(function Text({ style: rawStyle, children, ...props }, ref) {
   const parent = useContext(InsideText);
+  const background = useContext(BackgroundContext);
   const dark = useThemeMode() === 'dark';
-  const style = dark ? mapStyle(rawStyle) : rawStyle;
-  const flat = StyleSheet.flatten(style) || {};
+  const role = useBrandRole();
+  const themed = themeStyle(rawStyle, dark, role);
+  const flat = StyleSheet.flatten(themed) || {};
   const fontSize = flat.fontSize ?? parent?.fontSize ?? 14;
 
-  const color = flat.color ?? parent?.color;
+  // ตัวอักษรที่กลืนกับพื้นหลัง (เช่น ตัวขาวบนปุ่มสีมิ้นต์) เปลี่ยนเป็นสีที่อ่านออก
+  const ownBg = typeof flat.backgroundColor === 'string' ? flat.backgroundColor : null;
+  const readable = flat.color ? readableOn(flat.color, ownBg || background) : null;
+  const style = readable && readable !== flat.color ? [themed, { color: readable }] : themed;
+  const color = readable ?? parent?.color;
 
   // ช่องที่มีแต่ไอคอน (เมนู แถบล่าง ฯลฯ) วาดเป็นรูปตรงๆ จะจัดกึ่งกลางได้แม่นกว่า
   if (!parent && !props.onPress && !props.onLongPress && isOnlyIcon(children)) {
@@ -98,13 +105,16 @@ export const Text = forwardRef(function Text({ style: rawStyle, children, ...pro
 
 export const TextInput = forwardRef(function TextInput({ style: rawStyle, placeholderTextColor, ...props }, ref) {
   const dark = useThemeMode() === 'dark';
-  const style = dark ? mapStyle(rawStyle) : rawStyle;
+  const role = useBrandRole();
+  const themed = themeStyle(rawStyle, dark, role);
+  const shape = inputShape(themed, props.multiline);
+  const style = shape ? [themed, shape] : themed;
   const flat = StyleSheet.flatten(style) || {};
   return (
     <RNTextInput
       ref={ref}
       {...props}
-      placeholderTextColor={dark && placeholderTextColor ? mapColor(placeholderTextColor, 'text') : placeholderTextColor}
+      placeholderTextColor={placeholderTextColor ? themeColor(placeholderTextColor, 'text', dark, role) : placeholderTextColor}
       style={[style, { fontFamily: familyFor(flat.fontWeight), fontWeight: 'normal' }]}
     />
   );

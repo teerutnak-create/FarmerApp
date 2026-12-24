@@ -95,7 +95,7 @@ function VerifiedTick() {
 export default function FarmerNetworkScreen({ user }) {
   const isOfficer = user?.role === 'officer';
   const [state, setState] = useState(null);
-  const [tab, setTab] = useState('members');
+  const [rawTab, setTab] = useState('members');
   const [query, setQuery] = useState('');
   const [expandedId, setExpandedId] = useState(null);
   const [historyId, setHistoryId] = useState(null);
@@ -138,6 +138,10 @@ export default function FarmerNetworkScreen({ user }) {
   // บัญชีใหม่ที่ยังไม่มีกลุ่ม (ไม่เป็นสมาชิก ไม่มีใบสมัคร) ส่งคำขอเข้าร่วมกลุ่มได้เอง
   const myRequest = useMemo(() => (isOfficer ? null : findMyJoinRequest(state, user?.id)), [state, isOfficer, user?.id]);
   const canRequestJoin = !isOfficer && Boolean(state) && !isGroupMember(state, user?.id) && !myApp;
+  // คนที่ยังไม่ได้เป็นสมาชิก ไม่เห็นรายชื่อ ตัวเลข หรือกองกลางของกลุ่ม เห็นแค่การยื่นคำขอ/ใบสมัครของตัวเอง
+  const isOutsider = !isOfficer && Boolean(state) && !isGroupMember(state, user?.id);
+  const outsiderTabs = [...(myApp ? ['mine'] : []), ...(canRequestJoin ? ['join'] : [])];
+  const tab = isOutsider && !outsiderTabs.includes(rawTab) ? outsiderTabs[0] || 'join' : rawTab;
   const pendingRequests = (state?.joinRequests || []).filter((req) => req.status === 'pending');
   const [acceptReq, setAcceptReq] = useState(null);
   const autoTabbed = useRef(false);
@@ -463,6 +467,7 @@ export default function FarmerNetworkScreen({ user }) {
         <Text style={n.reachLine}>
           🗺️ สมาชิกมาจาก {group.districtCount} อำเภอ{group.provinceCount > 1 ? ` · ${group.provinceCount} จังหวัด` : ''} · รวมผลผลิตเป็นกองใหญ่ เพิ่มอำนาจต่อรอง
         </Text>
+        {!isOutsider && (<>
         <View style={n.statRow}>
           <View style={n.stat}><Text style={n.statNum}>{group.memberCount}</Text><Text style={n.statLabel}>สมาชิก</Text></View>
           <View style={n.stat}><Text style={n.statNum}>{group.organicCount}</Text><Text style={n.statLabel}>อินทรีย์ (O)</Text></View>
@@ -489,15 +494,20 @@ export default function FarmerNetworkScreen({ user }) {
             </View>
           );
         })}
+        </>)}
       </View>
 
       <View style={n.tabs}>
         {[
           ...(myApp ? [{ key: 'mine', label: 'ใบสมัคร' }] : []),
           ...(canRequestJoin ? [{ key: 'join', label: 'เข้าร่วมกลุ่ม' }] : []),
-          { key: 'members', label: `สมาชิก (${members.length})` },
-          { key: 'pool', label: 'กองกลาง' },
-          { key: 'find', label: isOfficer ? 'ค้นหา/รับสมัคร' : 'ค้นหา' },
+          ...(isOutsider
+            ? []
+            : [
+                { key: 'members', label: `สมาชิก (${members.length})` },
+                { key: 'pool', label: 'กองกลาง' },
+                { key: 'find', label: isOfficer ? 'ค้นหา/รับสมัคร' : 'ค้นหา' },
+              ]),
           ...(isOfficer ? [{ key: 'invites', label: `ใบสมัคร${pendingCount ? ` (${pendingCount})` : ''}` }] : []),
         ].map((item) => (
           <TouchableOpacity key={item.key} style={[n.tab, tab === item.key && n.tabActive]} onPress={() => setTab(item.key)}>

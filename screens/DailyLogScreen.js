@@ -13,6 +13,7 @@ import * as ImagePicker from 'expo-image-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import ReadAloudLabel from '../components/ReadAloudLabel';
 import { hasSelectionOrVoice } from '../utils/hasSelectionOrVoice';
+import { themeStyle, useBrandRole, useThemeMode } from '../components/ui/theme';
 
 const LAST_WATER_LEVEL_KEY = 'daily_log_last_water_level_v1';
 const INPUT_SOURCES = ['ทำเอง', 'ธนาคารปุ๋ยหมัก', 'กลุ่ม/สหกรณ์', 'ซื้อ'];
@@ -22,6 +23,8 @@ const GMO_OPTIONS = ['ไม่ใช่ GMO', 'ไม่แน่ใจ'];
 const MACHINERY_OPTIONS = ['ไม่ใช้', 'รถไถ', 'รถดำนา/หยอด', 'เครื่องพ่น', 'โดรน', 'รถเกี่ยว'];
 
 export default function DailyLogScreen({ onSave, onClose, isOfficer = false, targetFarmer = null, initialData = null }) {
+  const themeMode = useThemeMode();
+  const brandRole = useBrandRole();
   // 🟢 ธีมสีสลับตาม Role
   const cardStyle = [styles.card, isOfficer && styles.cardOfficer];
   const themeBg = isOfficer ? '#f0f9ff' : '#f5f8f4';
@@ -505,12 +508,14 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
     });
   };
 
-  const webSelectStyle = {
+  // ช่องเลือกวันที่บนเว็บ: แคปซูล และเปลี่ยนสีตามธีม (สว่าง/มืด, เขียว/ฟ้า)
+  const webSelectStyle = themeStyle({
     fontFamily: FONT.semiBold,
-    width: '100%', padding: '10px', borderRadius: '8px', border: `2px solid ${themePrimary}`,
+    width: '100%', padding: '10px 4px 10px 10px', borderRadius: '999px',
+    borderWidth: '2px', borderStyle: 'solid', borderColor: themePrimary,
     fontSize: '15px', fontWeight: 'bold', backgroundColor: '#ffffff', color: themePrimary,
     boxSizing: 'border-box', outline: 'none', cursor: 'pointer',
-  };
+  }, themeMode === 'dark', brandRole);
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: themeBg }]}>

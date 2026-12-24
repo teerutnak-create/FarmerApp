@@ -11,13 +11,16 @@ import {
 import { View, ScrollView, SafeAreaView, Switch } from '../components/ui/Primitives';
 import { TouchableOpacity } from '../components/ui/Touch';
 import { Text, TextInput } from '../components/ui/Typography';
-import { CardShine, GRADIENTS, Gradient, HeaderDecor } from '../components/ui/Decor';
-import Sprout from '../components/ui/Sprout';
+import { GRADIENTS, Gradient } from '../components/ui/Decor';
+import Svg, { Path } from 'react-native-svg';
+import TabHeader from '../components/ui/TabHeader';
 import { toggleThemeMode, useThemeMode } from '../components/ui/theme';
 import SearchResults from '../components/ui/SearchResults';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { USERS } from '../data/users';
-import { ICS_RULES, MEMBER_STATUS, STORAGE_CHECKS } from '../data/icsRules';
+import { AUDIT_EVIDENCE, ICS_RULES, MEMBER_STATUS, STORAGE_CHECKS } from '../data/icsRules';
+import { EvidenceSlot, RiskAssessment, riskProblem, riskSummary } from '../components/audit/AuditParts';
+import { pickPhoto } from '../lib/pickPhoto';
 import { buildAfl, findFarmer, loadNetworkState, massBalance } from '../services/farmerNetworkService';
 import * as ImagePicker from 'expo-image-picker';
 import DailyLogScreen from './DailyLogScreen';
@@ -70,6 +73,8 @@ const isDemoFarmer = (farmer) => Boolean(farmer?.isDemo || DEMO_FARMER_IDS.has(f
 // 🟢 เกณฑ์ตรวจภายใน (ICS) 10 ข้อ และผลตรวจตัวอย่างของเกษตรกรแต่ละราย (ข้อมูลจำลองให้เห็นสถานะที่ต่างกัน)
 // ผลในหน้านี้คือผลตรวจภายในของกลุ่ม ใช้เตรียมข้อมูลส่งต่อหน่วยรับรองภายนอก (CB) ไม่ใช่ใบรับรอง
 const ICS_TEMPLATE = ICS_RULES;
+// ผลการตรวจที่บันทึกไว้ (ทั้งที่ยังไม่ผ่านและที่ออกเลขล็อตแล้ว) แยกตามเกษตรกร · เก็บในเครื่องนี้
+const AUDIT_RECORDS_KEY = 'officer_audit_records_v1';
 
 const ICS_MOCK_RESULTS = {
   // ผ่านครบ 10 ข้อ
@@ -258,6 +263,14 @@ if (Platform.OS !== 'web') {
   Marker = RNMaps.Marker;
 }
 
+// ชื่อหัวจอของแต่ละแท็บ
+const OFFICER_TAB_TITLES = {
+  notifications: 'ศูนย์การแจ้งเตือน',
+  news: 'ราคาและข่าวสาร',
+  settings: 'บัญชีและตั้งค่า',
+  chat: 'ผู้ช่วย AI สำหรับเจ้าหน้าที่',
+};
+
 export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout, onRefresh, onSaveLogForFarmer, onUpdateLog, onDeleteLog, onDeleteActivityField }) {
   const [currentPage, setCurrentPage] = useState('home');
   const themeMode = useThemeMode();
@@ -383,6 +396,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
     Promise.all([
       loadStoredObject(FARMER_LOCATIONS_KEY, setFarmLocations),
       loadStoredObject(FARMER_VISITS_KEY, setFieldVisits),
+      loadStoredObject(AUDIT_RECORDS_KEY, setAuditRecords),
     ]);
 
     return () => {
@@ -431,8 +445,16 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
 
   // ICS Checklist
   // ICS Checklist แยกตามเกษตรกรแต่ละราย (เริ่มจากผลตรวจตัวอย่าง แล้วเจ้าหน้าที่ปรับได้)
+  const [auditRecords, setAuditRecords] = useState({});
+  const latestAudit = (farmerId) => auditRecords[farmerId]?.[0] || null;
   const [gapByFarmer, setGapByFarmer] = useState({});
-  const gapItemsFor = (farmerId) => gapByFarmer[farmerId] || buildGapItems(farmerId);
+  // ลำดับที่ใช้: ที่กำลังแก้ในหน้าจอ → ผลที่บันทึกไว้ล่าสุด → ผลตรวจตัวอย่าง
+  const gapItemsFor = (farmerId) => {
+    if (gapByFarmer[farmerId]) return gapByFarmer[farmerId];
+    const saved = latestAudit(farmerId);
+    if (saved) return buildGapItems(farmerId).map((item) => ({ ...item, checked: (saved.gapPassed || []).includes(item.id) }));
+    return buildGapItems(farmerId);
+  };
   const gapItems = gapItemsFor(selectedFarmer?.id);
 
   const [lotId, setLotId] = useState('');
@@ -459,7 +481,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
   })();
   // ตรวจยุ้งฉางและบ้านพัก (แยกจากการตรวจแปลง)
   const [storageByFarmer, setStorageByFarmer] = useState({});
-  const storageFor = (farmerId) => storageByFarmer[farmerId] || {};
+  const storageFor = (farmerId) => storageByFarmer[farmerId] || latestAudit(farmerId)?.storage || {};
   const toggleStorage = (checkId) => {
     const farmerId = selectedFarmer?.id;
     if (!farmerId) return;
@@ -467,6 +489,38 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
     setStorageByFarmer((current) => ({ ...current, [farmerId]: { ...storageFor(farmerId), [checkId]: !storageFor(farmerId)[checkId] } }));
   };
   const storagePassed = STORAGE_CHECKS.filter((item) => storageFor(selectedFarmer?.id)[item.id]).length;
+  // ค. ประเมินความเสี่ยงและสิ่งแวดล้อม (ย้ายมาจากฝั่งเกษตรกร ให้ผู้ตรวจประเมินเองตอนลงแปลง)
+  const [riskByFarmer, setRiskByFarmer] = useState({});
+  const riskFor = (farmerId) => riskByFarmer[farmerId] || latestAudit(farmerId)?.risk || {};
+  const riskValue = riskFor(selectedFarmer?.id);
+  const setRiskEntry = (riskId, entry) => {
+    const farmerId = selectedFarmer?.id;
+    if (!farmerId) return;
+    setLotId('');
+    setRiskByFarmer((current) => ({ ...current, [farmerId]: { ...(current[farmerId] || riskFor(farmerId)), [riskId]: entry } }));
+  };
+  // รูปหลักฐานแนบในแต่ละข้อ (ใบเสร็จ ใบเบิกปุ๋ย/เมล็ดพันธุ์ รูปแปลง) แยกตามเกษตรกร
+  const [evidenceByFarmer, setEvidenceByFarmer] = useState({});
+  const evidenceFor = (key) => evidenceByFarmer[selectedFarmer?.id]?.[key] || [];
+  const updateEvidence = (key, update) => {
+    const farmerId = selectedFarmer?.id;
+    if (!farmerId) return;
+    setLotId('');
+    setEvidenceByFarmer((current) => {
+      const mine = current[farmerId] || {};
+      return { ...current, [farmerId]: { ...mine, [key]: update(mine[key] || []) } };
+    });
+  };
+  const addEvidence = async (key) => {
+    try {
+      const photo = await pickPhoto();
+      if (photo) updateEvidence(key, (list) => [...list, photo]);
+    } catch (error) {
+      showAlert('แนบรูปไม่สำเร็จ', error?.message || 'ลองใหม่อีกครั้ง');
+    }
+  };
+  const removeEvidence = (key, index) => updateEvidence(key, (list) => list.filter((_, i) => i !== index));
+  const evidenceMissing = (key, passed) => Boolean(passed && AUDIT_EVIDENCE[key]?.required && evidenceFor(key).length === 0);
   const balanceRows = massBalance(selectedMember) || [];
   const balanceOk = balanceRows.every((row) => row.ok);
 
@@ -1024,23 +1078,76 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
   };
 
   // อนุมัติล็อตเมื่อผ่าน ICS ครบทุกข้อ แล้วออกรหัสล็อตกับ QR ผลการตรวจประเมินภายใน (ICS)
-  const handleSubmitAudit = () => {
+  // รายการที่ยังไม่ผ่าน (ว่าง = ผ่านครบทุกส่วน ออกเลขล็อตได้)
+  const auditIssues = (() => {
+    if (!selectedFarmer) return [];
+    const issues = [];
+    if (conflictReason) issues.push(conflictReason);
+    const failedRules = gapItems.filter((item) => !item.checked);
+    if (failedRules.length) issues.push(`ก. ตรวจแปลงยังไม่ผ่าน ${failedRules.length} ข้อ (ข้อ ${failedRules.map((item) => item.id).join(', ')})`);
+    if (storagePassed < STORAGE_CHECKS.length) issues.push(`ข. ยุ้งฉาง/บ้านพักผ่าน ${storagePassed}/${STORAGE_CHECKS.length} ข้อ`);
+    const riskIssue = riskProblem(riskValue, evidenceFor);
+    if (riskIssue) issues.push(`ค. ${riskIssue}`);
+    if (!balanceOk) issues.push('ง. ยอดส่งขายเกินผลผลิตสูงสุดต่อไร่ (mass balance)');
+    const missingProof = [
+      ...gapItems.filter((item) => evidenceMissing(`rule-${item.id}`, item.checked)).map((item) => AUDIT_EVIDENCE[`rule-${item.id}`].label),
+      ...STORAGE_CHECKS.filter((item) => evidenceMissing(`storage-${item.id}`, !!storageFor(selectedFarmer.id)[item.id])).map(
+        (item) => AUDIT_EVIDENCE[`storage-${item.id}`].label
+      ),
+    ];
+    if (missingProof.length) issues.push(`ยังไม่แนบหลักฐาน: ${missingProof.join(' · ')}`);
+    return issues;
+  })();
+  const lastAudit = latestAudit(selectedFarmer?.id);
+
+  // บันทึกผลการตรวจรอบนี้ (ใช้ทั้งตอนยังไม่ผ่าน และตอนออกเลขล็อต)
+  const saveAuditRecord = async (result, lot = '') => {
+    const farmerId = selectedFarmer?.id;
+    if (!farmerId) return false;
+    const evidence = evidenceByFarmer[farmerId] || {};
+    const record = {
+      id: `audit-${Date.now()}`,
+      at: new Date().toISOString(),
+      officerId: user?.id || '',
+      officerName: user?.name || '',
+      result,
+      lotId: lot,
+      issues: result === 'pass' ? [] : auditIssues,
+      gapPassed: gapItems.filter((item) => item.checked).map((item) => item.id),
+      storage: storageFor(farmerId),
+      risk: riskFor(farmerId),
+      // รูปยังเก็บอยู่ในหน้าจอ บันทึกไว้เฉพาะจำนวนรูปของแต่ละข้อ
+      evidenceCount: Object.fromEntries(Object.entries(evidence).map(([key, list]) => [key, list.length])),
+    };
+    const next = { ...auditRecords, [farmerId]: [record, ...(auditRecords[farmerId] || [])].slice(0, 20) };
+    setAuditRecords(next);
+    try {
+      await AsyncStorage.setItem(AUDIT_RECORDS_KEY, JSON.stringify(next));
+      return true;
+    } catch (error) {
+      console.warn('Unable to save audit record:', error);
+      showAlert('บันทึกไม่สำเร็จ', 'พื้นที่เก็บข้อมูลในเครื่องไม่พอ ลองใหม่อีกครั้ง');
+      return false;
+    }
+  };
+
+  const handleSaveAudit = async () => {
     if (conflictReason) {
       showAlert('ตรวจรายนี้ไม่ได้', `${conflictReason}\n(ระเบียบ ICS: ผู้ตรวจต้องไม่ตรวจหมู่บ้านหรือแปลงของตัวเอง)`);
       return;
     }
-    if (storagePassed < STORAGE_CHECKS.length) {
-      showAlert('ยังอนุมัติล็อตไม่ได้', `ตรวจยุ้งฉาง/บ้านพักผ่าน ${storagePassed}/${STORAGE_CHECKS.length} ข้อ ต้องผ่านครบก่อนออกรหัสล็อต`);
-      return;
+    if (await saveAuditRecord('fail')) {
+      showAlert(
+        'บันทึกผลการตรวจแล้ว',
+        `ยังไม่ผ่าน ${auditIssues.length} รายการ · นัดลงตรวจซ้ำเมื่อแก้ไขแล้ว\n\n${auditIssues.map((issue) => `• ${issue}`).join('\n')}`
+      );
     }
-    if (!balanceOk) {
-      showAlert('ยอดผลผลิตเกินกำลังผลิต', 'ปริมาณที่ส่งขายเกินผลผลิตสูงสุดต่อไร่ (mass balance) ต้องตรวจสอบที่มาก่อนออกรหัสล็อต');
-      return;
-    }
-    const passedCount = gapItems.filter((item) => item.checked).length;
-    if (passedCount < gapItems.length) {
+  };
+
+  const handleSubmitAudit = async () => {
+    if (auditIssues.length) {
       setLotId('');
-      showAlert('ยังอนุมัติล็อตไม่ได้', `ผ่าน ICS ${passedCount}/${gapItems.length} ข้อ ต้องผ่านครบทุกข้อก่อนออกรหัสล็อตและ QR`);
+      showAlert('ยังอนุมัติล็อตไม่ได้', auditIssues.join('\n'));
       return;
     }
     const now = new Date();
@@ -1048,6 +1155,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
     const farmerCode = String(selectedFarmer?.id || 'F000').replace(/[^a-zA-Z0-9]/g, '').slice(-4).toUpperCase();
     const generatedLot = `PKM-${stamp}-${farmerCode}-A${Math.floor(Math.random() * 9 + 1)}`;
     setLotId(generatedLot);
+    await saveAuditRecord('pass', generatedLot);
     showAlert('อนุมัติสำเร็จ ✅', `รหัสล็อตสินค้า: ${generatedLot}\n${statusText(selectedMember)}`);
   };
 
@@ -1161,23 +1269,56 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
         {currentPage === 'home' ? (
           bottomTab === 'network' ? (
             <View style={{ flex: 1 }}>
-              <View style={o.networkBar}>
-                <Text style={o.networkTitle} numberOfLines={1}>🤝 เครือข่ายและสมาชิกกลุ่ม</Text>
-              </View>
+              <TabHeader title="เครือข่ายและสมาชิกกลุ่ม" subtitle={user?.name || 'เจ้าหน้าที่'} />
               <FarmerNetworkScreen user={user} />
             </View>
           ) : bottomTab !== 'home' ? (
-            <SharedTabContent
-              activeTab={bottomTab}
-              user={user}
-              role="officer"
-              logs={logs}
-              context={officerMapContext}
-              onLogout={onLogout}
-            />
+            <View style={{ flex: 1 }}>
+              <TabHeader title={OFFICER_TAB_TITLES[bottomTab] || 'แปลงใจ'} subtitle={user?.name || 'เจ้าหน้าที่'} />
+              <SharedTabContent
+                activeTab={bottomTab}
+                user={user}
+                role="officer"
+                logs={logs}
+                context={officerMapContext}
+                onLogout={onLogout}
+              />
+            </View>
           ) : (
             <>
-            <View style={q.header}>
+            {homeTab === 'dash' ? (
+              // หน้าหลักตามดีไซน์: หัวคลื่นสีฟ้า ป้ายสถานะ คำทักทาย และช่องค้นหาเกษตรกร
+              <View style={qx.top}>
+                <Svg style={qx.wave} width="100%" height="100%" viewBox="0 0 390 250" preserveAspectRatio="none" pointerEvents="none">
+                  <Path d="M0 0 H390 V204 C330 250 250 190 180 226 C110 258 50 236 0 248 Z" fill={themeMode === 'dark' ? '#0f3147' : '#94e4ff'} />
+                </Svg>
+                <View style={qx.topRow}>
+                  <View style={qx.badge}><Text style={qx.badgeText}>FIELD OFFICER · ● ออนไลน์</Text></View>
+                  <View style={{ flex: 1 }} />
+                  <TouchableOpacity style={qx.roundBtn} onPress={() => setBottomTab('notifications')} accessibilityLabel="แจ้งเตือน">
+                    <Text style={{ fontSize: 20 }}>🔔</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={q.avatar} onPress={() => setBottomTab('settings')} accessibilityLabel="บัญชีและตั้งค่า">
+                    <Text style={q.avatarText}>{(user?.name || 'ส').replace(/^เจ้าหน้าที่/, '').charAt(0) || 'ส'}</Text>
+                  </TouchableOpacity>
+                </View>
+                <Text style={qx.hello}>สวัสดีครับ</Text>
+                <Text style={qx.name} numberOfLines={1}>{user?.name || 'เจ้าหน้าที่สมศรี'}</Text>
+                <Text style={qx.meta} numberOfLines={2}>OFF-2026-0089 · ผู้ตรวจภายใน (ICS) · กลุ่มวิสาหกิจชุมชน ต.ผักไหม</Text>
+                <View style={qx.search}>
+                  <Text style={{ fontSize: 16, marginRight: 8 }}>🔍</Text>
+                  <TextInput
+                    style={q.searchInput}
+                    placeholder="ค้นหาชื่อ รหัส หรือเบอร์เกษตรกร..."
+                    placeholderTextColor="#2a6f91"
+                    value={searchQuery}
+                    onChangeText={setSearchQuery}
+                  />
+                </View>
+              </View>
+            ) : (
+            <>
+            <View style={[q.header, themeMode === 'dark' && q.headerDark]}>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={q.hello} numberOfLines={1}>สวัสดีครับ</Text>
                 <Text style={q.name} numberOfLines={1}>{user?.name || 'เจ้าหน้าที่สมศรี'}</Text>
@@ -1206,6 +1347,8 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                 onChangeText={setSearchQuery}
               />
             </View>
+            </>
+            )}
             <SearchResults query={searchQuery} items={searchItems} accent="#1565c0" onPick={() => setSearchQuery('')} />
             <ScrollView contentContainerStyle={o.minimalScrollContent} showsVerticalScrollIndicator={false}>
               {homeTab !== 'dash' && (
@@ -1221,71 +1364,57 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
 
               {homeTab === 'dash' && (
               <>
-              {/* 🟢 การ์ดหลักสีฟ้า: ข้อมูลเจ้าหน้าที่และตัวเลขสรุป */}
-              <View style={q.hero}>
-                <Gradient colors={GRADIENTS.officer} />
-                <CardShine radius={26} />
-                <Text style={q.heroLabel}>FIELD OFFICER · ● ออนไลน์</Text>
-                <Text style={q.heroTitle}>กลุ่มวิสาหกิจชุมชน ต.ผักไหม</Text>
-                <Text style={q.heroSub}>OFF-2026-0089 · ผู้ตรวจภายใน (ICS)</Text>
-                <View style={q.heroStats}>
-                  {[
-                    { n: farmersList.length, l: 'เกษตรกร' },
-                    { n: logs ? logs.length : 0, l: 'บันทึกรวม' },
-                    { n: mapFarmersWithLocations.length, l: 'พิกัด GPS' },
-                  ].map((k) => (
-                    <View key={k.l} style={q.heroStat}>
-                      <Text style={q.heroStatValue}>{k.n}</Text>
-                      <Text style={q.heroStatLabel}>{k.l}</Text>
-                    </View>
-                  ))}
-                </View>
+              {/* 🟢 งานหลักวันนี้ */}
+              <TouchableOpacity style={qx.cta} onPress={() => setHomeTab('farmers')} accessibilityLabel="รายชื่อเกษตรกรและการตรวจแปลง">
+                <Text style={qx.ctaKicker}>งานหลักวันนี้</Text>
+                <Text style={qx.ctaTitle}>รายชื่อเกษตรกร & ตรวจแปลง</Text>
+                <Text style={qx.ctaSub} numberOfLines={1}>{farmersList.length} ราย · ความครบถ้วนของบันทึก · ลงตรวจแปลง ICS</Text>
+                <View style={qx.ctaBtn}><Text style={qx.ctaBtnText}>เริ่มตรวจแปลง →</Text></View>
+              </TouchableOpacity>
+
+              {/* 🟢 ตัวเลขสรุป */}
+              <View style={qx.statRow}>
+                {[
+                  { n: farmersList.length, l: 'เกษตรกร', bg: '#ffffff' },
+                  { n: logs ? logs.length : 0, l: 'บันทึกรวม', bg: '#ffffff' },
+                  { n: mapFarmersWithLocations.length, l: 'พิกัด GPS', bg: '#f2d58f' },
+                ].map((k) => (
+                  <View key={k.l} style={[qx.stat, { backgroundColor: k.bg }]}>
+                    <Text style={qx.statValue}>{k.n}</Text>
+                    <Text style={qx.statLabel} numberOfLines={1}>{k.l}</Text>
+                  </View>
+                ))}
               </View>
 
-              {/* 🟢 เมนูลัด: ไอคอนวงกลม */}
-              <View style={q.quickRow}>
+              {/* 🟢 เมนูไอคอน 5 ช่อง */}
+              <View style={qx.grid}>
                 {[
-                  { key: 'pdf', icon: '📄', label: 'ออก PDF', onPress: handleExportPDF },
-                  { key: 'manage', icon: '⚙️', label: 'จัดการ', onPress: () => setShowManageModal(true) },
-                  { key: 'sync', icon: '🔄', label: 'ซิงก์', onPress: refreshOfficerData },
-                  { key: 'map', icon: '🗺️', label: 'แผนที่', onPress: () => setHomeTab('map') },
-                  { key: 'network', icon: '🤝', label: 'เครือข่าย', onPress: () => setBottomTab('network') },
+                  { key: 'pdf', icon: '📄', label: 'ออก PDF', color: '#c4ebfa', onPress: handleExportPDF },
+                  { key: 'manage', icon: '⚙️', label: 'จัดการ', color: '#d1eef9', onPress: () => setShowManageModal(true) },
+                  { key: 'sync', icon: '🔄', label: 'ซิงก์', color: '#f2d58f', onPress: refreshOfficerData },
+                  { key: 'map', icon: '🗺️', label: 'แผนที่', color: '#d1eef9', onPress: () => setHomeTab('map') },
+                  { key: 'network', icon: '🤝', label: 'เครือข่าย', color: '#c4ebfa', onPress: () => setBottomTab('network') },
                 ].map((item) => (
-                  <TouchableOpacity key={item.key} style={q.quickItem} onPress={item.onPress}>
-                    <View style={q.quickCircle}>
-                      <Text style={{ fontSize: 26 }}>{item.icon}</Text>
+                  <TouchableOpacity key={item.key} style={qx.tile} onPress={item.onPress} accessibilityLabel={item.label}>
+                    <View style={[qx.tileIcon, { backgroundColor: item.color }]}>
+                      <Text style={{ fontSize: 22 }}>{item.icon}</Text>
                     </View>
-                    <Text style={q.quickLabel} numberOfLines={1}>{item.label}</Text>
+                    <Text style={qx.tileLabel} numberOfLines={1}>{item.label}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
 
-              {/* 🟢 แบนเนอร์หลัก: รายชื่อเกษตรกรและการตรวจแปลง (รวมเป็นทางเข้าเดียว) */}
-              <TouchableOpacity style={q.banner} onPress={() => setHomeTab('farmers')} accessibilityLabel="รายชื่อเกษตรกรและการตรวจแปลง">
-                <Gradient colors={['#2589dc', '#1565c0']} />
-                <CardShine radius={24} dots={false} />
-                <View style={{ flex: 1 }}>
-                  <Text style={q.bannerTitle}>รายชื่อเกษตรกร & ตรวจแปลง</Text>
-                  <Text style={q.bannerSub}>{farmersList.length} ราย · ความครบถ้วนของบันทึก · ลงตรวจแปลง ICS</Text>
-                  <View style={q.bannerBtn}>
-                    <Text style={q.bannerBtnText}>เริ่มตรวจแปลง →</Text>
-                  </View>
-                </View>
-                <Sprout size={92} />
-              </TouchableOpacity>
-
               {/* 🟢 รายการลัด */}
               {[
-                { key: 'map', icon: '🗺️', title: 'แผนที่พิกัดแปลง', sub: `${mapFarmersWithLocations.length} จุดที่มีพิกัด GPS`, onPress: () => setHomeTab('map') },
-                { key: 'network', icon: '🤝', title: 'เครือข่ายและกองกลาง', sub: 'สมาชิก · คำขอเข้ากลุ่ม · ราคาขายและแบ่งรายได้', onPress: () => setBottomTab('network') },
+                { key: 'map', title: 'แผนที่พิกัดแปลง', sub: `${mapFarmersWithLocations.length} จุดที่มีพิกัด GPS`, onPress: () => setHomeTab('map') },
+                { key: 'network', title: 'เครือข่ายและกองกลาง', sub: 'สมาชิก · คำขอเข้ากลุ่ม · ราคาขายและแบ่งรายได้', onPress: () => setBottomTab('network') },
               ].map((item) => (
-                <TouchableOpacity key={item.key} style={q.listRow} onPress={item.onPress}>
-                  <View style={q.listIcon}><Text style={{ fontSize: 22 }}>{item.icon}</Text></View>
+                <TouchableOpacity key={item.key} style={qx.listRow} onPress={item.onPress}>
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={q.listTitle} numberOfLines={1}>{item.title}</Text>
-                    <Text style={q.listSub} numberOfLines={1}>{item.sub}</Text>
+                    <Text style={qx.listTitle} numberOfLines={1}>{item.title}</Text>
+                    <Text style={qx.listSub} numberOfLines={1}>{item.sub}</Text>
                   </View>
-                  <Text style={q.chevron}>›</Text>
+                  <Text style={qx.chevron}>›</Text>
                 </TouchableOpacity>
               ))}
               </>
@@ -1810,6 +1939,13 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                                 ⚠️ {item.note}
                               </Text>
                             )}
+                            <EvidenceSlot
+                              spec={AUDIT_EVIDENCE[`rule-${item.id}`]}
+                              photos={evidenceFor(`rule-${item.id}`)}
+                              missing={evidenceMissing(`rule-${item.id}`, item.checked)}
+                              onAdd={() => addEvidence(`rule-${item.id}`)}
+                              onRemove={(index) => removeEvidence(`rule-${item.id}`, index)}
+                            />
                           </View>
                         </View>
                       ))}
@@ -1824,11 +1960,39 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                             activeThumbColor="#ffffff"
                             thumbColor="#ffffff"
                           />
-                          <Text style={{ flex: 1, marginLeft: 10, fontSize: 12, color: '#1e293b', fontWeight: '500' }}>{item.title}</Text>
+                          <View style={{ flex: 1, marginLeft: 10 }}>
+                            <Text style={{ fontSize: 12, color: '#1e293b', fontWeight: '500' }}>{item.title}</Text>
+                            <EvidenceSlot
+                              spec={AUDIT_EVIDENCE[`storage-${item.id}`]}
+                              photos={evidenceFor(`storage-${item.id}`)}
+                              missing={evidenceMissing(`storage-${item.id}`, !!storageFor(selectedFarmer?.id)[item.id])}
+                              onAdd={() => addEvidence(`storage-${item.id}`)}
+                              onRemove={(index) => removeEvidence(`storage-${item.id}`, index)}
+                            />
+                          </View>
                         </View>
                       ))}
 
-                      <Text style={o.sectionMini}>ค. สมดุลผลผลิต (mass balance) ปีนี้</Text>
+                      {(() => {
+                        const sum = riskSummary(riskValue);
+                        return (
+                          <Text style={o.sectionMini}>
+                            ค. ประเมินความเสี่ยงและสิ่งแวดล้อม ({sum.assessed}/{sum.total}{sum.found ? ` · พบ ${sum.found}` : ''})
+                          </Text>
+                        );
+                      })()}
+                      <RiskAssessment
+                        value={riskValue}
+                        onChange={setRiskEntry}
+                        evidenceFor={evidenceFor}
+                        onAddPhoto={addEvidence}
+                        onRemovePhoto={removeEvidence}
+                        farmerReports={effectiveLogs.filter(
+                          (log) => log.farmerId === selectedFarmer?.id && (log.category === 'RISK' || log.type === 'ความเสี่ยงและสิ่งแวดล้อม')
+                        )}
+                      />
+
+                      <Text style={o.sectionMini}>ง. สมดุลผลผลิต (mass balance) ปีนี้</Text>
                       {balanceRows.length === 0 && <Text style={o.convNote}>ไม่มีข้อมูลผลผลิตในระบบเครือข่าย</Text>}
                       {balanceRows.map((row) => (
                         <Text key={row.crop} style={[o.balanceLine, !row.ok && { color: '#b91c1c' }]}>
@@ -1836,12 +2000,34 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                         </Text>
                       ))}
 
-                      <TouchableOpacity
-                        style={[o.pillBtnPrimary, { marginTop: 14, paddingVertical: 12 }, conflictReason !== '' && { opacity: 0.5 }]}
-                        onPress={handleSubmitAudit}
-                      >
-                        <Text style={o.pillBtnPrimaryText}>ผ่านครบทุกส่วน · ออกเลขล็อต & QR ➔</Text>
-                      </TouchableOpacity>
+                      {auditIssues.length === 0 ? (
+                        <TouchableOpacity style={[o.pillBtnPrimary, { marginTop: 14, paddingVertical: 12 }]} onPress={handleSubmitAudit}>
+                          <Text style={o.pillBtnPrimaryText}>ผ่านครบทุกส่วน · ออกเลขล็อต & QR ➔</Text>
+                        </TouchableOpacity>
+                      ) : (
+                        <>
+                          <View style={o.issueBox}>
+                            <Text style={o.issueTitle}>ยังไม่ผ่าน {auditIssues.length} รายการ · ออกเลขล็อตไม่ได้</Text>
+                            {auditIssues.map((issue) => (
+                              <Text key={issue} style={o.issueLine}>• {issue}</Text>
+                            ))}
+                          </View>
+                          <TouchableOpacity
+                            style={[o.saveAuditBtn, conflictReason !== '' && { opacity: 0.5 }]}
+                            onPress={handleSaveAudit}
+                          >
+                            <Text style={o.saveAuditText}>💾 บันทึกผลการตรวจ (ยังไม่ผ่าน)</Text>
+                          </TouchableOpacity>
+                        </>
+                      )}
+                      {lastAudit && (
+                        <Text style={[o.convNote, { textAlign: 'center', marginTop: 8 }]}>
+                          บันทึกล่าสุด {new Date(lastAudit.at).toLocaleString('th-TH', { day: 'numeric', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                          {' · '}
+                          {lastAudit.result === 'pass' ? `ผ่าน · ล็อต ${lastAudit.lotId}` : `ยังไม่ผ่าน ${(lastAudit.issues || []).length} รายการ`}
+                          {lastAudit.officerName ? ` · โดย ${lastAudit.officerName}` : ''}
+                        </Text>
+                      )}
 
                       {lotId !== '' && (() => {
                         const baseUrl =
@@ -2573,117 +2759,12 @@ const o = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: '#eff7ff' },
   mainLayout: { flex: 1, backgroundColor: '#eff7ff' },
   minimalScrollContent: { paddingBottom: 32, paddingHorizontal: 0, paddingTop: 8, gap: 14 },
-  topBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#eff7ff', paddingHorizontal: 14, paddingTop: 12, paddingBottom: 6, gap: 8 },
-  logoBadge: { width: 44, height: 44, borderRadius: 15, backgroundColor: '#1565c0', alignItems: 'center', justifyContent: 'center', borderBottomWidth: 3, borderBottomColor: '#0d47a1' },
-  searchPill: { flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: '#ffffff', borderWidth: 1.5, borderColor: '#cfe3f7', borderRadius: 22, paddingHorizontal: 12, height: 44 },
-  headerIconBtn: { width: 44, height: 44, borderRadius: 15, backgroundColor: '#ffffff', borderWidth: 1.5, borderColor: '#cfe3f7', alignItems: 'center', justifyContent: 'center' },
-  greetRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 14 },
-  greetAvatar: { width: 54, height: 54, borderRadius: 18, backgroundColor: '#1565c0', alignItems: 'center', justifyContent: 'center', borderBottomWidth: 3, borderBottomColor: '#0d47a1', borderWidth: 1.5, borderTopColor: 'rgba(255,255,255,0.45)', borderLeftColor: 'rgba(255,255,255,0.45)', borderRightColor: 'rgba(255,255,255,0.45)', boxShadow: '0 0 0 3px rgba(21, 101, 192, 0.18), 0 0 14px rgba(21, 101, 192, 0.45)' },
-  greetAvatarText: { color: '#ffffff', fontSize: 24, fontWeight: '800' },
-  greetName: { fontSize: 20, lineHeight: 30, paddingBottom: 2, fontWeight: '800', color: '#0c2d57' },
-  greetSub: { fontSize: 11, lineHeight: 17, color: '#4a6a8a', fontWeight: '600' },
-  kpiRow: { flexDirection: 'row', gap: 10, marginHorizontal: 14 },
-  kpiCard: { flex: 1, backgroundColor: '#ffffff', borderRadius: 22, borderWidth: 1.5, borderColor: '#cfe3f7', paddingVertical: 14, alignItems: 'center', boxShadow: '0 4px 14px rgba(21, 101, 192, 0.08)' },
-  kpiNum: { fontSize: 28, fontWeight: '800', color: '#1565c0' },
-  kpiLabel: { fontSize: 11, color: '#4a6a8a', fontWeight: '600', marginTop: 2 },
-  tileGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginHorizontal: 14 },
-  tile: { width: '48.5%', minHeight: 96, borderRadius: 24, padding: 12, justifyContent: 'space-between', borderBottomWidth: 4 },
-  tileIcon: { width: 42, height: 42, borderRadius: 14, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center' },
-  tileLabel: { color: '#ffffff', fontSize: 16, fontWeight: '700', marginTop: 8 },
 
   // ส่วนหัวสีเขียวโค้งมนด้านล่าง (สไตล์รูป 4)
-  heroCurveHeader: {
-    overflow: 'hidden',
-    backgroundColor: '#1565c0',
-    paddingHorizontal: 18,
-    paddingTop: 16,
-    paddingBottom: 42,
-    borderBottomLeftRadius: 34,
-    borderBottomRightRadius: 34,
-  },
-  heroTopBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  heroBadgeRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  heroBadgeText: { color: '#e0f2fe', fontSize: 11, fontWeight: '800', letterSpacing: 0.5 },
-  onlinePill: {
-    backgroundColor: 'rgba(255,255,255,0.18)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 999,
-  },
-  onlinePillText: { color: '#ffffff', fontSize: 10, fontWeight: '700' },
-  logoutPillBtn: {
-    backgroundColor: 'rgba(255,255,255,0.16)',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
-  },
-  logoutPillText: { color: '#ffffff', fontSize: 11, fontWeight: '600' },
-  heroTitle: { color: '#ffffff', fontSize: 20, fontWeight: '800' },
-  heroSubtitle: { color: '#bae6fd', fontSize: 12, marginTop: 2, marginBottom: 14 },
 
-  searchBoxMinimal: {
-    boxShadow: '0 8px 20px rgba(30, 110, 60, 0.22)',
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#ffffff',
-    borderRadius: 999,
-    paddingHorizontal: 14,
-    height: 44,
-  },
-  searchInputMinimal: {
-    flex: 1,
-    fontSize: 13,
-    color: '#0f172a',
-    outlineStyle: 'none',
-  },
 
   // การ์ดสรุปและเมนูลัดมินิมอลซ้อนทับด้านล่างส่วนหัว (สไตล์รูป 2 & 4)
-  floatingSummaryCard: {
-    boxShadow: '0 6px 18px rgba(30, 80, 140, 0.10)',
-    marginHorizontal: 14,
-    marginTop: -28,
-    backgroundColor: '#ffffff',
-    borderRadius: 24,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#dbeafa',
-  },
-  summaryStatsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#f1f5f9',
-  },
-  summaryStatCol: { flex: 1, alignItems: 'center' },
-  summaryStatNum: { fontSize: 20, fontWeight: '800', color: '#0369a1' },
-  summaryStatLabel: { fontSize: 11, color: '#64748b', marginTop: 2, fontWeight: '600' },
-  summaryDividerVert: { width: 1, height: 28, backgroundColor: '#e2e8f0' },
 
-  quickActionRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 12,
-    gap: 6,
-  },
-  quickActionItem: { flex: 1, alignItems: 'center' },
-  quickActionIconBox: {
-    boxShadow: '0 4px 10px rgba(30, 80, 140, 0.16)',
-    borderColor: '#ffffff',
-    borderWidth: 2,
-    width: 54,
-    height: 54,
-    borderRadius: 20,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 5,
-  },
-  quickActionLabel: { fontSize: 11, color: '#334155', fontWeight: '600' },
 
   // การ์ดมินิมอลทั่วไป
   minimalCard: {
@@ -2805,6 +2886,11 @@ const o = StyleSheet.create({
     justifyContent: 'center',
   },
   pillBtnPrimaryText: { color: '#ffffff', fontWeight: '700', fontSize: 12 },
+  issueBox: { marginTop: 14, backgroundColor: '#fff7ed', borderRadius: 14, padding: 10, borderWidth: 1, borderColor: '#fed7aa' },
+  issueTitle: { fontSize: 12, fontWeight: '800', color: '#9a3412', marginBottom: 4 },
+  issueLine: { fontSize: 11, color: '#9a3412', marginTop: 2 },
+  saveAuditBtn: { marginTop: 10, paddingVertical: 12, borderRadius: 999, backgroundColor: '#0f3147', alignItems: 'center' },
+  saveAuditText: { color: '#94e4ff', fontWeight: '800', fontSize: 13 },
 
   pillBtnOutline: {
     backgroundColor: '#ffffff',
@@ -2853,12 +2939,7 @@ const o = StyleSheet.create({
     borderRadius: 999,
   },
   subHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16 },
-  networkBar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#e2e8f0', backgroundColor: '#ffffff' },
   networkTitle: { flex: 1, fontSize: 16, fontWeight: '800', color: '#0f172a' },
-  networkEntry: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#ffffff', borderRadius: 20, borderWidth: 1.5, borderColor: '#e2e8f0', paddingHorizontal: 14, paddingVertical: 14, marginTop: 10 },
-  networkEntryTitle: { fontSize: 15, fontWeight: '800', color: '#0f172a' },
-  networkEntrySub: { fontSize: 12, color: '#64748b' },
-  networkEntryChevron: { fontSize: 22, color: '#94a3b8', fontWeight: '700' },
   auditBackPillText: { color: '#1565c0', fontWeight: '700', fontSize: 12 },
   auditHeaderTitle: { color: '#0c2d57', fontWeight: '800', fontSize: 15 },
   auditHeaderSub: { color: '#4a6a8a', fontSize: 11, marginTop: 1 },
@@ -3002,35 +3083,56 @@ const o = StyleSheet.create({
 });
 
 // สไตล์หน้าหลักเจ้าหน้าที่แบบใหม่: พื้นฟ้าอ่อน การ์ดขาวมุมมน เงาอ่อน สีฟ้าเป็นหลัก
+// มุมแต่ละด้าน (กำหนดเองเพื่อคงรูปทรงตามดีไซน์)
+const corners = (tl, tr, br, bl) => ({
+  borderTopLeftRadius: tl, borderTopRightRadius: tr, borderBottomRightRadius: br, borderBottomLeftRadius: bl,
+});
+
+// หน้าหลักเจ้าหน้าที่ตามดีไซน์ (หัวคลื่นฟ้า งานหลักสีกรมท่า ตัวเลข 3 ช่อง เมนู 5 ช่อง)
+const qx = StyleSheet.create({
+  top: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 44, position: 'relative', overflow: 'hidden' },
+  wave: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
+  topRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  badge: { backgroundColor: '#c8f1ff', borderRadius: 999, paddingVertical: 4, paddingHorizontal: 12 },
+  badgeText: { fontSize: 11, fontWeight: '700', color: '#0f3147', letterSpacing: 0.5 },
+  roundBtn: { width: 46, height: 46, borderRadius: 23, backgroundColor: '#f2fbff', alignItems: 'center', justifyContent: 'center' },
+  hello: { fontSize: 26, fontWeight: '700', color: '#0f3147', lineHeight: 34, marginTop: 8 },
+  name: { fontSize: 26, fontWeight: '700', color: '#0f3147', lineHeight: 34 },
+  meta: { fontSize: 13, color: '#0f3147', marginTop: 2 },
+  search: { flexDirection: 'row', alignItems: 'center', marginTop: 14, backgroundColor: '#f2fbff', borderRadius: 999, paddingHorizontal: 16, height: 48 },
+
+  cta: { marginHorizontal: 16, backgroundColor: '#0f3147', ...corners(34, 34, 34, 12), paddingVertical: 16, paddingHorizontal: 18 },
+  ctaKicker: { fontSize: 13, color: '#f2fbff', opacity: 0.85 },
+  ctaTitle: { fontSize: 20, fontWeight: '700', color: '#f2fbff', marginTop: 2 },
+  ctaSub: { fontSize: 12.5, color: '#f2fbff', opacity: 0.8, marginTop: 2 },
+  ctaBtn: { alignSelf: 'flex-start', marginTop: 10, backgroundColor: '#e8a65d', borderRadius: 999, paddingVertical: 7, paddingHorizontal: 16 },
+  ctaBtnText: { fontSize: 14, fontWeight: '700', color: '#0f3147' },
+
+  statRow: { flexDirection: 'row', gap: 8, marginHorizontal: 16 },
+  stat: { flex: 1, ...corners(22, 22, 22, 22), paddingVertical: 10, alignItems: 'center' },
+  statValue: { fontSize: 22, fontWeight: '700', color: '#0f3147' },
+  statLabel: { fontSize: 12, color: '#0f3147' },
+
+  grid: { flexDirection: 'row', marginHorizontal: 12 },
+  tile: { flex: 1, alignItems: 'center', paddingHorizontal: 3 },
+  tileIcon: { alignSelf: 'stretch', height: 50, ...corners(18, 18, 18, 18), alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
+  tileLabel: { fontSize: 12, color: '#0f3147', textAlign: 'center' },
+
+  listRow: { marginHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#ffffff', ...corners(26, 26, 26, 26), paddingVertical: 12, paddingHorizontal: 16 },
+  listTitle: { fontSize: 15, fontWeight: '700', color: '#0f3147' },
+  listSub: { fontSize: 12, color: '#2a6f91', marginTop: 2 },
+  chevron: { fontSize: 22, color: '#0f3147', fontWeight: '700' },
+});
+
 const q = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18, paddingTop: 14, paddingBottom: 8, backgroundColor: '#eff7ff' },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18, paddingTop: 14, paddingBottom: 18, marginBottom: 10, backgroundColor: '#94e4ff', borderBottomLeftRadius: 32, borderBottomRightRadius: 32 },
+  // ธีมมืด: หัวจอสีกรมท่าเข้ม
+  headerDark: { backgroundColor: '#0f3147', borderBottomWidth: 2, borderBottomColor: '#5fb7d8' },
   hello: { fontSize: 14, color: '#5b6b80' },
   name: { fontSize: 22, fontWeight: '800', color: '#0f172a' },
   iconBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 8px rgba(21,101,192,0.10)' },
-  avatar: { width: 46, height: 46, borderRadius: 23, backgroundColor: '#1565c0', alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: '#d6e8fb' },
+  avatar: { width: 46, height: 46, borderRadius: 23, backgroundColor: '#0f3147', alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: '#ffffff' },
   avatarText: { color: '#ffffff', fontSize: 19, fontWeight: '800' },
   searchPill: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 18, marginBottom: 6, backgroundColor: '#ffffff', borderRadius: 18, paddingHorizontal: 14, height: 48, boxShadow: '0 2px 10px rgba(21,101,192,0.08)' },
   searchInput: { flex: 1, fontSize: 15, color: '#0f172a', paddingVertical: 0 },
-  hero: { marginHorizontal: 16, borderRadius: 26, padding: 18, overflow: 'hidden', gap: 2, borderWidth: 2, borderColor: '#0f56a8', boxShadow: '0 4px 0 rgba(10,60,130,0.55), 0 14px 28px rgba(21,101,192,0.30)' },
-  heroLabel: { color: '#e0f0ff', fontSize: 12, fontWeight: '700' },
-  heroTitle: { color: '#ffffff', fontSize: 21, fontWeight: '800', marginTop: 2 },
-  heroSub: { color: '#e0f0ff', fontSize: 13 },
-  heroStats: { flexDirection: 'row', gap: 10, marginTop: 14 },
-  heroStat: { flex: 1, backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: 18, paddingVertical: 12, alignItems: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.32)', boxShadow: '0 4px 12px rgba(5,40,90,0.14)' },
-  heroStatValue: { color: '#ffffff', fontSize: 26, fontWeight: '800' },
-  heroStatLabel: { color: '#e0f0ff', fontSize: 12, fontWeight: '600' },
-  quickRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 4, marginHorizontal: 16 },
-  quickItem: { flex: 1, alignItems: 'center', gap: 6 },
-  quickCircle: { width: 58, height: 58, borderRadius: 29, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#c9e0f8', boxShadow: '0 3px 0 rgba(21,101,192,0.20), 0 8px 16px rgba(21,101,192,0.10)' },
-  quickLabel: { fontSize: 12.5, fontWeight: '700', color: '#1e293b', textAlign: 'center' },
-  banner: { marginHorizontal: 16, flexDirection: 'row', alignItems: 'center', borderRadius: 24, paddingLeft: 18, paddingRight: 8, paddingVertical: 16, overflow: 'hidden', borderWidth: 2, borderColor: '#0d4f9e', boxShadow: '0 4px 0 rgba(10,55,120,0.55), 0 14px 26px rgba(21,101,192,0.26)' },
-  bannerTitle: { color: '#ffffff', fontSize: 22, fontWeight: '800' },
-  bannerSub: { color: '#e0f0ff', fontSize: 13, marginTop: 2 },
-  bannerBtn: { alignSelf: 'flex-start', backgroundColor: '#ffffff', borderRadius: 16, paddingHorizontal: 16, paddingVertical: 8, marginTop: 12, boxShadow: '0 3px 0 rgba(8,45,100,0.35)' },
-  bannerBtnText: { color: '#1565c0', fontSize: 15, fontWeight: '800' },
-  listRow: { marginHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#ffffff', borderRadius: 20, padding: 14, borderWidth: 1, borderColor: '#d9e8f8', borderBottomWidth: 3, borderBottomColor: '#c2d9f2', boxShadow: '0 8px 18px rgba(21,101,192,0.09)' },
-  listIcon: { width: 46, height: 46, borderRadius: 16, backgroundColor: '#e0f2fe', alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: '#bfe0f7' },
-  listTitle: { fontSize: 16, fontWeight: '800', color: '#0f172a' },
-  listSub: { fontSize: 12.5, color: '#5b6b80', marginTop: 2 },
-  chevron: { fontSize: 24, color: '#94a3b8', fontWeight: '700' },
 });

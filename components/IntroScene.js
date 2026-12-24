@@ -1,6 +1,6 @@
-// ฉากอินโทร "จากเมล็ดสู่รวงทอง" ของหน้าล็อกอิน
+// ฉากอินโทร "จากเมล็ดสู่รวงทอง" ของหน้าล็อกอิน (ธีมเขียวมิ้นต์ #54FFB1 และฟ้า #94E4FF)
 // - RicePlant: ต้นข้าวที่งอกตามเวลา (วินาที)
-// - SceneBackground: พื้นหลังเขียวอ่อน แสง ดาว และหิ่งห้อย
+// - SceneBackground: พื้นหลังมิ้นต์อ่อน แสง ดาว และหิ่งห้อย
 // - IntroTitle / GlowCard / ShineButton: ชื่อแอป การ์ดฟอร์ม และปุ่ม
 import { useEffect, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
@@ -57,17 +57,17 @@ const toCurve = (points) => {
 };
 
 const STEMS = [
-  { p: [[195, 520], [192, 420], [186, 300], [205, 212]], color: '#4fa637', width: 5, dur: 1.7, delay: 1.5 },
+  { p: [[195, 520], [192, 420], [186, 300], [205, 212]], color: '#1d6b4e', width: 5, dur: 1.7, delay: 1.5 },
   { p: [[205, 212], [228, 150], [268, 160], [296, 238]], color: '#b8860b', width: 2.4, dur: 1.1, delay: 2.7 },
-  { p: [[190, 520], [182, 430], [154, 342], [126, 288]], color: '#459a30', width: 4.2, dur: 1.5, delay: 1.8 },
+  { p: [[190, 520], [182, 430], [154, 342], [126, 288]], color: '#2f8a5f', width: 4.2, dur: 1.5, delay: 1.8 },
   { p: [[126, 288], [98, 236], [66, 246], [46, 316]], color: '#b8860b', width: 2.2, dur: 1, delay: 2.9 },
-  { p: [[200, 520], [210, 440], [234, 376], [264, 328]], color: '#459a30', width: 4.2, dur: 1.5, delay: 1.95 },
+  { p: [[200, 520], [210, 440], [234, 376], [264, 328]], color: '#2f8a5f', width: 4.2, dur: 1.5, delay: 1.95 },
   { p: [[264, 328], [294, 282], [330, 292], [348, 358]], color: '#b8860b', width: 2.2, dur: 1, delay: 3.05 },
-  { p: [[194, 516], [170, 440], [120, 408], [44, 418]], color: '#5bb544', width: 8, dur: 1.2, delay: 1.65 },
-  { p: [[197, 516], [226, 450], [284, 420], [360, 432]], color: '#6cc452', width: 8, dur: 1.2, delay: 1.8 },
-  { p: [[193, 518], [178, 420], [150, 380], [100, 360]], color: '#2f7d34', width: 6, dur: 1.2, delay: 2.1 },
-  { p: [[197, 518], [204, 416], [240, 352], [300, 262]], color: '#2f7d34', width: 4, dur: 1.4, delay: 2.2 },
-  { p: [[192, 520], [176, 480], [136, 466], [80, 478]], color: '#52ad3c', width: 6, dur: 1, delay: 2 },
+  { p: [[194, 516], [170, 440], [120, 408], [44, 418]], color: '#36d695', width: 8, dur: 1.2, delay: 1.65 },
+  { p: [[197, 516], [226, 450], [284, 420], [360, 432]], color: '#54e6a3', width: 8, dur: 1.2, delay: 1.8 },
+  { p: [[193, 518], [178, 420], [150, 380], [100, 360]], color: '#1d6b4e', width: 6, dur: 1.2, delay: 2.1 },
+  { p: [[197, 518], [204, 416], [240, 352], [300, 262]], color: '#1d6b4e', width: 4, dur: 1.4, delay: 2.2 },
+  { p: [[192, 520], [176, 480], [136, 466], [80, 478]], color: '#36d695', width: 6, dur: 1, delay: 2 },
 ].map((stem) => ({ ...stem, ...toCurve(stem.p) }));
 
 const ROOTS = [
@@ -108,7 +108,7 @@ const BURST = Array.from({ length: 30 }, (_, i) => ({
   angle: ((i * 12 + (i % 3) * 3) * Math.PI) / 180,
   width: 14 + (i % 4) * 9,
   dur: 0.9 + (i % 5) * 0.18,
-  color: i % 3 === 0 ? '#2f9a55' : '#e59f0e',
+  color: i % 3 === 0 ? '#1d6b4e' : '#36d695',
 }));
 
 const RAYS = Array.from({ length: 20 }, (_, i) => {
@@ -192,8 +192,8 @@ export function RicePlant({ scale, finished }) {
       <Svg {...size} viewBox={viewBox} style={styles.layer}>
         <Defs>
           <RadialGradient id="introHalo" cx="50%" cy="50%" r="50%">
-            <Stop offset="0" stopColor="#ffe278" stopOpacity="0.75" />
-            <Stop offset="1" stopColor="#ffe278" stopOpacity="0" />
+            <Stop offset="0" stopColor="#54ffb1" stopOpacity="0.75" />
+            <Stop offset="1" stopColor="#54ffb1" stopOpacity="0" />
           </RadialGradient>
         </Defs>
         <Circle cx="195" cy="250" r={150 * (0.2 + 0.8 * halo)} fill="url(#introHalo)" opacity={halo} />
@@ -220,10 +220,10 @@ export function RicePlant({ scale, finished }) {
             ))}
           </G>
           <G opacity={rings} fill="none">
-            <Circle cx="195" cy="250" r="165" stroke="#c8900f" strokeOpacity="0.6" strokeWidth="1.5" strokeDasharray="2 10" />
-            <Circle cx="195" cy="250" r="150" stroke="#2f8a52" strokeOpacity="0.35" strokeWidth="1" strokeDasharray="60 18" />
-            <Circle cx="195" cy="85" r="6" fill="#d99a14" />
-            <Circle cx="195" cy="415" r="4" fill="#2f8a52" />
+            <Circle cx="195" cy="250" r="165" stroke="#1d6b4e" strokeOpacity="0.45" strokeWidth="1.5" strokeDasharray="2 10" />
+            <Circle cx="195" cy="250" r="150" stroke="#36d695" strokeOpacity="0.5" strokeWidth="1" strokeDasharray="60 18" />
+            <Circle cx="195" cy="85" r="6" fill="#1d6b4e" />
+            <Circle cx="195" cy="415" r="4" fill="#94e4ff" />
           </G>
         </Svg>
       </Animated.View>
@@ -237,7 +237,7 @@ export function RicePlant({ scale, finished }) {
               key={root.d}
               d={root.d}
               fill="none"
-              stroke="#a97c12"
+              stroke="#1d6b4e"
               strokeWidth="1.6"
               strokeLinecap="round"
               opacity={0.75}
@@ -299,20 +299,20 @@ export function RicePlant({ scale, finished }) {
       <Svg {...size} viewBox={viewBox} style={styles.layer}>
         <Defs>
           <RadialGradient id="introFlash" cx="50%" cy="50%" r="50%">
-            <Stop offset="0" stopColor="#fffdf0" stopOpacity="1" />
-            <Stop offset="0.35" stopColor="#ffd76e" stopOpacity="0.75" />
-            <Stop offset="1" stopColor="#ffd76e" stopOpacity="0" />
+            <Stop offset="0" stopColor="#f6fffa" stopOpacity="1" />
+            <Stop offset="0.35" stopColor="#54ffb1" stopOpacity="0.75" />
+            <Stop offset="1" stopColor="#54ffb1" stopOpacity="0" />
           </RadialGradient>
           <RadialGradient id="introGround" cx="50%" cy="50%" r="50%">
-            <Stop offset="0" stopColor="#ffc93c" stopOpacity="0.85" />
-            <Stop offset="1" stopColor="#ffc93c" stopOpacity="0" />
+            <Stop offset="0" stopColor="#54ffb1" stopOpacity="0.85" />
+            <Stop offset="1" stopColor="#54ffb1" stopOpacity="0" />
           </RadialGradient>
         </Defs>
         <Ellipse cx="195" cy="523" rx={100 * ground} ry={15 * ground} fill="url(#introGround)" />
         {[
-          { start: 1.2, dur: 1.3, color: '#e0a21c', width: 2.5 },
-          { start: 1.4, dur: 1.6, color: '#3a9a5c', width: 2 },
-          { start: 1.65, dur: 2, color: '#3a9a5c', width: 1 },
+          { start: 1.2, dur: 1.3, color: '#1d6b4e', width: 2.5 },
+          { start: 1.4, dur: 1.6, color: '#36d695', width: 2 },
+          { start: 1.65, dur: 2, color: '#94e4ff', width: 1.5 },
         ].map((ring) => {
           const p = progress(time, ring.start, ring.dur);
           const grow = 0.05 + 5.95 * easeOut(p);
@@ -358,14 +358,14 @@ export function RicePlant({ scale, finished }) {
                 y1={cometY}
                 x2={cometX + trail * 0.29}
                 y2={cometY - trail * 0.96}
-                stroke="#f2a90c"
+                stroke="#36d695"
                 strokeWidth="6"
                 strokeLinecap="round"
                 opacity={0.35}
               />
             ))}
-            <Circle cx={cometX} cy={cometY} r="20" fill="#ffbe1f" opacity={0.45} />
-            <Circle cx={cometX} cy={cometY} r="8" fill="#fffbe8" />
+            <Circle cx={cometX} cy={cometY} r="20" fill="#54ffb1" opacity={0.5} />
+            <Circle cx={cometX} cy={cometY} r="8" fill="#0e3b2c" />
           </G>
         )}
         {flash > 0 && flash < 1 && (
@@ -466,15 +466,15 @@ export function SceneBackground({ finished }) {
       <Svg width="100%" height="100%">
         <Defs>
           <RadialGradient id="introSky" cx="50%" cy="45%" rx="110%" ry="75%">
-            <Stop offset="0" stopColor="#fbfff2" />
-            <Stop offset="0.52" stopColor="#d6f2bd" />
-            <Stop offset="1" stopColor="#acdf98" />
+            <Stop offset="0" stopColor="#f6fffa" />
+            <Stop offset="0.52" stopColor="#d2f3e2" />
+            <Stop offset="1" stopColor="#a8f0cc" />
           </RadialGradient>
         </Defs>
         <Rect width="100%" height="100%" fill="url(#introSky)" />
       </Svg>
       <Aurora id="introAuroraWhite" color="#ffffff" duration={9000} style={{ left: -80, top: 40 }} />
-      <Aurora id="introAuroraGold" color="#ffee96" duration={12000} style={{ right: -90, top: 130 }} />
+      <Aurora id="introAuroraGold" color="#94e4ff" duration={12000} style={{ right: -90, top: 130 }} />
       {STARS.map((star, i) => (
         <Star key={i} {...star} />
       ))}
@@ -571,9 +571,9 @@ export function GlowCard({ children }) {
           <Svg width={side} height={side}>
             <Defs>
               <LinearGradient id="introBorder" x1="0" y1="0" x2="1" y2="1">
-                <Stop offset="0" stopColor="#f2b92c" />
-                <Stop offset="0.5" stopColor="#e8f7dc" />
-                <Stop offset="1" stopColor="#3fae66" />
+                <Stop offset="0" stopColor="#54ffb1" />
+                <Stop offset="0.5" stopColor="#ffffff" />
+                <Stop offset="1" stopColor="#94e4ff" />
               </LinearGradient>
             </Defs>
             <Rect width={side} height={side} fill="url(#introBorder)" />
@@ -613,16 +613,25 @@ const styles = StyleSheet.create({
   firefly: {
     position: 'absolute',
     borderRadius: 6,
-    backgroundColor: '#fff6c4',
-    boxShadow: '0 0 12px 3px rgba(240,170,20,0.75)',
+    backgroundColor: '#eafff5',
+    boxShadow: '0 0 12px 3px rgba(54,214,149,0.75)',
   },
   aurora: { position: 'absolute', width: 420, height: 160 },
 
   titleBlock: { alignItems: 'center', alignSelf: 'stretch' },
   titleRow: { flexDirection: 'row', gap: 3 },
-  title: { fontFamily: FONT.bold, fontSize: 52, lineHeight: 70, fontWeight: 'normal', color: '#1d6630' },
-  titleAccent: { color: '#a66d00' },
-  subtitle: { fontSize: 14, fontWeight: '500', color: '#1f4d33', textAlign: 'center' },
+  title: { fontFamily: FONT.bold, fontSize: 52, lineHeight: 70, fontWeight: 'normal', color: '#0e3b2c' },
+  titleAccent: {
+    color: '#0e3b2c',
+    backgroundColor: '#54ffb1',
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+    borderBottomRightRadius: 26,
+    borderBottomLeftRadius: 10,
+    overflow: 'hidden',
+    paddingHorizontal: 12,
+  },
+  subtitle: { fontSize: 14, fontWeight: '500', color: '#0e3b2c', textAlign: 'center' },
   steps: { flexDirection: 'row', alignSelf: 'stretch', marginTop: 14, marginBottom: 14 },
   stepLine: {
     position: 'absolute',
@@ -630,7 +639,7 @@ const styles = StyleSheet.create({
     left: '12.5%',
     right: '12.5%',
     height: 2,
-    backgroundColor: '#3a9a5c',
+    backgroundColor: '#1d6b4e',
     transformOrigin: 'left',
   },
   step: { flex: 1, alignItems: 'center', gap: 6 },
@@ -639,20 +648,20 @@ const styles = StyleSheet.create({
     height: 20,
     borderRadius: 10,
     borderWidth: 3,
-    borderColor: '#2f8a4c',
+    borderColor: '#1d6b4e',
     backgroundColor: '#ffffff',
     boxShadow: '0 0 14px #ffffff',
   },
-  stepLabel: { fontSize: 13, fontWeight: '600', color: '#1f4d33' },
+  stepLabel: { fontSize: 13, fontWeight: '600', color: '#0e3b2c' },
 
   cardFrame: {
     alignSelf: 'stretch',
     padding: 2,
     borderRadius: 30,
     overflow: 'hidden',
-    boxShadow: '0 20px 50px rgba(40,100,40,0.28)',
+    boxShadow: '0 20px 50px rgba(14,59,44,0.2)',
   },
-  cardBody: { borderRadius: 28, padding: 20, backgroundColor: '#fbfff7' },
+  cardBody: { borderRadius: 28, padding: 20, backgroundColor: '#ffffff' },
 
   button: {
     alignSelf: 'stretch',
@@ -661,8 +670,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#1f7437',
-    boxShadow: '0 8px 24px rgba(38,129,63,0.4)',
+    backgroundColor: '#0e3b2c',
+    boxShadow: '0 8px 24px rgba(14,59,44,0.35)',
   },
   shine: {
     position: 'absolute',
@@ -672,5 +681,5 @@ const styles = StyleSheet.create({
     width: 60,
     backgroundColor: 'rgba(255,255,255,0.28)',
   },
-  buttonText: { color: '#ffffff', fontSize: 19, fontWeight: '700' },
+  buttonText: { color: '#54ffb1', fontSize: 19, fontWeight: '700' },
 });
