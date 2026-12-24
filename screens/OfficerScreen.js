@@ -18,7 +18,9 @@ import { toggleThemeMode, useThemeMode } from '../components/ui/theme';
 import SearchResults from '../components/ui/SearchResults';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { USERS } from '../data/users';
-import { ICS_RULES, MEMBER_STATUS, STORAGE_CHECKS } from '../data/icsRules';
+import { AUDIT_EVIDENCE, ICS_RULES, MEMBER_STATUS, STORAGE_CHECKS } from '../data/icsRules';
+import { EvidenceSlot, RiskAssessment, riskProblem, riskSummary } from '../components/audit/AuditParts';
+import { pickPhoto } from '../lib/pickPhoto';
 import { buildAfl, findFarmer, loadNetworkState, massBalance } from '../services/farmerNetworkService';
 import * as ImagePicker from 'expo-image-picker';
 import DailyLogScreen from './DailyLogScreen';
@@ -71,6 +73,8 @@ const isDemoFarmer = (farmer) => Boolean(farmer?.isDemo || DEMO_FARMER_IDS.has(f
 // 🟢 เกณฑ์ตรวจภายใน (ICS) 10 ข้อ และผลตรวจตัวอย่างของเกษตรกรแต่ละราย (ข้อมูลจำลองให้เห็นสถานะที่ต่างกัน)
 // ผลในหน้านี้คือผลตรวจภายในของกลุ่ม ใช้เตรียมข้อมูลส่งต่อหน่วยรับรองภายนอก (CB) ไม่ใช่ใบรับรอง
 const ICS_TEMPLATE = ICS_RULES;
+// ผลการตรวจที่บันทึกไว้ (ทั้งที่ยังไม่ผ่านและที่ออกเลขล็อตแล้ว) แยกตามเกษตรกร · เก็บในเครื่องนี้
+const AUDIT_RECORDS_KEY = 'officer_audit_records_v1';
 
 const ICS_MOCK_RESULTS = {
   // ผ่านครบ 10 ข้อ
@@ -392,6 +396,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
     Promise.all([
       loadStoredObject(FARMER_LOCATIONS_KEY, setFarmLocations),
       loadStoredObject(FARMER_VISITS_KEY, setFieldVisits),
+      loadStoredObject(AUDIT_RECORDS_KEY, setAuditRecords),
     ]);
 
     return () => {
@@ -440,8 +445,16 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
 
   // ICS Checklist
   // ICS Checklist แยกตามเกษตรกรแต่ละราย (เริ่มจากผลตรวจตัวอย่าง แล้วเจ้าหน้าที่ปรับได้)
+  const [auditRecords, setAuditRecords] = useState({});
+  const latestAudit = (farmerId) => auditRecords[farmerId]?.[0] || null;
   const [gapByFarmer, setGapByFarmer] = useState({});
-  const gapItemsFor = (farmerId) => gapByFarmer[farmerId] || buildGapItems(farmerId);
+  // ลำดับที่ใช้: ที่กำลังแก้ในหน้าจอ → ผลที่บันทึกไว้ล่าสุด → ผลตรวจตัวอย่าง
+  const gapItemsFor = (farmerId) => {
+    if (gapByFarmer[farmerId]) return gapByFarmer[farmerId];
+    const saved = latestAudit(farmerId);
+    if (saved) return buildGapItems(farmerId).map((item) => ({ ...item, checked: (saved.gapPassed || []).includes(item.id) }));
+    return buildGapItems(farmerId);
+  };
   const gapItems = gapItemsFor(selectedFarmer?.id);
 
   const [lotId, setLotId] = useState('');
@@ -468,7 +481,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
   })();
   // ตรวจยุ้งฉางและบ้านพัก (แยกจากการตรวจแปลง)
   const [storageByFarmer, setStorageByFarmer] = useState({});
-  const storageFor = (farmerId) => storageByFarmer[farmerId] || {};
+  const storageFor = (farmerId) => storageByFarmer[farmerId] || latestAudit(farmerId)?.storage || {};
   const toggleStorage = (checkId) => {
     const farmerId = selectedFarmer?.id;
     if (!farmerId) return;
@@ -476,6 +489,38 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
     setStorageByFarmer((current) => ({ ...current, [farmerId]: { ...storageFor(farmerId), [checkId]: !storageFor(farmerId)[checkId] } }));
   };
   const storagePassed = STORAGE_CHECKS.filter((item) => storageFor(selectedFarmer?.id)[item.id]).length;
+  // ค. ประเมินความเสี่ยงและสิ่งแวดล้อม (ย้ายมาจากฝั่งเกษตรกร ให้ผู้ตรวจประเมินเองตอนลงแปลง)
+  const [riskByFarmer, setRiskByFarmer] = useState({});
+  const riskFor = (farmerId) => riskByFarmer[farmerId] || latestAudit(farmerId)?.risk || {};
+  const riskValue = riskFor(selectedFarmer?.id);
+  const setRiskEntry = (riskId, entry) => {
+    const farmerId = selectedFarmer?.id;
+    if (!farmerId) return;
+    setLotId('');
+    setRiskByFarmer((current) => ({ ...current, [farmerId]: { ...(current[farmerId] || riskFor(farmerId)), [riskId]: entry } }));
+  };
+  // รูปหลักฐานแนบในแต่ละข้อ (ใบเสร็จ ใบเบิกปุ๋ย/เมล็ดพันธุ์ รูปแปลง) แยกตามเกษตรกร
+  const [evidenceByFarmer, setEvidenceByFarmer] = useState({});
+  const evidenceFor = (key) => evidenceByFarmer[selectedFarmer?.id]?.[key] || [];
+  const updateEvidence = (key, update) => {
+    const farmerId = selectedFarmer?.id;
+    if (!farmerId) return;
+    setLotId('');
+    setEvidenceByFarmer((current) => {
+      const mine = current[farmerId] || {};
+      return { ...current, [farmerId]: { ...mine, [key]: update(mine[key] || []) } };
+    });
+  };
+  const addEvidence = async (key) => {
+    try {
+      const photo = await pickPhoto();
+      if (photo) updateEvidence(key, (list) => [...list, photo]);
+    } catch (error) {
+      showAlert('แนบรูปไม่สำเร็จ', error?.message || 'ลองใหม่อีกครั้ง');
+    }
+  };
+  const removeEvidence = (key, index) => updateEvidence(key, (list) => list.filter((_, i) => i !== index));
+  const evidenceMissing = (key, passed) => Boolean(passed && AUDIT_EVIDENCE[key]?.required && evidenceFor(key).length === 0);
   const balanceRows = massBalance(selectedMember) || [];
   const balanceOk = balanceRows.every((row) => row.ok);
 
@@ -1033,23 +1078,76 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
   };
 
   // อนุมัติล็อตเมื่อผ่าน ICS ครบทุกข้อ แล้วออกรหัสล็อตกับ QR ผลการตรวจประเมินภายใน (ICS)
-  const handleSubmitAudit = () => {
+  // รายการที่ยังไม่ผ่าน (ว่าง = ผ่านครบทุกส่วน ออกเลขล็อตได้)
+  const auditIssues = (() => {
+    if (!selectedFarmer) return [];
+    const issues = [];
+    if (conflictReason) issues.push(conflictReason);
+    const failedRules = gapItems.filter((item) => !item.checked);
+    if (failedRules.length) issues.push(`ก. ตรวจแปลงยังไม่ผ่าน ${failedRules.length} ข้อ (ข้อ ${failedRules.map((item) => item.id).join(', ')})`);
+    if (storagePassed < STORAGE_CHECKS.length) issues.push(`ข. ยุ้งฉาง/บ้านพักผ่าน ${storagePassed}/${STORAGE_CHECKS.length} ข้อ`);
+    const riskIssue = riskProblem(riskValue, evidenceFor);
+    if (riskIssue) issues.push(`ค. ${riskIssue}`);
+    if (!balanceOk) issues.push('ง. ยอดส่งขายเกินผลผลิตสูงสุดต่อไร่ (mass balance)');
+    const missingProof = [
+      ...gapItems.filter((item) => evidenceMissing(`rule-${item.id}`, item.checked)).map((item) => AUDIT_EVIDENCE[`rule-${item.id}`].label),
+      ...STORAGE_CHECKS.filter((item) => evidenceMissing(`storage-${item.id}`, !!storageFor(selectedFarmer.id)[item.id])).map(
+        (item) => AUDIT_EVIDENCE[`storage-${item.id}`].label
+      ),
+    ];
+    if (missingProof.length) issues.push(`ยังไม่แนบหลักฐาน: ${missingProof.join(' · ')}`);
+    return issues;
+  })();
+  const lastAudit = latestAudit(selectedFarmer?.id);
+
+  // บันทึกผลการตรวจรอบนี้ (ใช้ทั้งตอนยังไม่ผ่าน และตอนออกเลขล็อต)
+  const saveAuditRecord = async (result, lot = '') => {
+    const farmerId = selectedFarmer?.id;
+    if (!farmerId) return false;
+    const evidence = evidenceByFarmer[farmerId] || {};
+    const record = {
+      id: `audit-${Date.now()}`,
+      at: new Date().toISOString(),
+      officerId: user?.id || '',
+      officerName: user?.name || '',
+      result,
+      lotId: lot,
+      issues: result === 'pass' ? [] : auditIssues,
+      gapPassed: gapItems.filter((item) => item.checked).map((item) => item.id),
+      storage: storageFor(farmerId),
+      risk: riskFor(farmerId),
+      // รูปยังเก็บอยู่ในหน้าจอ บันทึกไว้เฉพาะจำนวนรูปของแต่ละข้อ
+      evidenceCount: Object.fromEntries(Object.entries(evidence).map(([key, list]) => [key, list.length])),
+    };
+    const next = { ...auditRecords, [farmerId]: [record, ...(auditRecords[farmerId] || [])].slice(0, 20) };
+    setAuditRecords(next);
+    try {
+      await AsyncStorage.setItem(AUDIT_RECORDS_KEY, JSON.stringify(next));
+      return true;
+    } catch (error) {
+      console.warn('Unable to save audit record:', error);
+      showAlert('บันทึกไม่สำเร็จ', 'พื้นที่เก็บข้อมูลในเครื่องไม่พอ ลองใหม่อีกครั้ง');
+      return false;
+    }
+  };
+
+  const handleSaveAudit = async () => {
     if (conflictReason) {
       showAlert('ตรวจรายนี้ไม่ได้', `${conflictReason}\n(ระเบียบ ICS: ผู้ตรวจต้องไม่ตรวจหมู่บ้านหรือแปลงของตัวเอง)`);
       return;
     }
-    if (storagePassed < STORAGE_CHECKS.length) {
-      showAlert('ยังอนุมัติล็อตไม่ได้', `ตรวจยุ้งฉาง/บ้านพักผ่าน ${storagePassed}/${STORAGE_CHECKS.length} ข้อ ต้องผ่านครบก่อนออกรหัสล็อต`);
-      return;
+    if (await saveAuditRecord('fail')) {
+      showAlert(
+        'บันทึกผลการตรวจแล้ว',
+        `ยังไม่ผ่าน ${auditIssues.length} รายการ · นัดลงตรวจซ้ำเมื่อแก้ไขแล้ว\n\n${auditIssues.map((issue) => `• ${issue}`).join('\n')}`
+      );
     }
-    if (!balanceOk) {
-      showAlert('ยอดผลผลิตเกินกำลังผลิต', 'ปริมาณที่ส่งขายเกินผลผลิตสูงสุดต่อไร่ (mass balance) ต้องตรวจสอบที่มาก่อนออกรหัสล็อต');
-      return;
-    }
-    const passedCount = gapItems.filter((item) => item.checked).length;
-    if (passedCount < gapItems.length) {
+  };
+
+  const handleSubmitAudit = async () => {
+    if (auditIssues.length) {
       setLotId('');
-      showAlert('ยังอนุมัติล็อตไม่ได้', `ผ่าน ICS ${passedCount}/${gapItems.length} ข้อ ต้องผ่านครบทุกข้อก่อนออกรหัสล็อตและ QR`);
+      showAlert('ยังอนุมัติล็อตไม่ได้', auditIssues.join('\n'));
       return;
     }
     const now = new Date();
@@ -1057,6 +1155,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
     const farmerCode = String(selectedFarmer?.id || 'F000').replace(/[^a-zA-Z0-9]/g, '').slice(-4).toUpperCase();
     const generatedLot = `PKM-${stamp}-${farmerCode}-A${Math.floor(Math.random() * 9 + 1)}`;
     setLotId(generatedLot);
+    await saveAuditRecord('pass', generatedLot);
     showAlert('อนุมัติสำเร็จ ✅', `รหัสล็อตสินค้า: ${generatedLot}\n${statusText(selectedMember)}`);
   };
 
@@ -1840,6 +1939,13 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                                 ⚠️ {item.note}
                               </Text>
                             )}
+                            <EvidenceSlot
+                              spec={AUDIT_EVIDENCE[`rule-${item.id}`]}
+                              photos={evidenceFor(`rule-${item.id}`)}
+                              missing={evidenceMissing(`rule-${item.id}`, item.checked)}
+                              onAdd={() => addEvidence(`rule-${item.id}`)}
+                              onRemove={(index) => removeEvidence(`rule-${item.id}`, index)}
+                            />
                           </View>
                         </View>
                       ))}
@@ -1854,11 +1960,39 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                             activeThumbColor="#ffffff"
                             thumbColor="#ffffff"
                           />
-                          <Text style={{ flex: 1, marginLeft: 10, fontSize: 12, color: '#1e293b', fontWeight: '500' }}>{item.title}</Text>
+                          <View style={{ flex: 1, marginLeft: 10 }}>
+                            <Text style={{ fontSize: 12, color: '#1e293b', fontWeight: '500' }}>{item.title}</Text>
+                            <EvidenceSlot
+                              spec={AUDIT_EVIDENCE[`storage-${item.id}`]}
+                              photos={evidenceFor(`storage-${item.id}`)}
+                              missing={evidenceMissing(`storage-${item.id}`, !!storageFor(selectedFarmer?.id)[item.id])}
+                              onAdd={() => addEvidence(`storage-${item.id}`)}
+                              onRemove={(index) => removeEvidence(`storage-${item.id}`, index)}
+                            />
+                          </View>
                         </View>
                       ))}
 
-                      <Text style={o.sectionMini}>ค. สมดุลผลผลิต (mass balance) ปีนี้</Text>
+                      {(() => {
+                        const sum = riskSummary(riskValue);
+                        return (
+                          <Text style={o.sectionMini}>
+                            ค. ประเมินความเสี่ยงและสิ่งแวดล้อม ({sum.assessed}/{sum.total}{sum.found ? ` · พบ ${sum.found}` : ''})
+                          </Text>
+                        );
+                      })()}
+                      <RiskAssessment
+                        value={riskValue}
+                        onChange={setRiskEntry}
+                        evidenceFor={evidenceFor}
+                        onAddPhoto={addEvidence}
+                        onRemovePhoto={removeEvidence}
+                        farmerReports={effectiveLogs.filter(
+                          (log) => log.farmerId === selectedFarmer?.id && (log.category === 'RISK' || log.type === 'ความเสี่ยงและสิ่งแวดล้อม')
+                        )}
+                      />
+
+                      <Text style={o.sectionMini}>ง. สมดุลผลผลิต (mass balance) ปีนี้</Text>
                       {balanceRows.length === 0 && <Text style={o.convNote}>ไม่มีข้อมูลผลผลิตในระบบเครือข่าย</Text>}
                       {balanceRows.map((row) => (
                         <Text key={row.crop} style={[o.balanceLine, !row.ok && { color: '#b91c1c' }]}>
@@ -1866,12 +2000,34 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                         </Text>
                       ))}
 
-                      <TouchableOpacity
-                        style={[o.pillBtnPrimary, { marginTop: 14, paddingVertical: 12 }, conflictReason !== '' && { opacity: 0.5 }]}
-                        onPress={handleSubmitAudit}
-                      >
-                        <Text style={o.pillBtnPrimaryText}>ผ่านครบทุกส่วน · ออกเลขล็อต & QR ➔</Text>
-                      </TouchableOpacity>
+                      {auditIssues.length === 0 ? (
+                        <TouchableOpacity style={[o.pillBtnPrimary, { marginTop: 14, paddingVertical: 12 }]} onPress={handleSubmitAudit}>
+                          <Text style={o.pillBtnPrimaryText}>ผ่านครบทุกส่วน · ออกเลขล็อต & QR ➔</Text>
+                        </TouchableOpacity>
+                      ) : (
+                        <>
+                          <View style={o.issueBox}>
+                            <Text style={o.issueTitle}>ยังไม่ผ่าน {auditIssues.length} รายการ · ออกเลขล็อตไม่ได้</Text>
+                            {auditIssues.map((issue) => (
+                              <Text key={issue} style={o.issueLine}>• {issue}</Text>
+                            ))}
+                          </View>
+                          <TouchableOpacity
+                            style={[o.saveAuditBtn, conflictReason !== '' && { opacity: 0.5 }]}
+                            onPress={handleSaveAudit}
+                          >
+                            <Text style={o.saveAuditText}>💾 บันทึกผลการตรวจ (ยังไม่ผ่าน)</Text>
+                          </TouchableOpacity>
+                        </>
+                      )}
+                      {lastAudit && (
+                        <Text style={[o.convNote, { textAlign: 'center', marginTop: 8 }]}>
+                          บันทึกล่าสุด {new Date(lastAudit.at).toLocaleString('th-TH', { day: 'numeric', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                          {' · '}
+                          {lastAudit.result === 'pass' ? `ผ่าน · ล็อต ${lastAudit.lotId}` : `ยังไม่ผ่าน ${(lastAudit.issues || []).length} รายการ`}
+                          {lastAudit.officerName ? ` · โดย ${lastAudit.officerName}` : ''}
+                        </Text>
+                      )}
 
                       {lotId !== '' && (() => {
                         const baseUrl =
@@ -2730,6 +2886,11 @@ const o = StyleSheet.create({
     justifyContent: 'center',
   },
   pillBtnPrimaryText: { color: '#ffffff', fontWeight: '700', fontSize: 12 },
+  issueBox: { marginTop: 14, backgroundColor: '#fff7ed', borderRadius: 14, padding: 10, borderWidth: 1, borderColor: '#fed7aa' },
+  issueTitle: { fontSize: 12, fontWeight: '800', color: '#9a3412', marginBottom: 4 },
+  issueLine: { fontSize: 11, color: '#9a3412', marginTop: 2 },
+  saveAuditBtn: { marginTop: 10, paddingVertical: 12, borderRadius: 999, backgroundColor: '#0f3147', alignItems: 'center' },
+  saveAuditText: { color: '#94e4ff', fontWeight: '800', fontSize: 13 },
 
   pillBtnOutline: {
     backgroundColor: '#ffffff',

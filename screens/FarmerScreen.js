@@ -504,14 +504,14 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
       v.desc.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  // เมนูไอคอน 4 คอลัมน์ (8 ปุ่ม)
+  // เมนูไอคอน 4 คอลัมน์ (8 ปุ่ม) · การประเมินความเสี่ยงย้ายไปเป็นหมวด ค. ในหน้าตรวจของเจ้าหน้าที่แล้ว
+  // (หน้า RiskLogScreen ยังเปิดได้จากประวัติ เพื่อแก้บันทึกความเสี่ยงเก่า)
   const quickMenuItems = [
     { key: 'form', icon: '📝', label: 'บันทึกวันนี้', bg: '#e8f5e9', onPress: () => setPage('form') },
     { key: 'photo', icon: '📷', label: 'ถ่ายรูป GPS', bg: '#e0f2f1', onPress: () => setPage('photo') },
     { key: 'news', icon: '📈', label: 'ราคา/ข่าว', bg: '#f1f8e9', onPress: () => { setPage('home'); setBottomTab('news'); } },
     { key: 'plot', icon: '🗺️', label: 'ข้อมูลแปลง', bg: '#e8f5e9', onPress: () => setPage('plot') },
     { key: 'yield', icon: '📦', label: 'สรุปผลผลิต', bg: '#fffde7', onPress: () => setPage('yield') },
-    { key: 'risk', icon: '⚠️', label: 'ความเสี่ยง', bg: '#fffde7', onPress: () => setPage('risk') },
     { key: 'annual', icon: '🗓️', label: 'แผนรายปี', bg: '#e8f5e9', onPress: () => { setPage('home'); setBottomTab('home'); setRecordMode('annual'); setShowMore(true); } },
     { key: 'community', icon: '📊', label: 'แดชบอร์ดรวมของกลุ่ม', bg: '#e0f2f1', onPress: () => { setPage('home'); setBottomTab('home'); setRecordMode('community'); setShowMore(true); } },
     { key: 'network', icon: '🤝', label: 'เครือข่ายเกษตรกร', bg: '#e8f5e9', onPress: () => { setPage('home'); setBottomTab('network'); } },
@@ -519,7 +519,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
   ];
 
   const searchItems = [
-    ...quickMenuItems.map((it) => ({ ...it, keywords: it.key === 'risk' ? 'ความเสี่ยง สิ่งแวดล้อม ปนเปื้อน เผา น้ำท่วม ศัตรูพืช โรค' : it.key === 'form' ? 'บันทึก กิจกรรม รายวัน ปุ๋ย น้ำ' : it.key === 'plot' ? 'แปลง ที่ดิน ไร่ แผนที่' : it.key === 'yield' ? 'ผลผลิต เก็บเกี่ยว ข้าว' : it.key === 'photo' ? 'กล้อง รูป ภาพ gps พิกัด' : it.key === 'news' ? 'ราคา ข่าว ตลาด อากาศ' : it.key === 'annual' ? 'ปฏิทิน แผน ปี' : it.key === 'community' ? 'กลุ่ม แดชบอร์ด ชุมชน' : it.key === 'network' ? 'สมาชิก คำขอเข้ากลุ่ม เข้าร่วมกลุ่ม ใบสมัคร เครือข่าย วิสาหกิจ ics อินทรีย์ ล็อต' : 'โปรไฟล์ บัญชี' })),
+    ...quickMenuItems.map((it) => ({ ...it, keywords: it.key === 'form' ? 'บันทึก กิจกรรม รายวัน ปุ๋ย น้ำ' : it.key === 'plot' ? 'แปลง ที่ดิน ไร่ แผนที่' : it.key === 'yield' ? 'ผลผลิต เก็บเกี่ยว ข้าว' : it.key === 'photo' ? 'กล้อง รูป ภาพ gps พิกัด' : it.key === 'news' ? 'ราคา ข่าว ตลาด อากาศ' : it.key === 'annual' ? 'ปฏิทิน แผน ปี' : it.key === 'community' ? 'กลุ่ม แดชบอร์ด ชุมชน' : it.key === 'network' ? 'สมาชิก คำขอเข้ากลุ่ม เข้าร่วมกลุ่ม ใบสมัคร เครือข่าย วิสาหกิจ ics อินทรีย์ ล็อต' : 'โปรไฟล์ บัญชี' })),
     { key: 'history', icon: '📋', label: 'ประวัติการบันทึกของฉัน', keywords: 'ย้อนหลัง ประวัติ แก้ไข ลบ รายการ', onPress: () => setPage('history') },
     { key: 'assistant', icon: '🤖', label: 'ผู้ช่วย AI', keywords: 'ถาม แชท ช่วย ai', onPress: () => setPage('assistant') },
     { key: 'moisture', icon: '💧', label: 'วัดความชื้นดิน', keywords: 'ความชื้น เซนเซอร์ น้ำ', onPress: () => { setPage('home'); setRecordMode('daily'); setBottomTab('home'); setShowMore(true); } },
@@ -546,7 +546,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
     tileOf('photo', { color: '#bff3d9' }),
     tileOf('plot', { color: '#d2f3e2' }),
     tileOf('yield', { color: '#f2d58f' }),
-    tileOf('risk', { color: '#efb8a0' }),
+    tileOf('network', { color: '#efb8a0', label: 'เครือข่าย' }),
     tileOf('news', { color: '#d2f3e2' }),
     tileOf('annual', { color: '#f2d58f' }),
     tileOf('community', { color: '#efb8a0', label: 'แดชบอร์ดกลุ่ม' }),
