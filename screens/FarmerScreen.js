@@ -599,7 +599,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
       ) : (
       <>
       <TabHeader
-        title={FARMER_TAB_TITLES[showMore && bottomTab === 'home' ? 'more' : bottomTab] || 'แปลงใจ'}
+        title={showMore && bottomTab === 'home' && videosOnly ? 'วิดีโอสอนใช้งาน' : FARMER_TAB_TITLES[showMore && bottomTab === 'home' ? 'more' : bottomTab] || 'แปลงใจ'}
         subtitle={`คุณ${user?.name || 'เกษตรกร'}`}
         right={(
           <>
@@ -742,8 +742,10 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
             <TouchableOpacity style={f.inlineBackBtn} onPress={goHomeDaily}>
               <Text style={f.inlineBackBtnText}>❮ หน้าหลัก</Text>
             </TouchableOpacity>
-            <Text style={f.moreTitle}>เมนูเพิ่มเติม</Text>
+            {!videosOnly && <Text style={f.moreTitle}>เมนูเพิ่มเติม</Text>}
           </View>
+          {/* หมวดวิดีโอแสดงเฉพาะวิดีโอ ไม่มีแท็บแผนรายปี/ภาพรวมกลุ่มปน */}
+          {!videosOnly && (
           <View style={f.moreTabs}>
             {[
               { key: 'daily', label: 'บริการประจำวัน' },
@@ -759,6 +761,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
               </TouchableOpacity>
             ))}
           </View>
+          )}
 
           {/* เนื้อหาตามแท็บที่เลือก */}
           {recordMode === 'daily' && (
