@@ -633,7 +633,7 @@ export function SharedTabContent({
 
     return (
       <ScrollView contentContainerStyle={st.scrollPad}>
-        <Text style={[st.sectionTitle, { fontSize: fs(15) }]}>🔔 ศูนย์การแจ้งเตือน</Text>
+        {/* ชื่อ "ศูนย์การแจ้งเตือน" อยู่ที่หัวจอของแท็บแล้ว */}
         {alerts.map((item) => (
           <View key={item.id} style={st.alertCard}>
             <View style={[st.alertIconBox, { backgroundColor: item.bg }]}>
