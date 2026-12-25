@@ -25,6 +25,9 @@ import { buildAfl, findFarmer, loadNetworkState, massBalance } from '../services
 import * as ImagePicker from 'expo-image-picker';
 import DailyLogScreen from './DailyLogScreen';
 import FarmerNetworkScreen from './FarmerNetworkScreen';
+import OfficerFarmerHistoryScreen from './OfficerFarmerHistoryScreen';
+import SupplyWithdrawalScreen from './SupplyWithdrawalScreen';
+import OfficerPlotMap from '../components/officer/OfficerPlotMap';
 import { SharedBottomNav, SharedTabContent } from './SharedBottomTabs';
 import FloatingAssistantButton from '../components/FloatingAssistantButton';
 import { buildOfficerMapContext } from '../lib/officerMapContext';
@@ -281,6 +284,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
   const [auditTab, setAuditTab] = useState(null); // null = แสดงเมนูแนวตั้ง 4 รายการก่อนเลือก
   const [aiCrop, setAiCrop] = useState(null); // null = เลือกพืช | 'rice' | 'soybean'
   const [selectedFarmer, setSelectedFarmer] = useState(null);
+  const [historyFarmerId, setHistoryFarmerId] = useState(null);
   const [registeredFarmers, setRegisteredFarmers] = useState([]);
   const [farmLocations, setFarmLocations] = useState({});
   const [fieldVisits, setFieldVisits] = useState({});
@@ -1235,6 +1239,36 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
     }
   };
 
+  if (currentPage === 'withdrawals') {
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: '#eff7ff' }}>
+        <SupplyWithdrawalScreen
+          user={user}
+          role="officer"
+          farmers={farmersList}
+          onClose={() => setCurrentPage('home')}
+        />
+      </SafeAreaView>
+    );
+  }
+
+  if (currentPage === 'farmer_history') {
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: '#eff7ff' }}>
+        <OfficerFarmerHistoryScreen
+          farmers={farmersList}
+          logs={effectiveLogs}
+          evidenceByFarmer={evidenceByFarmer}
+          initialFarmerId={historyFarmerId}
+          onClose={() => {
+            setHistoryFarmerId(null);
+            setCurrentPage('home');
+          }}
+        />
+      </SafeAreaView>
+    );
+  }
+
   if (currentPage === 'officer_form') {
     return (
       <DailyLogScreen
@@ -1406,6 +1440,8 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
 
               {/* 🟢 รายการลัด */}
               {[
+                { key: 'withdrawals', title: 'ระบบเบิกสินค้า & ใบเสร็จ', sub: 'ถ่ายรูปใบเสร็จ · ดูรายการเบิกของเกษตรกรทุกคน', onPress: () => setCurrentPage('withdrawals') },
+                { key: 'history3y', title: 'ประวัติเกษตรกรย้อนหลัง 3 ปี', sub: 'ค้นหา · เรียงตามรหัส · แปลงนา · ใบเสร็จและรูปภาพ', onPress: () => { setHistoryFarmerId(null); setCurrentPage('farmer_history'); } },
                 { key: 'map', title: 'แผนที่พิกัดแปลง', sub: `${mapFarmersWithLocations.length} จุดที่มีพิกัด GPS`, onPress: () => setHomeTab('map') },
                 { key: 'network', title: 'เครือข่ายและกองกลาง', sub: 'สมาชิก · คำขอเข้ากลุ่ม · ราคาขายและแบ่งรายได้', onPress: () => setBottomTab('network') },
               ].map((item) => (
@@ -1422,117 +1458,11 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
 
               {/* 🟢 การ์ดแผนที่พิกัดแปลง */}
               {homeTab === 'map' && (
-                <View style={o.minimalCard}>
-                  <View style={o.cardRowBetween}>
-                    <View style={o.cardTitleGroup}>
-                      <View style={[o.miniIconBadge, { backgroundColor: '#e0f2fe' }]}>
-                        <Text style={{ fontSize: 14 }}>🗺️</Text>
-                      </View>
-                      <View>
-                        <Text style={o.minimalCardTitle}>พิกัดแปลงสมาชิก</Text>
-                        <Text style={o.minimalCardSub}>หมุดตัวอย่างไม่ใช่ GPS จริง · กดที่หมุดหรือชื่อเพื่อดู</Text>
-                      </View>
-                    </View>
-                  </View>
-
-                  <View style={[o.mapSimContainer, { marginTop: 10 }]}>
-                    {mapFarmersWithLocations.length === 0 ? (
-                      <Text style={{ color: '#ffffff', fontSize: 11, fontWeight: 'bold', textAlign: 'center', padding: 12 }}>
-                        ยังไม่มีรูปถ่ายแปลงที่บันทึกพิกัด GPS
-                      </Text>
-                    ) : Platform.OS === 'web' ? (
-                      <div style={{ height: '100%', width: '100%' }}>
-                        <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-                        <MapContainer
-                          key={mapKey}
-                          center={[focusedMapCenter.latitude, focusedMapCenter.longitude]}
-                          zoom={focusedMapZoom}
-                          style={{ height: '100%', width: '100%' }}
-                        >
-                          <TileLayer
-                            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-                          />
-                          {mapFarmersWithLocations.map(({ farmer, location }) => {
-                            const isVisited = Boolean(fieldVisits[farmer.id]?.visitedAt);
-                            return (
-                              <MarkerWeb
-                                key={farmer.id}
-                                position={[location.lat, location.lng]}
-                                icon={MarkerWebIcon}
-                                title={`${farmer.name} · ${farmer.isSample ? 'พิกัดตัวอย่าง · ' : ''}${isVisited ? 'ลงพื้นที่แล้ว' : 'ยังไม่ลงพื้นที่'}`}
-                                eventHandlers={{ click: () => handleSelectMapFarmer(farmer, location) }}
-                              />
-                            );
-                          })}
-                        </MapContainer>
-                      </div>
-                    ) : (
-                      <MapView
-                        key={mapKey}
-                        style={{ flex: 1 }}
-                        initialRegion={{
-                          ...focusedMapCenter,
-                          latitudeDelta: focusedLatitudeDelta,
-                          longitudeDelta: focusedLongitudeDelta,
-                        }}
-                      >
-                        {mapFarmersWithLocations.map(({ farmer, location }) => {
-                          const isVisited = Boolean(fieldVisits[farmer.id]?.visitedAt);
-                          return (
-                            <Marker
-                              key={farmer.id}
-                              coordinate={{ latitude: location.lat, longitude: location.lng }}
-                              pinColor={isVisited ? 'green' : farmer.isSample ? 'purple' : 'orange'}
-                              title={`คุณ${farmer.name}`}
-                              description={`${farmer.isSample ? 'พิกัดตัวอย่าง · ' : ''}${isVisited ? 'ลงพื้นที่แล้ว' : 'ยังไม่ลงพื้นที่'}`}
-                              onPress={() => handleSelectMapFarmer(farmer, location)}
-                            />
-                          );
-                        })}
-                      </MapView>
-                    )}
-                  </View>
-
-                  <View style={o.mapLocationNotice}>
-                    <Text style={{ fontSize: 10, color: '#075985', fontWeight: 'bold', marginBottom: 5 }}>
-                      รายชื่อที่มีพิกัด (กดเพื่อโฟกัสหมุด):
-                    </Text>
-                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
-                      {mapFarmersWithLocations.map(({ farmer, location }) => (
-                        <TouchableOpacity
-                          key={farmer.id}
-                          style={o.mapLocationTag}
-                          onPress={() => handleSelectMapFarmer(farmer, location)}
-                        >
-                          <Text style={{ fontSize: 10, color: farmer.isSample ? '#0e7490' : '#0369a1', fontWeight: '600' }}>
-                            {farmer.name}: {location.lat.toFixed(4)}, {location.lng.toFixed(4)}
-                            {farmer.isSample ? ' (ตัวอย่าง)' : ''}
-                          </Text>
-                        </TouchableOpacity>
-                      ))}
-                    </View>
-                  </View>
-
-                  {farmersWithoutLocations.length > 0 && (
-                    <View style={[o.mapLocationNotice, { backgroundColor: '#f8fafc' }]}>
-                      <Text style={{ fontSize: 10, color: '#64748b', fontWeight: 'bold', marginBottom: 5 }}>
-                        ยังไม่มีพิกัดจากรูปถ่าย GPS:
-                      </Text>
-                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
-                        {farmersWithoutLocations.map((farmer) => (
-                          <TouchableOpacity
-                            key={farmer.id}
-                            style={[o.mapLocationTag, { backgroundColor: '#e2e8f0' }]}
-                            onPress={() => setSelectedMapFarmer(farmer)}
-                          >
-                            <Text style={{ fontSize: 10, color: '#475569' }}>{farmer.name}</Text>
-                          </TouchableOpacity>
-                        ))}
-                      </View>
-                    </View>
-                  )}
-                </View>
+                <OfficerPlotMap
+                  farmers={farmersList}
+                  legacyFarmersWithLocations={mapFarmersWithLocations}
+                  fieldVisits={fieldVisits}
+                />
               )}
 
               {/* 🟢 รายชื่อเกษตรกรแบบมินิมอล */}
@@ -1799,6 +1729,15 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                             <Text style={o.pillBtnPrimaryText}>ตรวจประเมิน ➔</Text>
                           </TouchableOpacity>
                         </View>
+                        <TouchableOpacity
+                          style={[o.pillBtnOutline, { marginTop: 8 }]}
+                          onPress={() => {
+                            setHistoryFarmerId(farmer.id);
+                            setCurrentPage('farmer_history');
+                          }}
+                        >
+                          <Text style={o.pillBtnOutlineText}>📜 ดูประวัติย้อนหลัง 3 ปี (แปลง/ใบเสร็จ/รูปภาพ)</Text>
+                        </TouchableOpacity>
                       </View>
                     );
                   })}
