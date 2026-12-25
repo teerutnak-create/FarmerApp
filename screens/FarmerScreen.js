@@ -19,6 +19,9 @@ import { fetchLiveMoistureStatus } from '../utils/notify';
 import { s } from '../styles';
 import DailyLogScreen from './DailyLogScreen';
 import PhotoScreen from './PhotoScreen';
+import GapRiskScreen from './GapRiskScreen';
+import SupplyWithdrawalScreen from './SupplyWithdrawalScreen';
+import { analyzeGapRisk } from '../lib/gapRiskAnalysis';
 import PlotInfoScreen from './PlotInfoScreen';
 import YieldScreen from './YieldScreen';
 import RiskLogScreen from './RiskLogScreen';
@@ -351,6 +354,24 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
       closeSubForm
     );
   }
+  if (page === 'withdrawals') {
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: '#f5f8f4' }}>
+        <SupplyWithdrawalScreen
+          user={user}
+          role="farmer"
+          onClose={() => setPage('home')}
+        />
+      </SafeAreaView>
+    );
+  }
+  if (page === 'gapRisk') {
+    return renderSubPageWithBack(
+      '🛡️ วิเคราะห์ความเสี่ยง GAP',
+      <GapRiskScreen logs={logs} onNavigate={(next) => setPage(next)} />,
+      closeSubForm
+    );
+  }
   if (page === 'photo') {
     return renderSubPageWithBack(
       editingLog ? '✏️ แก้ไขรูปแปลง + GPS' : '📷 ถ่ายรูปแปลง + GPS',
@@ -520,9 +541,10 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
 
   // รายการเมนูทั้งหมด (ใช้ในค้นหา) · หน้าหลักแสดงเป็นไอคอน 3 × 2 · การประเมินความเสี่ยงย้ายไปเป็นหมวด ค. ในหน้าตรวจของเจ้าหน้าที่แล้ว
   // (หน้า RiskLogScreen ยังเปิดได้จากประวัติ เพื่อแก้บันทึกความเสี่ยงเก่า)
+  const gapRisk = analyzeGapRisk(logs);
   const quickMenuItems = [
     { key: 'form', icon: '📝', label: 'บันทึกวันนี้', bg: '#e8f5e9', onPress: () => setPage('form') },
-    { key: 'photo', icon: '📷', label: 'ถ่ายรูป GPS', bg: '#e0f2f1', onPress: () => setPage('photo') },
+    { key: 'gapRisk', icon: '🛡️', label: 'เสี่ยง GAP', bg: gapRisk.shouldAlert ? '#fee2e2' : '#e0f2f1', onPress: () => setPage('gapRisk') },
     { key: 'news', icon: '📈', label: 'ราคา/ข่าว', bg: '#f1f8e9', onPress: () => { setPage('home'); setBottomTab('news'); } },
     { key: 'plot', icon: '🗺️', label: 'ข้อมูลแปลง', bg: '#e8f5e9', onPress: () => setPage('plot') },
     { key: 'yield', icon: '📦', label: 'สรุปผลผลิต', bg: '#fffde7', onPress: () => setPage('yield') },
@@ -533,7 +555,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
   ];
 
   const searchItems = [
-    ...quickMenuItems.map((it) => ({ ...it, keywords: it.key === 'form' ? 'บันทึก กิจกรรม รายวัน ปุ๋ย น้ำ' : it.key === 'plot' ? 'แปลง ที่ดิน ไร่ แผนที่' : it.key === 'yield' ? 'ผลผลิต เก็บเกี่ยว ข้าว' : it.key === 'photo' ? 'กล้อง รูป ภาพ gps พิกัด' : it.key === 'news' ? 'ราคา ข่าว ตลาด อากาศ' : it.key === 'annual' ? 'ปฏิทิน แผน ปี' : it.key === 'community' ? 'กลุ่ม แดชบอร์ด ชุมชน' : it.key === 'network' ? 'สมาชิก คำขอเข้ากลุ่ม เข้าร่วมกลุ่ม ใบสมัคร เครือข่าย วิสาหกิจ ics อินทรีย์ ล็อต' : 'โปรไฟล์ บัญชี' })),
+    ...quickMenuItems.map((it) => ({ ...it, keywords: it.key === 'form' ? 'บันทึก กิจกรรม รายวัน ปุ๋ย น้ำ' : it.key === 'plot' ? 'แปลง ที่ดิน ไร่ แผนที่' : it.key === 'yield' ? 'ผลผลิต เก็บเกี่ยว ข้าว' : it.key === 'gapRisk' ? 'gap ความเสี่ยง มาตรฐาน แจ้งเตือน วิเคราะห์ แก้ไข' : it.key === 'news' ? 'ราคา ข่าว ตลาด อากาศ' : it.key === 'annual' ? 'ปฏิทิน แผน ปี' : it.key === 'community' ? 'กลุ่ม แดชบอร์ด ชุมชน' : it.key === 'network' ? 'สมาชิก คำขอเข้ากลุ่ม เข้าร่วมกลุ่ม ใบสมัคร เครือข่าย วิสาหกิจ ics อินทรีย์ ล็อต' : 'โปรไฟล์ บัญชี' })),
     { key: 'history', icon: '📋', label: 'ประวัติการบันทึกของฉัน', keywords: 'ย้อนหลัง ประวัติ แก้ไข ลบ รายการ', onPress: () => setPage('history') },
     { key: 'assistant', icon: '🤖', label: 'ผู้ช่วย AI', keywords: 'ถาม แชท ช่วย ai', onPress: () => setPage('assistant') },
     { key: 'moisture', icon: '💧', label: 'วัดความชื้นดิน', keywords: 'ความชื้น เซนเซอร์ น้ำ', onPress: () => { setPage('home'); setBottomTab('home'); openMore('moisture'); } },
@@ -558,7 +580,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
   const tileOf = (key, extra = {}) => ({ ...quickMenuItems.find((item) => item.key === key), ...extra });
   const homeTiles = [
     // เครือข่าย และ ราคา/ข่าว อยู่ในแถบเมนูด้านล่างแล้ว จึงไม่ซ้ำที่นี่ · สีเลื่อนทแยงให้แต่ละคอลัมน์ไม่ซ้ำกัน
-    tileOf('photo', { color: '#bff3d9' }),
+    tileOf('gapRisk', { color: gapRisk.shouldAlert ? '#fee2e2' : '#bff3d9' }),
     tileOf('plot', { color: '#f2d58f' }),
     tileOf('yield', { color: '#efb8a0' }),
     tileOf('annual', { color: '#efb8a0' }),
@@ -732,6 +754,32 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
             ))}
           </View>
 
+          {gapRisk.shouldAlert && (
+            <TouchableOpacity
+              style={[hm.videoBtn, { backgroundColor: '#fef2f2', borderColor: '#fca5a5', borderWidth: 1.5, marginBottom: 10 }]}
+              onPress={() => setPage('gapRisk')}
+              accessibilityLabel="แจ้งเตือนความเสี่ยง GAP สูง"
+            >
+              <View style={[hm.videoIcon, { backgroundColor: '#fee2e2' }]}><Text style={{ fontSize: 22 }}>🚨</Text></View>
+              <View style={{ flex: 1 }}>
+                <Text style={[hm.videoTitle, { color: '#991b1b' }]}>แจ้งเตือน: เสี่ยงไม่ผ่าน GAP ({gapRisk.score}/100)</Text>
+                <Text style={[hm.videoSub, { color: '#b91c1c' }]}>แตะเพื่อดูสาเหตุและแนวทางแก้ไขทันที</Text>
+              </View>
+              <Text style={[hm.videoArrow, { color: '#b91c1c' }]}>›</Text>
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity
+            style={[hm.videoBtn, { marginBottom: 10 }]}
+            onPress={() => setPage('withdrawals')}
+            accessibilityLabel="รายการเบิกสินค้า"
+          >
+            <View style={[hm.videoIcon, { backgroundColor: '#e8f5e9' }]}><Text style={{ fontSize: 22 }}>🧾</Text></View>
+            <View style={{ flex: 1 }}>
+              <Text style={hm.videoTitle}>รายการเบิกสินค้าของฉัน</Text>
+              <Text style={hm.videoSub}>ดูประวัติการเบิกและรูปใบเสร็จจากวิสาหกิจ</Text>
+            </View>
+            <Text style={hm.videoArrow}>›</Text>
+          </TouchableOpacity>
           <TouchableOpacity
             style={hm.videoBtn}
             onPress={() => openMore('videos')}
