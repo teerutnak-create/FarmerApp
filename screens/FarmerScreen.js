@@ -771,12 +771,12 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
           <TouchableOpacity
             style={[hm.videoBtn, { marginBottom: 10 }]}
             onPress={() => setPage('withdrawals')}
-            accessibilityLabel="รายการเบิกสินค้า"
+            accessibilityLabel="เบิกสินค้าจากวิสาหกิจ"
           >
             <View style={[hm.videoIcon, { backgroundColor: '#e8f5e9' }]}><Text style={{ fontSize: 22 }}>🧾</Text></View>
             <View style={{ flex: 1 }}>
-              <Text style={hm.videoTitle}>รายการเบิกสินค้าของฉัน</Text>
-              <Text style={hm.videoSub}>ดูประวัติการเบิกและรูปใบเสร็จจากวิสาหกิจ</Text>
+              <Text style={hm.videoTitle}>เบิกสินค้าจากวิสาหกิจ</Text>
+              <Text style={hm.videoSub}>ดูของในคลัง · ขอเบิก · สลิปและยอดค้างของฉัน</Text>
             </View>
             <Text style={hm.videoArrow}>›</Text>
           </TouchableOpacity>
