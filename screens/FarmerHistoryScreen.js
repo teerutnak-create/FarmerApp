@@ -4,7 +4,7 @@ import { ScrollView, View } from '../components/ui/Primitives';
 import { TouchableOpacity } from '../components/ui/Touch';
 import { Text, TextInput } from '../components/ui/Typography';
 import { notify } from '../utils/notify';
-import { describeActivities, describeInput, inputSourceLabel, logInputs, logReceiptNos, logReceiptPhotoCount } from '../lib/logDetails';
+import { describeActivities, describeInput, inputSourceLabel, logInputs, logReceiptNos } from '../lib/logDetails';
 
 const FILTERS = [
   { key: 'all', label: 'ทั้งหมด' },
@@ -71,12 +71,35 @@ const confirmDelete = (title, message, onConfirm) => {
   ]);
 };
 
+// รูปแนบทุกหมวดของบันทึกประจำวัน · ข้อมูลเก่าเก็บใน log.photos
+const dailyPhotos = (log) => {
+  const list = [log.input?.photoUris, log.selfMade?.photoUris, log.water?.photoUris, log.workerPhotoUris, log.additionalActivityPhotoUris, log.moisturePhotoUris].flatMap((uris) => uris || []);
+  return list.length ? list : (log.photos || []).map((photo) => photo.uri);
+};
+
 const DetailRow = ({ label, value }) => {
   if (value === undefined || value === null || value === '') return null;
   return (
     <View style={s.detailRow}>
       <Text style={s.detailLabel}>{label}</Text>
       <Text style={s.detailValue}>{String(value)}</Text>
+    </View>
+  );
+};
+
+const PhotoRow = ({ label, uris, onOpen }) => {
+  const list = uris.filter(Boolean);
+  if (!list.length) return null;
+  return (
+    <View>
+      <DetailRow label={label} value={`${list.length} รูป (แตะเพื่อขยาย)`} />
+      <View style={s.thumbs}>
+        {list.map((uri, i) => (
+          <TouchableOpacity key={i} onPress={() => onOpen(uri)} accessibilityLabel={`ขยาย${label} ${i + 1}`}>
+            <Image source={{ uri }} style={s.thumb} />
+          </TouchableOpacity>
+        ))}
+      </View>
     </View>
   );
 };
@@ -133,6 +156,8 @@ export default function FarmerHistoryScreen({ logs = [], onEdit, onUpdate, onDel
     notify('แก้ไขสำเร็จ! ✅', `อัปเดตแผนปลูกเป็น "${trimmed}" เดือน ${planMonth} แล้ว`);
   };
 
+  const [zoomUri, setZoomUri] = useState(null);
+
   const renderDetails = (log, kind) => {
     if (kind === 'daily') {
       return (
@@ -144,18 +169,18 @@ export default function FarmerHistoryScreen({ logs = [], onEdit, onUpdate, onDel
           <DetailRow label="ปุ๋ย/ปัจจัยที่ใช้" value={logInputs(log).length ? logInputs(log).map(describeInput).join('\n') : (log.input?.notDone ? 'ไม่ได้ทำ' : '')} />
           <DetailRow label="แหล่งที่มา/ผู้ขาย" value={!Array.isArray(log.inputs) && !log.input?.notDone ? inputSourceLabel(log.input?.source) : ''} />
           <DetailRow label="เลขที่ใบเสร็จ" value={logReceiptNos(log).join(', ')} />
-          <DetailRow label="รูปใบเสร็จ" value={logReceiptPhotoCount(log) ? `${logReceiptPhotoCount(log)} รูป` : ''} />
+          <PhotoRow label="รูปใบเสร็จ" onOpen={setZoomUri} uris={(log.inputs?.length ? log.inputs : [log.input]).flatMap((inp) => (inp?.notDone ? [] : inp?.receiptPhotos || []))} />
           <DetailRow label="การคลุกยาเมล็ดพันธุ์" value={log.input?.seedTreatment} />
           <DetailRow label="สถานะ GMO" value={log.input?.gmoStatus} />
           <DetailRow label="น้ำหมัก/สารทำเอง" value={log.selfMade?.notDone ? 'ไม่ได้ทำ' : log.selfMade?.formula} />
           <DetailRow label="วัตถุดิบ/สัดส่วน" value={!log.selfMade?.notDone ? log.selfMade?.ratio : ''} />
           <DetailRow label="ใบเบิกวัตถุดิบ" value={!log.selfMade?.notDone ? log.selfMade?.receiptNo : ''} />
-          <DetailRow label="ใบเสร็จวัตถุดิบ" value={!log.selfMade?.notDone && log.selfMade?.receiptPhotos?.length ? `${log.selfMade.receiptPhotos.length} รูป` : ''} />
+          <PhotoRow label="ใบเสร็จวัตถุดิบ" onOpen={setZoomUri} uris={log.selfMade?.notDone ? [] : log.selfMade?.receiptPhotos || []} />
           <DetailRow label="การจัดการน้ำ" value={log.water?.notDone ? 'ไม่ได้ทำ' : [log.water?.source, log.water?.level].filter(Boolean).join(' · ')} />
           <DetailRow label="ผู้ปฏิบัติงาน" value={log.workerNotDone ? 'ไม่ได้ทำ' : log.worker} />
           <DetailRow label="เครื่องจักร" value={!log.workerNotDone ? log.machinery : ''} />
           <DetailRow label="ล้างก่อนใช้" value={!log.workerNotDone && log.cleanedBeforeUse ? 'ใช่' : ''} />
-          <DetailRow label="รูปแนบประจำวัน" value={[log.input?.photoUris, log.selfMade?.photoUris, log.water?.photoUris, log.workerPhotoUris, log.additionalActivityPhotoUris, log.moisturePhotoUris].flatMap((list) => list || []).length ? `${[log.input?.photoUris, log.selfMade?.photoUris, log.water?.photoUris, log.workerPhotoUris, log.additionalActivityPhotoUris, log.moisturePhotoUris].flatMap((list) => list || []).length} รูป` : (log.photos?.length ? `${log.photos.length} รูป` : '')} />
+          <PhotoRow label="รูปแนบประจำวัน" onOpen={setZoomUri} uris={dailyPhotos(log)} />
           <DetailRow label="กิจกรรมเพิ่มเติม" value={log.additionalActivity} />
           <DetailRow label="ความชื้นที่ระบุ" value={log.moisture !== undefined ? `${log.moisture}%` : ''} />
         </>
@@ -168,7 +193,7 @@ export default function FarmerHistoryScreen({ logs = [], onEdit, onUpdate, onDel
           <DetailRow label="ประเภทความเสี่ยง" value={log.riskType} />
           <DetailRow label="ระดับความเสี่ยง" value={log.level} />
           <DetailRow label="แนวทางจัดการ" value={log.actionPlan} />
-          {log.photoUri ? <Image source={{ uri: log.photoUri }} style={s.preview} /> : null}
+          {log.photoUri ? <TouchableOpacity onPress={() => setZoomUri(log.photoUri)} accessibilityLabel="ขยายรูป"><Image source={{ uri: log.photoUri }} style={s.preview} /></TouchableOpacity> : null}
         </>
       );
     }
@@ -179,7 +204,7 @@ export default function FarmerHistoryScreen({ logs = [], onEdit, onUpdate, onDel
           <DetailRow label="แปลงนา" value={log.plot} />
           <DetailRow label="ข้อความเสียง/เพิ่มเติม" value={log.voiceText} />
           <DetailRow label="พิกัด GPS" value={Number.isFinite(log.lat) && Number.isFinite(log.lng) ? `${log.lat.toFixed(5)}, ${log.lng.toFixed(5)}` : 'ไม่มีพิกัด'} />
-          {log.photoUri ? <Image source={{ uri: log.photoUri }} style={s.preview} /> : null}
+          {log.photoUri ? <TouchableOpacity onPress={() => setZoomUri(log.photoUri)} accessibilityLabel="ขยายรูป"><Image source={{ uri: log.photoUri }} style={s.preview} /></TouchableOpacity> : null}
         </>
       );
     }
@@ -289,6 +314,13 @@ export default function FarmerHistoryScreen({ logs = [], onEdit, onUpdate, onDel
         )}
       </ScrollView>
 
+      <Modal visible={Boolean(zoomUri)} animationType="fade" transparent onRequestClose={() => setZoomUri(null)}>
+        <TouchableOpacity style={s.zoomOverlay} onPress={() => setZoomUri(null)} activeOpacity={1} accessibilityLabel="ปิดรูป">
+          {zoomUri ? <Image source={{ uri: zoomUri }} style={s.zoomImg} resizeMode="contain" /> : null}
+          <Text style={s.zoomClose}>✕ แตะเพื่อปิด</Text>
+        </TouchableOpacity>
+      </Modal>
+
       <Modal visible={Boolean(editingMoistureLog)} animationType="fade" transparent onRequestClose={() => setEditingMoistureLog(null)}>
         <View style={s.modalOverlay}>
           <View style={s.modalCard}>
@@ -319,6 +351,11 @@ export default function FarmerHistoryScreen({ logs = [], onEdit, onUpdate, onDel
 }
 
 const s = StyleSheet.create({
+  thumbs: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 6 },
+  thumb: { width: 72, height: 72, borderRadius: 10, backgroundColor: '#f3f4f6' },
+  zoomOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.9)', alignItems: 'center', justifyContent: 'center', padding: 16 },
+  zoomImg: { width: '100%', height: '85%' },
+  zoomClose: { color: '#ffffff', fontSize: 16, marginTop: 12 },
   container: { flex: 1, backgroundColor: '#f5f8f4' },
   filterBar: { flexGrow: 0, backgroundColor: '#f5f8f4' },
   filterContent: { paddingHorizontal: 16, paddingVertical: 10, gap: 8 },
