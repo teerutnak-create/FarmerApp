@@ -4,6 +4,7 @@ import { ScrollView, View } from '../components/ui/Primitives';
 import { TouchableOpacity } from '../components/ui/Touch';
 import { Text, TextInput } from '../components/ui/Typography';
 import { notify } from '../utils/notify';
+import { describeActivities, describeInput, inputSourceLabel, logInputs, logReceiptNos, logReceiptPhotoCount } from '../lib/logDetails';
 
 const FILTERS = [
   { key: 'all', label: 'ทั้งหมด' },
@@ -139,15 +140,16 @@ export default function FarmerHistoryScreen({ logs = [], onEdit, onUpdate, onDel
           <DetailRow label="วันที่ทำกิจกรรม" value={log.date} />
           <DetailRow label="แปลงนา" value={log.plot} />
           <DetailRow label="กิจกรรมหลัก" value={log.activity} />
-          <DetailRow label="รายละเอียด" value={log.activityNote} />
-          <DetailRow label="ปุ๋ย/ปัจจัยที่ใช้" value={log.input?.notDone ? 'ไม่ได้ทำ' : [log.input?.type, log.input?.quantity].filter(Boolean).join(' ')} />
-          <DetailRow label="แหล่งที่มา/ผู้ขาย" value={!log.input?.notDone ? log.input?.source : ''} />
-          <DetailRow label="เลขที่ใบเสร็จ" value={!log.input?.notDone ? log.input?.receiptNo : ''} />
-          <DetailRow label="รูปใบเสร็จ" value={!log.input?.notDone && log.input?.receiptPhotos?.length ? `${log.input.receiptPhotos.length} รูป` : ''} />
+          <DetailRow label="รายละเอียด" value={describeActivities(log)} />
+          <DetailRow label="ปุ๋ย/ปัจจัยที่ใช้" value={logInputs(log).length ? logInputs(log).map(describeInput).join('\n') : (log.input?.notDone ? 'ไม่ได้ทำ' : '')} />
+          <DetailRow label="แหล่งที่มา/ผู้ขาย" value={!Array.isArray(log.inputs) && !log.input?.notDone ? inputSourceLabel(log.input?.source) : ''} />
+          <DetailRow label="เลขที่ใบเสร็จ" value={logReceiptNos(log).join(', ')} />
+          <DetailRow label="รูปใบเสร็จ" value={logReceiptPhotoCount(log) ? `${logReceiptPhotoCount(log)} รูป` : ''} />
           <DetailRow label="การคลุกยาเมล็ดพันธุ์" value={log.input?.seedTreatment} />
           <DetailRow label="สถานะ GMO" value={log.input?.gmoStatus} />
           <DetailRow label="น้ำหมัก/สารทำเอง" value={log.selfMade?.notDone ? 'ไม่ได้ทำ' : log.selfMade?.formula} />
           <DetailRow label="วัตถุดิบ/สัดส่วน" value={!log.selfMade?.notDone ? log.selfMade?.ratio : ''} />
+          <DetailRow label="ใบเบิกวัตถุดิบ" value={!log.selfMade?.notDone ? log.selfMade?.receiptNo : ''} />
           <DetailRow label="ใบเสร็จวัตถุดิบ" value={!log.selfMade?.notDone && log.selfMade?.receiptPhotos?.length ? `${log.selfMade.receiptPhotos.length} รูป` : ''} />
           <DetailRow label="การจัดการน้ำ" value={log.water?.notDone ? 'ไม่ได้ทำ' : [log.water?.source, log.water?.level].filter(Boolean).join(' · ')} />
           <DetailRow label="ผู้ปฏิบัติงาน" value={log.workerNotDone ? 'ไม่ได้ทำ' : log.worker} />

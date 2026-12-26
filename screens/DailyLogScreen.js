@@ -16,6 +16,7 @@ import { hasSelectionOrVoice } from '../utils/hasSelectionOrVoice';
 import { themeStyle, useBrandRole, useThemeMode } from '../components/ui/theme';
 import { pickPhoto } from '../lib/pickPhoto';
 import { addExternalReceipt, voidExternalReceipt } from '../services/receiptService';
+import { describeInput } from '../lib/logDetails';
 
 const LAST_WATER_LEVEL_KEY = 'daily_log_last_water_level_v1';
 const INPUT_SOURCES = ['ทำเอง', 'ธนาคารปุ๋ยหมัก', 'กลุ่ม/สหกรณ์', 'ซื้อ'];
@@ -515,7 +516,7 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
     if (
       !waterNotDone &&
       (!hasSelectionOrVoice(waterSource, waterNote) ||
-        !hasSelectionOrVoice(waterLevel, waterNote))
+        (waterSource === 'บ่อน้ำประจำแปลง' && !hasSelectionOrVoice(waterLevel, waterNote)))
     ) {
       missingFields.push('การจัดการน้ำ');
     }
@@ -603,6 +604,23 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
       category: 'ACTIVITY',
       timestamp: new Date().toISOString(),
     };
+
+    // บันทึกที่มาจากแชท: เก็บรายการกิจกรรม/ปัจจัยหลายรายการไว้ · รายการปัจจัยแรกใช้ค่าที่แก้ในฟอร์ม
+    if (Array.isArray(initialData?.activities) || Array.isArray(initialData?.inputs)) {
+      const chatInputs = Array.isArray(initialData.inputs) ? initialData.inputs : [];
+      const firstEdited = inputNotDone ? null : {
+        ...(chatInputs[0] || {}),
+        ...logData.input,
+        amount: chatInputs[0] && logData.input.quantity === initialData.input?.quantity ? chatInputs[0].amount : null,
+        unit: chatInputs[0] && logData.input.quantity === initialData.input?.quantity ? chatInputs[0].unit : '',
+      };
+      logData.activities = (initialData.activities || []).filter((act) => selectedActivity.split(', ').includes(act.name));
+      logData.inputs = [firstEdited, ...chatInputs.slice(1)].filter(Boolean);
+      logData.recordedVia = initialData.recordedVia || 'chat';
+      if (initialData.input?.withdrawalReceiptId && logData.input.receiptNo === initialData.input.receiptNo) {
+        logData.input.withdrawalReceiptId = initialData.input.withdrawalReceiptId;
+      }
+    }
 
     // จำระดับน้ำล่าสุดไว้ใช้ครั้งถัดไป
     if (!waterNotDone && waterLevel) {
@@ -809,6 +827,14 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
           >
             📦 2. ปุ๋ยและปัจจัยที่ใช้
           </ReadAloudLabel>
+          {Array.isArray(initialData?.inputs) && initialData.inputs.length > 1 ? (
+            <View style={styles.chatExtraBox}>
+              <Text style={styles.chatExtraTitle}>รายการจากแชท (ช่องด้านล่างแก้ได้เฉพาะรายการแรก)</Text>
+              {initialData.inputs.map((inp, idx) => (
+                <Text key={`chat-input-${idx}`} style={styles.chatExtraLine}>{idx + 1}. {describeInput(inp)}{inp.receiptNo ? ` · ใบเสร็จ ${inp.receiptNo}` : ''}</Text>
+              ))}
+            </View>
+          ) : null}
           <TouchableOpacity
             style={[
               styles.bigChip,
@@ -1377,6 +1403,9 @@ const styles = StyleSheet.create({
   cardOfficer: { borderColor: '#dbeafa', boxShadow: '0 6px 18px rgba(30, 80, 140, 0.10)' },
   headerTextBox: { flex: 1 },
   sectionTitle: { fontSize: 16, fontWeight: 'bold', color: '#1d2a22' },
+  chatExtraBox: { backgroundColor: '#f1f8f4', borderRadius: 10, padding: 10, marginBottom: 10, borderWidth: 1, borderColor: '#d2e6da' },
+  chatExtraTitle: { fontSize: 13, fontWeight: 'bold', color: '#2e5d45', marginBottom: 4 },
+  chatExtraLine: { fontSize: 14, color: '#1d2a22', marginTop: 2 },
   sectionTitleRow: { marginBottom: 10 },
   label: { fontSize: 14, fontWeight: 'bold', color: '#374151' },
   labelRow: { marginTop: 10, marginBottom: 6 },

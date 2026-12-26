@@ -7,6 +7,7 @@ import FarmerHistoryScreen, { getLogKind } from './FarmerHistoryScreen';
 import { findFarmer } from '../services/farmerNetworkService';
 import { MEMBER_STATUS } from '../data/icsRules';
 import ReceiptsView from '../components/receipts/ReceiptsView';
+import { describeInput, logInputs } from '../lib/logDetails';
 
 const THREE_YEARS_MS = 3 * 365.25 * 24 * 60 * 60 * 1000;
 
@@ -71,6 +72,8 @@ const extractPhotoEntries = (logs = [], evidenceMap = {}) => {
       [log.workerPhotoUris, log.workerPhotoUri, 'ผู้ปฏิบัติงาน/เครื่องจักร'],
       [log.additionalActivityPhotoUris, log.additionalActivityPhotoUri, 'กิจกรรมเพิ่มเติม'],
       [log.moisturePhotoUris, log.moisturePhotoUri, 'วัดความชื้น'],
+      // บันทึกจากแชท: ปัจจัยรายการที่ 2 เป็นต้นไป (รายการแรกอยู่ใน input แล้ว)
+      ...(Array.isArray(log.inputs) ? log.inputs.slice(1).map((inp) => [inp.receiptPhotos, null, inp.receiptNo ? `ใบเสร็จ/ปัจจัย (${inp.receiptNo})` : `ใบเสร็จ${inp.type || 'ปุ๋ย/ปัจจัย'}`]) : []),
     ];
 
     for (const [list, single, label] of groups) {
@@ -100,17 +103,18 @@ const extractPhotoEntries = (logs = [], evidenceMap = {}) => {
 const extractReceipts = (logs = []) => {
   const receipts = [];
   for (const log of logs) {
-    if (log.input?.receiptNo) {
+    logInputs(log).forEach((inp, idx) => {
+      if (!inp.receiptNo) return;
       receipts.push({
-        id: `${log.id}-input`,
-        kind: 'ใบเสร็จซื้อปัจจัยการผลิต',
-        receiptNo: log.input.receiptNo,
-        detail: [log.input.type, log.input.quantity, log.input.source].filter(Boolean).join(' · '),
+        id: `${log.id}-input${idx ? `-${idx}` : ''}`,
+        kind: inp.source === 'กลุ่ม/สหกรณ์' ? 'ใบเสร็จการเบิกปัจจัยการผลิต' : 'ใบเสร็จซื้อปัจจัยการผลิต',
+        receiptNo: inp.receiptNo,
+        detail: describeInput(inp),
         plot: log.plot || '',
         time: log.time,
-        photoUri: log.input.photoUri || log.input.photoUris?.[0] || null,
+        photoUri: inp.photoUri || inp.photoUris?.[0] || inp.receiptPhotos?.[0] || null,
       });
-    }
+    });
     if (log.sale?.receiptNo) {
       receipts.push({
         id: `${log.id}-sale`,

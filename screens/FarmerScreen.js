@@ -18,6 +18,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fetchLiveMoistureStatus } from '../utils/notify';
 import { s } from '../styles';
 import DailyLogScreen from './DailyLogScreen';
+import DailyLogChatScreen from './DailyLogChatScreen';
 import PhotoScreen from './PhotoScreen';
 import GapRiskScreen from './GapRiskScreen';
 import SupplyWithdrawalScreen from './SupplyWithdrawalScreen';
@@ -133,6 +134,7 @@ const FARMER_TAB_TITLES = {
 export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpdateLog, onDeleteLog, onLogout, onRefresh }) {
   const myLogs = (logs || []).filter((log) => !log.farmerId || log.farmerId === user?.id);
   const [editingLog, setEditingLog] = useState(null);
+  const [logFormMode, setLogFormMode] = useState(false); // บันทึกใหม่: แชทเป็นค่าเริ่มต้น กดเปลี่ยนเป็นฟอร์มได้
   // ที่ตั้งแปลงและสถานะของเกษตรกรคนนี้ (ไม่ผูกกับ ต.ผักไหม — ขึ้นกับแปลงของแต่ละคน)
   const [recordMode, setRecordMode] = useState('daily');
   const [bottomTab, setBottomTab] = useState('home');
@@ -277,6 +279,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
   // 🟢 ฟังก์ชันย้อนกลับไปหน้าหลัก (บริการประจำวัน) สำหรับทุกปุ่ม
   const goHomeDaily = () => {
     setEditingLog(null);
+    setLogFormMode(false);
     setMoreFocus(null);
     setPage('home');
     setShowMore(false);
@@ -286,6 +289,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
   };
 
   const closeSubForm = () => {
+    setLogFormMode(false);
     if (editingLog) {
       setEditingLog(null);
       setPage('history');
@@ -351,6 +355,18 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
         onEdit={handleEditHistoryLog}
         onUpdate={onUpdateLog}
         onDelete={onDeleteLog}
+      />
+    );
+  }
+  if (page === 'form' && !editingLog && !logFormMode) {
+    return renderSubPageWithBack(
+      '💬 บันทึกกิจกรรมวันนี้',
+      <DailyLogChatScreen
+        user={user}
+        supplyMember={supplyMember}
+        onSave={handleSaveSubForm}
+        onClose={closeSubForm}
+        onUseForm={() => setLogFormMode(true)}
       />
     );
   }
