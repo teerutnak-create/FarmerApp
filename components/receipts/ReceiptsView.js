@@ -90,7 +90,8 @@ function ExternalReceipt({ row }) {
   );
 }
 
-export default function ReceiptsView({ actor, farmerId, farmerName = '', groupName = '', accent = '#1b5e20', soft = '#e8f5e9' }) {
+// includeWithdrawals = false: ซ่อนทุกอย่างที่เกี่ยวกับระบบเบิก (เกษตรกรที่ยังไม่เป็นสมาชิก)
+export default function ReceiptsView({ actor, farmerId, farmerName = '', groupName = '', accent = '#1b5e20', soft = '#e8f5e9', includeWithdrawals = true }) {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -100,17 +101,18 @@ export default function ReceiptsView({ actor, farmerId, farmerName = '', groupNa
   useEffect(() => {
     let active = true;
     listReceipts({ actor, farmerId })
-      .then((list) => { if (active) { setRows(list); setError(''); } })
+      .then((list) => { if (active) { setRows(includeWithdrawals ? list : list.filter((r) => r.kind !== 'withdrawal')); setError(''); } })
       .catch((e) => { if (active) setError(e?.message || 'โหลดใบเสร็จไม่สำเร็จ'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [actor, farmerId]);
+  }, [actor, farmerId, includeWithdrawals]);
 
   const shown = filter === 'all' ? rows : rows.filter((r) => r.kind === filter);
   const count = (key) => (key === 'all' ? rows.length : rows.filter((r) => r.kind === key).length);
 
   return (
     <View style={{ flex: 1 }}>
+      {includeWithdrawals && (
       <View style={st.filters}>
         {FILTERS.map((f) => (
           <TouchableOpacity
@@ -123,6 +125,7 @@ export default function ReceiptsView({ actor, farmerId, farmerName = '', groupNa
           </TouchableOpacity>
         ))}
       </View>
+      )}
       <Text style={st.hint}>เรียงจากล่าสุด · ใบเสร็จที่ยกเลิกยังเก็บไว้ให้ตรวจสอบย้อนหลัง</Text>
 
       {loading ? (
@@ -133,7 +136,11 @@ export default function ReceiptsView({ actor, farmerId, farmerName = '', groupNa
         <View style={st.empty}>
           <Text style={{ fontSize: 34 }}>🧾</Text>
           <Text style={st.emptyTitle}>ยังไม่มีใบเสร็จ</Text>
-          <Text style={st.emptySub}>ใบเสร็จการเบิกจะขึ้นเองเมื่อได้รับของ · รูปใบเสร็จที่ซื้อจากข้างนอกแนบได้ในหน้าบันทึกประจำวัน</Text>
+          <Text style={st.emptySub}>
+            {includeWithdrawals
+              ? 'ใบเสร็จการเบิกจะขึ้นเองเมื่อได้รับของ · รูปใบเสร็จที่ซื้อจากข้างนอกแนบได้ในหน้าบันทึกประจำวัน'
+              : 'แนบรูปใบเสร็จของที่ซื้อจากข้างนอกได้ในหน้าบันทึกประจำวัน'}
+          </Text>
         </View>
       ) : (
         <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>

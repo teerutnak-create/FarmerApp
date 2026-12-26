@@ -371,7 +371,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
     return renderSubPageWithBack(
       '🧾 ใบเสร็จของฉัน',
       <View style={{ flex: 1, padding: 16 }}>
-        <ReceiptsView actor={user} farmerId={user?.id} farmerName={user?.name} groupName={user?.groupName || user?.group_name} />
+        <ReceiptsView actor={user} farmerId={user?.id} farmerName={user?.name} groupName={user?.groupName || user?.group_name} includeWithdrawals={supplyMember} />
       </View>
     );
   }
@@ -578,7 +578,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
   const searchItems = [
     ...quickMenuItems.map((it) => ({ ...it, keywords: it.key === 'form' ? 'บันทึก กิจกรรม รายวัน ปุ๋ย น้ำ' : it.key === 'plot' ? 'แปลง ที่ดิน ไร่ แผนที่' : it.key === 'yield' ? 'ผลผลิต เก็บเกี่ยว ข้าว' : it.key === 'gapRisk' ? 'gap ความเสี่ยง มาตรฐาน แจ้งเตือน วิเคราะห์ แก้ไข' : it.key === 'news' ? 'ราคา ข่าว ตลาด อากาศ' : it.key === 'annual' ? 'ปฏิทิน แผน ปี' : it.key === 'community' ? 'กลุ่ม แดชบอร์ด ชุมชน' : it.key === 'network' ? 'สมาชิก คำขอเข้ากลุ่ม เข้าร่วมกลุ่ม ใบสมัคร เครือข่าย วิสาหกิจ ics อินทรีย์ ล็อต' : 'โปรไฟล์ บัญชี' })),
     { key: 'history', icon: '📋', label: 'ประวัติการบันทึกของฉัน', keywords: 'ย้อนหลัง ประวัติ แก้ไข ลบ รายการ', onPress: () => setPage('history') },
-    { key: 'receipts', icon: '🧾', label: 'ใบเสร็จของฉัน', keywords: 'ใบเสร็จ สลิป เบิก ซื้อ หลักฐาน', onPress: () => setPage('receipts') },
+    { key: 'receipts', icon: '🧾', label: 'ใบเสร็จของฉัน', keywords: supplyMember ? 'ใบเสร็จ สลิป เบิก ซื้อ หลักฐาน' : 'ใบเสร็จ ซื้อ หลักฐาน', onPress: () => setPage('receipts') },
     { key: 'assistant', icon: '🤖', label: 'ผู้ช่วย AI', keywords: 'ถาม แชท ช่วย ai', onPress: () => setPage('assistant') },
     { key: 'moisture', icon: '💧', label: 'วัดความชื้นดิน', keywords: 'ความชื้น เซนเซอร์ น้ำ', onPress: () => { setPage('home'); setBottomTab('home'); openMore('moisture'); } },
     { key: 'tab-chat', icon: '💬', label: 'แชท/ปรึกษา (ผู้ช่วย AI)', keywords: 'คุย เจ้าหน้าที่ ai ถาม', onPress: () => { setPage('home'); setBottomTab('chat'); } },
@@ -812,7 +812,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
             <View style={[hm.videoIcon, { backgroundColor: '#fff7e6' }]}><Text style={{ fontSize: 22 }}>🧾</Text></View>
             <View style={{ flex: 1 }}>
               <Text style={hm.videoTitle}>ใบเสร็จของฉัน</Text>
-              <Text style={hm.videoSub}>ใบเสร็จการเบิก · รูปใบเสร็จที่ซื้อจากข้างนอก</Text>
+              <Text style={hm.videoSub}>{supplyMember ? 'ใบเสร็จการเบิก · รูปใบเสร็จที่ซื้อจากข้างนอก' : 'รูปใบเสร็จของที่ซื้อจากข้างนอก'}</Text>
             </View>
             <Text style={hm.videoArrow}>›</Text>
           </TouchableOpacity>
