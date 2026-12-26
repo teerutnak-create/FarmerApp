@@ -4,6 +4,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../supabase';
 import { USERS } from '../data/users';
+import { loadNetworkState } from './farmerNetworkService';
+import { listActiveMembers } from './groupMemberService';
 
 export const isDemoSupplyUser = (user) => !user?.id || Boolean(user.isDemo || user.isLocal);
 
@@ -131,6 +133,12 @@ const demoFind = (db, id) => {
   return row;
 };
 
+const NOT_MEMBER = 'เฉพาะสมาชิกวิสาหกิจเท่านั้นที่เบิกสินค้าได้';
+const demoRequireMember = async (farmerId) => {
+  const state = await loadNetworkState();
+  if (!(state?.memberIds || []).includes(farmerId)) throw new Error(NOT_MEMBER);
+};
+
 const demoCreateRequest = (db, { farmerId, farmerName, createdBy, source, items, pickupDate, note }) => {
   if (!Array.isArray(items) || items.length === 0) throw new Error('กรุณาเลือกสินค้าอย่างน้อย 1 รายการ');
   if (new Set(items.map((i) => i.catalog_id)).size !== items.length) throw new Error('มีสินค้าซ้ำกันในคำขอ');
@@ -162,14 +170,16 @@ const requireOfficer = (user) => {
 
 const demoActions = {
   submit: (user, { items, pickupDate, note }) =>
-    withDemo((db) => {
+    withDemo(async (db) => {
       if (user?.role === 'officer') throw new Error('เฉพาะเกษตรกรที่ส่งคำขอเบิกได้');
+      await demoRequireMember(user.id);
       return demoCreateRequest(db, { farmerId: user.id, farmerName: user.name, createdBy: user.id, source: 'farmer_request', items, pickupDate, note });
     }),
   walkin: (user, { farmerId, farmerName, items, note }) =>
-    withDemo((db) => {
+    withDemo(async (db) => {
       requireOfficer(user);
       if (!farmerId) throw new Error('กรุณาเลือกเกษตรกร');
+      await demoRequireMember(farmerId);
       return demoCreateRequest(db, { farmerId, farmerName, createdBy: user.id, source: 'officer_walkin', items, pickupDate: null, note });
     }),
   cancel: (user, id) =>
@@ -179,12 +189,13 @@ const demoActions = {
       Object.assign(row, { status: 'cancelled', updated_at: nowIso() });
     }),
   approve: (user, { id, password, items = [], officerNote = '' }) =>
-    withDemo((db) => {
+    withDemo(async (db) => {
       requireOfficer(user);
       const demo = USERS.find((u) => u.id === user.id || (user.login && u.login === user.login));
       if (!demo || String(password || '') !== String(demo.pin)) throw new Error('รหัสผ่านไม่ถูกต้อง');
       const row = demoFind(db, id);
       if (row.status !== 'requested') throw new Error('คำขอนี้ไม่ได้อยู่ในสถานะรอตรวจ');
+      await demoRequireMember(row.farmer_id);
       let total = 0;
       let any = false;
       const plan = row.items.map((line) => {
@@ -338,7 +349,9 @@ export async function loadSupplyData({ user, role }) {
       .map(normalizeRow)
       .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
     const ledger = db.ledger.filter((l) => isOfficer || l.farmer_id === user?.id);
+    const members = await listActiveMembers(user, await loadNetworkState());
     return {
+      members,
       withdrawals,
       catalog: db.catalog.filter((c) => c.active || isOfficer).map(normalizeCatalog),
       ledger: ledger.map((l) => ({ ...l, amount: Number(l.amount) })),
@@ -355,11 +368,12 @@ export async function loadSupplyData({ user, role }) {
   if (!isOfficer) lq = lq.eq('farmer_id', user.id);
   const cq = supabase.from('supply_catalog').select('*').order('category').order('name');
 
-  const [w, c, l] = await Promise.all([wq, cq, lq]);
+  const [w, c, l, members] = await Promise.all([wq, cq, lq, listActiveMembers(user)]);
   throwIf(w.error);
   throwIf(c.error);
   throwIf(l.error);
   return {
+    members,
     withdrawals: (w.data || []).map(normalizeRow),
     catalog: (c.data || []).filter((x) => x.active || isOfficer).map(normalizeCatalog),
     ledger: (l.data || []).map((x) => ({ ...x, amount: Number(x.amount) })),

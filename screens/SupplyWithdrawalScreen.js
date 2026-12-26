@@ -6,6 +6,7 @@ import { ActivityIndicator, ScrollView, View } from '../components/ui/Primitives
 import { TouchableOpacity } from '../components/ui/Touch';
 import { Text, TextInput } from '../components/ui/Typography';
 import { notify } from '../utils/notify';
+import { syncMemberAdd, syncMemberRemove } from '../services/groupMemberService';
 import {
   approveSupplyWithdrawal,
   cancelSupplyRequest,
@@ -29,6 +30,7 @@ import {
   CatalogItemModal,
   CreditAdminView,
   HandOverModal,
+  MembersAdminView,
   ReviewModal,
   StockAdminView,
   WalkinModal,
@@ -45,7 +47,7 @@ const confirmAction = (title, message, onConfirm) => {
   ]);
 };
 
-const EMPTY = { withdrawals: [], catalog: [], ledger: [], isDemo: false };
+const EMPTY = { withdrawals: [], catalog: [], ledger: [], members: [], isDemo: false };
 
 export default function SupplyWithdrawalScreen({ user, role = 'farmer', farmers = [], onClose }) {
   const isOfficer = role === 'officer';
@@ -131,8 +133,11 @@ export default function SupplyWithdrawalScreen({ user, role = 'farmer', farmers 
     }
   };
 
+  const memberIds = useMemo(() => new Set((data.members || []).map((m) => m.farmer_id)), [data.members]);
+  const isMemberId = (id) => memberIds.has(id);
+  const amMember = isMemberId(user?.id);
   const rows = data.withdrawals;
-  const inbox = rows.filter((r) => r.status === 'requested');
+  const inbox = rows.filter((r) => r.status === 'requested' && isMemberId(r.farmer_id));
   const pickupRows = rows.filter((r) => r.status === 'approved' || r.status === 'handed_over');
   const overdueCount = rows.filter((r) => isOverdue(r)).length;
   const activeMine = rows.filter((r) => ['requested', 'approved', 'handed_over'].includes(r.status)).length;
@@ -145,6 +150,7 @@ export default function SupplyWithdrawalScreen({ user, role = 'farmer', farmers 
         { key: 'all', label: 'ทั้งหมด' },
         { key: 'stock', label: 'คลัง' },
         { key: 'credit', label: 'ยอดค้าง' },
+        { key: 'members', label: 'สมาชิก' },
       ]
     : [
         { key: 'stock', label: 'คลังวิสาหกิจ' },
@@ -282,6 +288,28 @@ export default function SupplyWithdrawalScreen({ user, role = 'farmer', farmers 
       onSubmit: (amount) => act(() => recordMemberCredit(user, { farmerId, amount, kind, note: CREDIT_PROMPT[kind].title }), 'บันทึกยอดแล้ว'),
     });
 
+  const handleAddMember = (farmer) =>
+    setPrompt({
+      id: `member-add-${farmer.id}`,
+      title: `เพิ่มคุณ${farmer.name} เป็นสมาชิก`,
+      message: 'ใส่รหัสสมาชิก (ถ้ามี) เช่น 01-05 · เว้นว่างได้',
+      placeholder: 'รหัสสมาชิก',
+      confirmLabel: 'เพิ่มเป็นสมาชิก',
+      color: accent,
+      onSubmit: (code) => act(() => syncMemberAdd(user, farmer.id, { memberCode: code.trim() || null }), 'เพิ่มสมาชิกแล้ว ✅'),
+    });
+
+  const handleRemoveMember = (farmer) =>
+    setPrompt({
+      id: `member-remove-${farmer.id}`,
+      title: `นำคุณ${farmer.name} ออกจากสมาชิก`,
+      message: 'นำออกแล้วจะขอเบิกสินค้าไม่ได้ ยอดค้างเดิมยังอยู่ (เก็บประวัติไว้ ไม่ลบ)',
+      placeholder: 'เหตุผล',
+      confirmLabel: 'นำออก',
+      color: '#b91c1c',
+      onSubmit: (reason) => act(() => syncMemberRemove(user, farmer.id, reason), 'นำออกจากสมาชิกแล้ว'),
+    });
+
   // ───── เนื้อหาตามแท็บ ─────
   const renderOfficerRows = (list, emptyTitle, emptySub) =>
     list.length === 0 ? (
@@ -365,8 +393,29 @@ export default function SupplyWithdrawalScreen({ user, role = 'farmer', farmers 
     if (tab === 'stock') {
       return <StockAdminView catalog={data.catalog} accent={accent} onReceive={handleReceive} onEditItem={(item) => setItemEdit(item)} />;
     }
+    if (tab === 'members') {
+      return (
+        <MembersAdminView
+          farmers={farmers}
+          members={data.members || []}
+          accent={accent}
+          isDemo={data.isDemo}
+          onAdd={handleAddMember}
+          onRemove={handleRemoveMember}
+        />
+      );
+    }
     return <CreditAdminView ledger={data.ledger} farmerName={(id) => nameOf(id)} accent={accent} onRecord={handleRecordCredit} />;
   };
+
+  // เกษตรกรที่ไม่ใช่สมาชิก: ไม่แสดงอะไรของระบบเบิกเลย และปิดหน้านี้ทันที
+  const blocked = !isOfficer && !loading && !amMember;
+  useEffect(() => {
+    if (blocked && onClose) onClose();
+  }, [blocked, onClose]);
+  if (!isOfficer && (loading || !amMember)) {
+    return <View style={[st.container, { backgroundColor: bg }]} />;
+  }
 
   return (
     <View style={[st.container, { backgroundColor: bg }]}>
@@ -425,6 +474,7 @@ export default function SupplyWithdrawalScreen({ user, role = 'farmer', farmers 
           catalog={data.catalog}
           accent={accent}
           isDemo={data.isDemo}
+          isMember={isMemberId(reviewRow.farmer_id)}
           onClose={() => setReviewRow(null)}
           onApprove={handleApprove}
           onReject={handleReject}
@@ -441,7 +491,7 @@ export default function SupplyWithdrawalScreen({ user, role = 'farmer', farmers 
         />
       )}
       {walkinOpen && (
-        <WalkinModal farmers={farmers} catalog={data.catalog} accent={accent} onClose={() => setWalkinOpen(false)} onCreate={handleWalkin} />
+        <WalkinModal farmers={farmers.filter((f) => isMemberId(f.id))} catalog={data.catalog} accent={accent} onClose={() => setWalkinOpen(false)} onCreate={handleWalkin} />
       )}
       {itemEdit !== undefined && (
         <CatalogItemModal key={itemEdit?.id || 'new'} item={itemEdit} accent={accent} onClose={() => setItemEdit(undefined)} onSave={handleSaveItem} />

@@ -33,7 +33,7 @@ function ModalShell({ title, sub, onClose, children, footer }) {
 }
 
 // ตรวจคำขอ: ปรับจำนวน/ราคา → กรอกรหัสผ่านบัญชีตัวเอง → อนุมัติ หรือ ไม่อนุมัติพร้อมเหตุผล
-export function ReviewModal({ row, farmerName, catalog, accent, isDemo, onClose, onApprove, onReject }) {
+export function ReviewModal({ row, farmerName, catalog, accent, isDemo, isMember = true, onClose, onApprove, onReject }) {
   const [lines, setLines] = useState(() =>
     (row.items || []).map((l) => ({ id: l.id, qty: String(l.requested_qty), price: String(l.unit_price ?? 0) }))
   );
@@ -78,7 +78,7 @@ export function ReviewModal({ row, farmerName, catalog, accent, isDemo, onClose,
             <ActionButton
               label={busy ? 'กำลังตรวจรหัส...' : 'อนุมัติ · ออกสลิป'}
               color={accent}
-              disabled={busy || !password}
+              disabled={busy || !password || !isMember}
               onPress={() =>
                 run(() =>
                   onApprove({
@@ -448,6 +448,52 @@ export function CreditAdminView({ ledger, farmerName, accent, onRecord }) {
           )}
         </View>
       ))}
+    </View>
+  );
+}
+
+// สมาชิกที่เบิกสินค้าได้: เพิ่มบัญชีที่เป็นสมาชิกอยู่แล้ว (ไม่ได้ผ่าน 5 ขั้นในแอป) หรือนำออก
+export function MembersAdminView({ farmers, members, accent, isDemo, onAdd, onRemove }) {
+  const [query, setQuery] = useState('');
+  const byId = new Map(members.map((m) => [m.farmer_id, m]));
+  const q = query.trim().toLowerCase();
+  const list = [...farmers]
+    .filter((f) => !q || `${f.name || ''} ${f.login || ''} ${f.phone || ''}`.toLowerCase().includes(q))
+    .sort((a, b) => Number(byId.has(b.id)) - Number(byId.has(a.id)) || String(a.name || '').localeCompare(String(b.name || ''), 'th'));
+  return (
+    <View style={{ gap: 10 }}>
+      <View style={sp.card}>
+        <Text style={fs.formTitle}>สมาชิกวิสาหกิจ {members.length} คน</Text>
+        <Text style={fs.hint}>
+          เฉพาะสมาชิกเท่านั้นที่ขอเบิกสินค้าได้ · ผู้ที่ผ่านครบ 5 ขั้นในหน้าเครือข่ายจะถูกเพิ่มให้อัตโนมัติ
+          {isDemo ? ' · บัญชีทดลอง: จัดการสมาชิกได้ที่หน้าเครือข่าย (ข้อมูลในเครื่อง)' : ''}
+        </Text>
+        <TextInput style={sp.input} value={query} onChangeText={setQuery} placeholder="ค้นหาชื่อหรือเบอร์โทร" />
+      </View>
+      {list.length === 0 ? (
+        <EmptyBox icon="👥" title="ไม่พบรายชื่อเกษตรกร" />
+      ) : (
+        <View style={sp.card}>
+          {list.map((f) => {
+            const m = byId.get(f.id);
+            return (
+              <View key={f.id} style={fs.itemRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={fs.itemName}>คุณ{f.name}</Text>
+                  <Text style={[fs.itemSub, m && { color: '#15803d', fontWeight: '700' }]}>
+                    {m ? `✓ สมาชิก${m.member_code ? ` · รหัส ${m.member_code}` : ''}${m.status ? ` · สถานะ ${m.status}` : ''}` : 'ยังไม่เป็นสมาชิก · เบิกสินค้าไม่ได้'}
+                  </Text>
+                </View>
+                {!isDemo && (m ? (
+                  <ActionButton label="นำออก" outline color="#b91c1c" onPress={() => onRemove(f)} />
+                ) : (
+                  <ActionButton label="เพิ่มเป็นสมาชิก" outline color={accent} onPress={() => onAdd(f)} />
+                ))}
+              </View>
+            );
+          })}
+        </View>
+      )}
     </View>
   );
 }

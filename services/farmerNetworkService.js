@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DEFAULT_MEMBER_IDS, NETWORK_FARMERS, POOL_SEASON_YEAR } from '../data/farmerNetwork';
 import { MAX_YIELD_KG_PER_RAI, RISK_CHECKS, RULES_NUMBERS, STATUS_ORDER } from '../data/icsRules';
 import { createApplicantAccount, removeApplicantAccount, resetApplicantAccountPin } from './localAuthService';
+import { syncMemberAdd, syncMemberRemove, syncMemberStatus } from './groupMemberService';
 
 const STORAGE_KEY = 'plangjai_farmer_network_v2';
 
@@ -122,6 +123,7 @@ export const setMemberStatus = async (state, actor, memberId, status, { noConfli
   if (!state.memberIds.includes(memberId)) throw new Error('ไม่พบสมาชิกรายนี้ในกลุ่ม');
   if (!noConflict) throw new Error('ผู้ทบทวนต้องยืนยันว่าไม่มีผลประโยชน์ทับซ้อนก่อนบันทึกสถานะ');
   if (status === 'O' && !cbApproved) throw new Error('สถานะ O ใช้ได้เมื่อหน่วยรับรอง (CB) อนุมัติแล้วเท่านั้น');
+  await syncMemberStatus(actor, memberId, status);
   const farmer = findFarmer(state, memberId);
   const entry = { status, at: todayIso(), by: actor.name || 'คณะกรรมการพิจารณาสถานะ', note: note || (status === 'O' ? 'CB อนุมัติแล้ว' : '') };
   return save({
@@ -140,6 +142,7 @@ export const setMemberStatus = async (state, actor, memberId, status, { noConfli
 // นำสมาชิกออกจากกลุ่มได้เฉพาะเจ้าหน้าที่
 export const removeMember = async (state, actor, memberId) => {
   requireOfficer(actor, 'นำสมาชิกออกจากกลุ่ม');
+  await syncMemberRemove(actor, memberId, 'นำออกจากหน้าเครือข่าย');
   return save({ ...state, memberIds: state.memberIds.filter((id) => id !== memberId) });
 };
 
@@ -441,6 +444,8 @@ export const recordTraining = async (state, actor, appId, { topic = '' } = {}) =
       lots: [],
     }];
   }
+  // บัญชีจริง: ลงทะเบียนสมาชิกในฐานข้อมูลด้วย (ระบบเบิกสินค้าและเครื่องอื่นจะเห็นทันที)
+  await syncMemberAdd(actor, memberId, { memberCode: app.memberCode || contract.memberCode });
   return save({
     ...state,
     customFarmers,

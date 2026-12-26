@@ -22,6 +22,7 @@ import PhotoScreen from './PhotoScreen';
 import GapRiskScreen from './GapRiskScreen';
 import SupplyWithdrawalScreen from './SupplyWithdrawalScreen';
 import { analyzeGapRisk } from '../lib/gapRiskAnalysis';
+import { isActiveMember } from '../services/groupMemberService';
 import PlotInfoScreen from './PlotInfoScreen';
 import YieldScreen from './YieldScreen';
 import RiskLogScreen from './RiskLogScreen';
@@ -139,6 +140,13 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
     loadNetworkState().then((loaded) => { if (active) setNetState(loaded); }).catch(() => {});
     return () => { active = false; };
   }, [user?.id, bottomTab]);
+  // ระบบเบิกสินค้าใช้ได้เฉพาะสมาชิกวิสาหกิจ (บัญชีจริงเช็กจากตาราง group_members)
+  const [supplyMember, setSupplyMember] = useState(false);
+  useEffect(() => {
+    let active = true;
+    isActiveMember(user, netState).then((v) => { if (active) setSupplyMember(v); }).catch(() => {});
+    return () => { active = false; };
+  }, [user, netState]);
   const farmProfile = findFarmer(netState, user?.id);
   const myApplication = findMyApplication(netState, user?.id);
   const myJoinRequest = findMyJoinRequest(netState, user?.id);
@@ -354,7 +362,8 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
       closeSubForm
     );
   }
-  if (page === 'withdrawals') {
+  // ไม่ใช่สมาชิก = เข้าระบบเบิกไม่ได้เลย (ไม่แสดงหน้าใด ๆ ของระบบเบิก)
+  if (page === 'withdrawals' && supplyMember) {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: '#f5f8f4' }}>
         <SupplyWithdrawalScreen
@@ -768,6 +777,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
               <Text style={[hm.videoArrow, { color: '#b91c1c' }]}>›</Text>
             </TouchableOpacity>
           )}
+          {supplyMember && (
           <TouchableOpacity
             style={[hm.videoBtn, { marginBottom: 10 }]}
             onPress={() => setPage('withdrawals')}
@@ -780,6 +790,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
             </View>
             <Text style={hm.videoArrow}>›</Text>
           </TouchableOpacity>
+          )}
           <TouchableOpacity
             style={hm.videoBtn}
             onPress={() => openMore('videos')}
