@@ -11,6 +11,7 @@ import { setThemeMode, useThemeMode } from '../components/ui/theme';
 import { Text, TextInput } from '../components/ui/Typography';
 import { requestAssistant, requestGeneratedImage } from '../lib/assistantApi';
 import { playSpeech } from '../lib/speechPlayback';
+import { pickPhoto } from '../lib/pickPhoto';
 import OfficialMarketWeatherCards from '../components/OfficialMarketWeatherCards';
 import useOfficialDashboardData from '../hooks/useOfficialDashboardData';
 import {
@@ -110,6 +111,8 @@ export function SharedTabContent({
   const [chatLoading, setChatLoading] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [speechNotices, setSpeechNotices] = useState({});
+  const [photo, setPhoto] = useState(null); // รูปพืชที่รอส่ง
+  const [showPhotoMenu, setShowPhotoMenu] = useState(false);
   const chatScrollRef = useRef(null);
   const chatRequestRef = useRef(null);
   const speechRecognitionRef = useRef(null);
@@ -280,8 +283,19 @@ export function SharedTabContent({
     }
   };
 
+  const choosePhoto = async (camera) => {
+    try {
+      const picked = await pickPhoto({ camera });
+      if (!picked?.uri) return;
+      setPhoto(picked);
+      setShowPhotoMenu(false);
+    } catch (error) {
+      Alert.alert('เปิดรูปไม่ได้', error.message);
+    }
+  };
+
   const handleSendChat = async () => {
-    const textToSend = chatInput.trim();
+    const textToSend = chatInput.trim() || (photo ? 'พืชในรูปนี้เป็นโรคอะไร' : '');
     if (!textToSend || chatLoading) return;
 
     const now = new Date();
@@ -295,15 +309,18 @@ export function SharedTabContent({
       role: 'user',
       text: textToSend,
       time: timeStr,
+      ...(photo && { imageUrl: photo.uri, imageData: photo.dataUrl }),
     };
     setMessages((current) => [...current, userMessage]);
     setChatInput('');
+    setPhoto(null);
+    setShowPhotoMenu(false);
 
     setChatLoading(true);
     const controller = new AbortController();
     chatRequestRef.current = controller;
     try {
-      if (isImageRequest(textToSend)) {
+      if (!userMessage.imageData && isImageRequest(textToSend)) {
         const image = await requestGeneratedImage(textToSend, controller.signal);
         setMessages((current) => [
           ...current,
@@ -322,12 +339,17 @@ export function SharedTabContent({
         return;
       }
 
-      const history = messages
+      const sent = [...messages, userMessage]
         .filter((message) => message.id !== 'welcome' && !message.failed && !message.isError)
-        .filter((message) => message.role)
-        .map((message) => ({ role: message.role, content: message.text }));
+        .filter((message) => message.role);
+      // ส่งเฉพาะรูปล่าสุด เพื่อให้ถามต่อจากรูปเดิมได้โดยข้อมูลไม่ใหญ่เกิน
+      const photoMsg = sent.filter((message) => message.imageData).pop();
       const reply = await requestAssistant(
-        [...history, { role: 'user', content: textToSend }],
+        sent.map((message) => ({
+          role: message.role,
+          content: message.text,
+          ...(message === photoMsg && { image: message.imageData }),
+        })),
         context,
         controller.signal
       );
@@ -440,7 +462,7 @@ export function SharedTabContent({
                   source={{ uri: m.imageUrl }}
                   style={st.chatGeneratedImage}
                   resizeMode="contain"
-                  accessibilityLabel="รูปภาพที่ผู้ช่วย AI สร้าง"
+                  accessibilityLabel={m.isMe ? 'รูปพืชที่ส่งให้ตรวจ' : 'รูปภาพที่ผู้ช่วย AI สร้าง'}
                 />
               ) : null}
               {!m.isMe && !m.isError && m.role === 'assistant' && (
@@ -470,7 +492,40 @@ export function SharedTabContent({
           )}
         </ScrollView>
 
+        {(showPhotoMenu || photo) && !chatLoading && (
+          <View style={st.photoBar}>
+            {photo ? (
+              <>
+                <Image source={{ uri: photo.uri }} style={st.photoThumb} />
+                <TouchableOpacity style={st.photoChip} onPress={() => setPhoto(null)}>
+                  <Text>✕ เอารูปออก</Text>
+                </TouchableOpacity>
+              </>
+            ) : (
+              <>
+                <TouchableOpacity style={st.photoChip} onPress={() => choosePhoto(true)}>
+                  <Text>📷 ถ่ายรูปพืช</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={st.photoChip} onPress={() => choosePhoto(false)}>
+                  <Text>🖼️ เลือกจากเครื่อง</Text>
+                </TouchableOpacity>
+              </>
+            )}
+          </View>
+        )}
+
         <View style={st.chatInputRow}>
+          {!isOfficer && (
+            <TouchableOpacity
+              style={st.micBtn}
+              onPress={() => setShowPhotoMenu((shown) => !shown)}
+              disabled={chatLoading}
+              accessibilityRole="button"
+              accessibilityLabel="แนบรูปพืชเพื่อถามโรค"
+            >
+              <Text style={st.micBtnText}>📷</Text>
+            </TouchableOpacity>
+          )}
           <TextInput
             style={st.chatInput}
             placeholder="พิมพ์คำถามถึงผู้ช่วย AI..."
@@ -504,9 +559,9 @@ export function SharedTabContent({
             </TouchableOpacity>
           ) : (
             <TouchableOpacity
-              style={[st.sendBtn, !chatInput.trim() && st.sendBtnDisabled]}
+              style={[st.sendBtn, !chatInput.trim() && !photo && st.sendBtnDisabled]}
               onPress={handleSendChat}
-              disabled={!chatInput.trim()}
+              disabled={!chatInput.trim() && !photo}
             >
               <Text style={st.sendBtnText}>ส่ง</Text>
             </TouchableOpacity>
@@ -797,6 +852,9 @@ const farmerSt = StyleSheet.create({
   chatSpeakButton: { alignSelf: 'flex-start', marginTop: 7, paddingVertical: 5, paddingHorizontal: 8, borderRadius: 999, backgroundColor: '#e8f5e9' },
   chatSpeakButtonText: { color: '#1d2a22', fontSize: 12, fontWeight: '600' },
   chatSpeechNotice: { color: '#8a4b08', fontSize: 11, marginTop: 4 },
+  photoBar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: 10, backgroundColor: '#ffffff' },
+  photoThumb: { width: 56, height: 56, borderRadius: 10 },
+  photoChip: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: '#c8d6c8' },
   chatInputRow: { flexDirection: 'row', padding: 10, backgroundColor: '#ffffff', borderTopWidth: 1, borderTopColor: '#e5e7eb', gap: 8 },
   chatInput: { flex: 1, backgroundColor: '#f3f4f6', borderRadius: 22, paddingHorizontal: 14, height: 42, fontSize: 13 },
   micBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#e8f5e9', borderWidth: 1, borderColor: '#c8d6c8', justifyContent: 'center', alignItems: 'center' },
