@@ -12,6 +12,7 @@ import { Text, TextInput } from '../components/ui/Typography';
 import { requestAssistant, requestGeneratedImage } from '../lib/assistantApi';
 import { playSpeech } from '../lib/speechPlayback';
 import { pickPhoto } from '../lib/pickPhoto';
+import { assessRisks } from '../lib/riskForecast';
 import OfficialMarketWeatherCards from '../components/OfficialMarketWeatherCards';
 import useOfficialDashboardData from '../hooks/useOfficialDashboardData';
 import {
@@ -72,6 +73,28 @@ export function SharedBottomNav({ activeTab, onSelectTab, unreadCount = 0, role 
     </View>
   );
 }
+
+// ข้อมูลสำหรับประเมินความเสี่ยง · ดึงไม่ได้ = undefined แล้วตารางจะแจ้งว่าข้อมูลไม่พอ
+const WEATHER_URL = 'https://api.open-meteo.com/v1/forecast?latitude=14.8743&longitude=103.8397&timezone=Asia/Bangkok&forecast_days=7'
+  + '&daily=precipitation_sum,temperature_2m_min,temperature_2m_max,relative_humidity_2m_mean';
+const RISK_LABELS = { high: '🔴 สูง', medium: '🟡 กลาง', low: '🟢 ต่ำ', unknown: '⚪ ไม่พอ' };
+const HARVEST_LABELS = { ...RISK_LABELS, high: '🌾 ถึงเวลา', medium: '🟡 รอ' };
+const riskLabel = (r) => (r.topic === 'เก็บเกี่ยว' ? HARVEST_LABELS : RISK_LABELS)[r.level];
+
+const fetchJson = async (url, signal) => {
+  try {
+    const response = await fetch(url, { signal });
+    return response.ok ? await response.json() : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+const sensorHistoryUrl = () => {
+  const configured = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/+$/, '').replace(/\/api(\/(assistant|sensor))?$/i, '');
+  const base = configured || (Platform.OS === 'web' ? '' : 'https://farmer-rho-lime.vercel.app');
+  return `${base}/api/sensor?history=24h`;
+};
 
 // 🟢 2. เนื้อหาของ 4 แท็บใหม่ (แชท, แจ้งเตือน, ราคา/ข่าว, บัญชี)
 export function SharedTabContent({
@@ -390,6 +413,45 @@ export function SharedTabContent({
     }
   };
 
+  const handleRiskAnalysis = async () => {
+    if (chatLoading) return;
+    const time = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+    const add = (extra) => setMessages((current) => [
+      ...current,
+      { id: `${Date.now()}-${current.length}`, sender: 'ผู้ช่วย AI', isMe: false, role: 'assistant', time, ...extra },
+    ]);
+    setChatLoading(true);
+    const controller = new AbortController();
+    chatRequestRef.current = controller;
+    try {
+      const [sensorData, weather] = await Promise.all([
+        fetchJson(sensorHistoryUrl(), controller.signal),
+        fetchJson(WEATHER_URL, controller.signal),
+      ]);
+      if (controller.signal.aborted) return;
+      const risks = assessRisks({
+        sensor: sensorData?.history?.[sensorData.history.length - 1],
+        daily: weather?.daily,
+        logs: logs.filter((log) => !log.farmerId || log.farmerId === user?.id),
+      });
+      const summary = risks.map((r) => `${r.topic}: ${riskLabel(r)} (${r.reason})`).join('\n');
+      add({ text: summary, risks });
+      const reply = await requestAssistant(
+        [{ role: 'user', content: `ช่วยอธิบายผลประเมินนี้และแนะนำสิ่งที่ควรทำเป็นข้อสั้นๆ ห้ามเปลี่ยนระดับหรือแต่งตัวเลขเพิ่ม ข้อที่ข้อมูลไม่พอให้บอกว่าต้องทำอะไรเพิ่ม\n${summary}` }],
+        context,
+        controller.signal
+      );
+      add({ text: reply });
+    } catch (error) {
+      if (!controller.signal.aborted) add({ role: undefined, isError: true, text: `ให้ AI อธิบายไม่สำเร็จ: ${error.message}` });
+    } finally {
+      if (chatRequestRef.current === controller) {
+        chatRequestRef.current = null;
+        setChatLoading(false);
+      }
+    }
+  };
+
   const handleStopChat = () => {
     const controller = chatRequestRef.current;
     if (!controller) return;
@@ -455,8 +517,15 @@ export function SharedTabContent({
                   { fontSize: fs(13) },
                 ]}
               >
-                {m.text}
+                {m.risks ? '📊 ความเสี่ยง 7 วันข้างหน้า (ประเมินเบื้องต้น)' : m.text}
               </Text>
+              {m.risks?.map((r) => (
+                <View key={r.topic} style={st.riskRow}>
+                  <Text style={[st.riskTopic, { fontSize: fs(13) }]}>{r.topic}</Text>
+                  <Text style={[st.riskLevel, { fontSize: fs(13) }]}>{riskLabel(r)}</Text>
+                  <Text style={[st.riskReason, { fontSize: fs(12) }]}>{r.reason}</Text>
+                </View>
+              ))}
               {m.imageUrl ? (
                 <Image
                   source={{ uri: m.imageUrl }}
@@ -511,6 +580,14 @@ export function SharedTabContent({
                 </TouchableOpacity>
               </>
             )}
+          </View>
+        )}
+
+        {!isOfficer && !chatLoading && (
+          <View style={st.photoBar}>
+            <TouchableOpacity style={st.photoChip} onPress={handleRiskAnalysis} accessibilityRole="button">
+              <Text>📊 วิเคราะห์ความเสี่ยง</Text>
+            </TouchableOpacity>
           </View>
         )}
 
@@ -855,6 +932,10 @@ const farmerSt = StyleSheet.create({
   photoBar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: 10, backgroundColor: '#ffffff' },
   photoThumb: { width: 56, height: 56, borderRadius: 10 },
   photoChip: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: '#c8d6c8' },
+  riskRow: { flexDirection: 'row', flexWrap: 'wrap', borderTopWidth: 1, borderTopColor: '#e5e7eb', paddingTop: 6, marginTop: 6 },
+  riskTopic: { flex: 1, fontWeight: 'bold', minWidth: 110 },
+  riskLevel: { minWidth: 80 },
+  riskReason: { width: '100%', color: '#6b7280' },
   chatInputRow: { flexDirection: 'row', padding: 10, backgroundColor: '#ffffff', borderTopWidth: 1, borderTopColor: '#e5e7eb', gap: 8 },
   chatInput: { flex: 1, backgroundColor: '#f3f4f6', borderRadius: 22, paddingHorizontal: 14, height: 42, fontSize: 13 },
   micBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#e8f5e9', borderWidth: 1, borderColor: '#c8d6c8', justifyContent: 'center', alignItems: 'center' },
