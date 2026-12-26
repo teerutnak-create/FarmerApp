@@ -1,6 +1,7 @@
 // บันทึกกิจกรรมประจำวันแบบแชท: บอทถามทีละข้อ ตอบด้วยปุ่มหรือพิมพ์เอง (ใช้ได้แม้ไม่มีเน็ต)
 // ได้ข้อมูลรูปแบบเดียวกับฟอร์ม → บันทึกผ่าน onSave เดิม
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Alert, Image, Platform, StyleSheet } from 'react-native';
 import { ScrollView, View, ActivityIndicator } from '../components/ui/Primitives';
 import { TouchableOpacity } from '../components/ui/Touch';
@@ -10,7 +11,8 @@ import { answerQuestion, applyUpdates, createDraft, nextQuestion, progress, sour
 import { extractExtras, parseAnswer, parseDate } from '../lib/dailyLogParse';
 import { describeActivities, describeInput, logInputs } from '../lib/logDetails';
 import { pickPhoto } from '../lib/pickPhoto';
-import { playSpeech } from '../lib/speechPlayback';
+import { playSpeech, stopSpeechPlayback } from '../lib/speechPlayback';
+import { useVoiceInput } from '../lib/useVoiceInput';
 import { addExternalReceipt, listReceipts } from '../services/receiptService';
 
 const GREEN = '#1b5e20';
@@ -26,6 +28,10 @@ const showAlert = (title, message, callback) => {
     Alert.alert(title, message, [{ text: 'ตกลง', onPress: callback }]);
   }
 };
+
+const AUTO_SPEAK_KEY = 'daily_log_chat_auto_speak_v1';
+// ตัดอีโมจิออกก่อนอ่านออกเสียง
+const forSpeech = (msg) => String(msg || '').replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, '').replace(/\s+/g, ' ').trim();
 
 const AREA_PRESETS = ['1', '2', '3', '5', 'ไร่ครึ่ง'];
 const AMOUNT_PRESETS = ['1', '2', '5', '10', '15', '25', '50'];
@@ -67,7 +73,7 @@ export default function DailyLogChatScreen({ user, supplyMember = false, onSave,
   const [picked, setPicked] = useState([]); // multi
   const [unit, setUnit] = useState('');
   const [photos, setPhotos] = useState([]);
-  const [showDateInput, setShowDateInput] = useState(false);
+  const [autoSpeak, setAutoSpeak] = useState(true);
   const [withdrawals, setWithdrawals] = useState(null);
   const [saving, setSaving] = useState(false);
   const scrollRef = useRef(null);
@@ -76,6 +82,35 @@ export default function DailyLogChatScreen({ user, supplyMember = false, onSave,
   const draft = useMemo(() => ({ ...baseDraft, member: Boolean(supplyMember) }), [baseDraft, supplyMember]);
   const question = nextQuestion(draft);
   const step = progress(draft);
+
+  // ---------- พูดอัตโนมัติ ----------
+  useEffect(() => {
+    let active = true;
+    AsyncStorage.getItem(AUTO_SPEAK_KEY)
+      .then((v) => { if (active && v === 'off') setAutoSpeak(false); })
+      .catch(() => {});
+    return () => { active = false; stopSpeechPlayback(); };
+  }, []);
+
+  const lastNote = entries.length ? entries[entries.length - 1].note : '';
+  const speakText = forSpeech(
+    hint || (question ? [lastNote, question.text].filter(Boolean).join(' ') : 'สรุปบันทึกวันนี้ครับ ตรวจดูแล้วกดบันทึกได้เลย')
+  );
+  useEffect(() => {
+    if (!autoSpeak || !speakText) return;
+    playSpeech(speakText, () => {}).catch((error) => {
+      // เครื่องนี้ไม่มีเสียงไทย → ปิดเสียงอัตโนมัติ แล้วแจ้งครั้งเดียว
+      setAutoSpeak(false);
+      setHint(error?.message || 'อ่านออกเสียงไม่ได้');
+    });
+  }, [autoSpeak, speakText, entries.length]);
+
+  const toggleAutoSpeak = () => {
+    const next = !autoSpeak;
+    setAutoSpeak(next);
+    AsyncStorage.setItem(AUTO_SPEAK_KEY, next ? 'on' : 'off').catch(() => {});
+    if (!next) stopSpeechPlayback();
+  };
 
   // ใบเสร็จการเบิก (เฉพาะสมาชิก)
   useEffect(() => {
@@ -93,7 +128,6 @@ export default function DailyLogChatScreen({ user, supplyMember = false, onSave,
     setPicked([]);
     setUnit('');
     setPhotos([]);
-    setShowDateInput(false);
   };
 
   const commit = (value, { typed = '', extras = {} } = {}) => {
@@ -109,8 +143,8 @@ export default function DailyLogChatScreen({ user, supplyMember = false, onSave,
     resetInputs();
   };
 
-  const submitText = () => {
-    const raw = text.trim();
+  const submitText = (spoken) => {
+    const raw = (typeof spoken === 'string' ? spoken : text).trim();
     if (!raw || !question) return;
     if (question.kind === 'multi' && picked.length) {
       commit([...picked, raw]);
@@ -125,6 +159,20 @@ export default function DailyLogChatScreen({ user, supplyMember = false, onSave,
     commit(result.value, { typed: raw, extras: extractExtras(draft, question, raw) });
   };
 
+  // ---------- กดพูดเพื่อตอบ ----------
+  const submitRef = useRef(submitText);
+  useEffect(() => { submitRef.current = submitText; });
+  const onPartial = useCallback((t) => { setHint(''); setText(t); }, []);
+  const onFinal = useCallback((t) => submitRef.current(t), []);
+  const onVoiceError = useCallback((m) => setHint(m), []);
+  const voice = useVoiceInput({ onPartial, onFinal, onError: onVoiceError });
+  const toggleMic = async () => {
+    if (voice.listening) { voice.stop(); return; }
+    await stopSpeechPlayback(); // ไม่ให้ไมค์ได้ยินเสียงบอทเอง
+    setText('');
+    voice.start();
+  };
+
   const undo = () => {
     if (!entries.length) return;
     const last = entries[entries.length - 1];
@@ -137,6 +185,16 @@ export default function DailyLogChatScreen({ user, supplyMember = false, onSave,
     try {
       const res = await pickPhoto({ camera });
       if (res?.uri) setPhotos((list) => [...list, res.uri]);
+    } catch (error) {
+      setHint(error?.message || 'เปิดรูปไม่ได้ กรุณาตรวจสอบสิทธิ์กล้องหรือคลังภาพ');
+    }
+  };
+
+  // รูปแปลง: ไม่อยู่ในกิ่งคำถาม แนบเพิ่มได้ที่การ์ดสรุป
+  const addFieldPhoto = async () => {
+    try {
+      const res = await pickPhoto({ camera: false });
+      if (res?.uri) setBaseDraft((d) => ({ ...d, photos: [...(d.photos || []), res.uri] }));
     } catch (error) {
       setHint(error?.message || 'เปิดรูปไม่ได้ กรุณาตรวจสอบสิทธิ์กล้องหรือคลังภาพ');
     }
@@ -194,7 +252,6 @@ export default function DailyLogChatScreen({ user, supplyMember = false, onSave,
         return (
           <View style={st.chips}>
             {['วันนี้', 'เมื่อวาน', 'เมื่อวานซืน'].map((w) => <Chip key={w} label={w} onPress={() => commit(parseDate(w))} />)}
-            <Chip label="เลือกวันอื่น" on={showDateInput} onPress={() => setShowDateInput(true)} />
           </View>
         );
       }
@@ -300,7 +357,7 @@ export default function DailyLogChatScreen({ user, supplyMember = false, onSave,
     }
   };
 
-  const typingAllowed = question && !['photo', 'withdrawal'].includes(question.kind) && (question.kind !== 'date' || showDateInput);
+  const typingAllowed = question && !['photo', 'withdrawal'].includes(question.kind);
 
   // ---------- สรุปก่อนบันทึก ----------
   const renderSummary = () => {
@@ -309,9 +366,9 @@ export default function DailyLogChatScreen({ user, supplyMember = false, onSave,
       ['วันที่', log.date],
       ['แปลง', log.plot],
       ['กิจกรรม', describeActivities(log) || log.activity],
-      ['ปุ๋ย/ปัจจัย', logInputs(log).length ? logInputs(log).map((inp) => `${describeInput(inp)}${inp.receiptNo ? ` · ใบเสร็จ ${inp.receiptNo}` : ''}${inp.receiptPhotos?.length ? ` · รูปใบเสร็จ ${inp.receiptPhotos.length}` : ''}`).join('\n') : 'ไม่ได้ใช้'],
-      ['น้ำหมัก/สารทำเอง', log.selfMade.notDone ? 'ไม่ได้ใช้' : [log.selfMade.formula, log.selfMade.ratio, log.selfMade.icsRequested ? 'แจ้งขออนุญาต ICS' : '', log.selfMade.receiptNo ? `ใบเบิก ${log.selfMade.receiptNo}` : ''].filter(Boolean).join(' · ')],
-      ['การจัดการน้ำ', log.water.notDone ? 'ไม่ได้ทำ' : [log.water.source, log.water.level].filter(Boolean).join(' · ')],
+      ['ปุ๋ย/ปัจจัย', logInputs(log).length ? logInputs(log).map((inp) => `${describeInput(inp)}${inp.receiptNo ? ` · ใบเสร็จ ${inp.receiptNo}` : ''}${inp.receiptPhotos?.length ? ` · รูปใบเสร็จ ${inp.receiptPhotos.length}` : ''}`).join('\n') : ''],
+      ['น้ำหมัก/สารทำเอง', log.selfMade.notDone ? '' : [log.selfMade.formula, log.selfMade.ratio, log.selfMade.icsRequested ? 'แจ้งขออนุญาต ICS' : '', log.selfMade.receiptNo ? `ใบเบิก ${log.selfMade.receiptNo}` : ''].filter(Boolean).join(' · ')],
+      ['การจัดการน้ำ', log.water.notDone ? '' : [log.water.source, log.water.level].filter(Boolean).join(' · ')],
       ['ผู้ทำงาน', [log.worker, log.machinery && log.machinery !== 'ไม่ใช้' ? `${log.machinery}${log.cleanedBeforeUse ? ' (ล้างแล้ว)' : ''}` : ''].filter(Boolean).join(' · ')],
       ['บันทึกเพิ่มเติม', log.additionalActivity],
       ['รูปแปลง', log.additionalActivityPhotoUris.length ? `${log.additionalActivityPhotoUris.length} รูป` : ''],
@@ -325,6 +382,9 @@ export default function DailyLogChatScreen({ user, supplyMember = false, onSave,
             <Text style={st.summaryVal}>{v}</Text>
           </View>
         ))}
+        <TouchableOpacity style={st.ghostBtn} onPress={addFieldPhoto} accessibilityLabel="แนบรูปแปลง">
+          <Text style={st.ghostBtnText}>📷 แนบรูปแปลง (ไม่บังคับ){log.additionalActivityPhotoUris.length ? ` · ${log.additionalActivityPhotoUris.length} รูป` : ''}</Text>
+        </TouchableOpacity>
         {log.warnings.length ? <Text style={st.warn}>⚠️ มีการพูดถึงสารเคมี ถ้าใช้จริงควรแจ้งเจ้าหน้าที่ ICS</Text> : null}
         <TouchableOpacity style={[st.primaryBtn, saving && { opacity: 0.6 }]} onPress={save} disabled={saving} accessibilityLabel="บันทึกกิจกรรม">
           <Text style={st.primaryBtnText}>{saving ? 'กำลังบันทึก...' : '✅ บันทึก'}</Text>
@@ -342,6 +402,9 @@ export default function DailyLogChatScreen({ user, supplyMember = false, onSave,
         <View style={st.topRow}>
           <TouchableOpacity onPress={undo} disabled={!entries.length} accessibilityLabel="ย้อนคำตอบ">
             <Text style={[st.link, !entries.length && { opacity: 0.4 }]}>↩ ย้อนแก้ข้อก่อน</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={toggleAutoSpeak} accessibilityLabel={autoSpeak ? 'ปิดเสียงอ่านอัตโนมัติ' : 'เปิดเสียงอ่านอัตโนมัติ'}>
+            <Text style={st.link}>{autoSpeak ? '🔊 เสียงเปิด' : '🔇 เสียงปิด'}</Text>
           </TouchableOpacity>
           {onUseForm ? (
             <TouchableOpacity onPress={onUseForm} accessibilityLabel="กรอกแบบฟอร์มแทน">
@@ -380,12 +443,18 @@ export default function DailyLogChatScreen({ user, supplyMember = false, onSave,
                 style={st.input}
                 value={text}
                 onChangeText={setText}
-                onSubmitEditing={submitText}
-                placeholder={question.kind === 'date' ? 'เช่น 20/12/2569' : 'พิมพ์ตอบได้เลย เช่น ' + (question.text.split('เช่น ')[1] || '').split(' ')[0]}
+                onSubmitEditing={() => submitText()}
+                placeholder={voice.listening ? 'กำลังฟัง... พูดได้เลยครับ' : question.kind === 'date' ? 'หรือบอกวันที่ เช่น 20/12/2569' : 'พิมพ์หรือกดไมค์พูดตอบ'}
                 accessibilityLabel="ช่องพิมพ์คำตอบ"
                 returnKeyType="send"
               />
-              <TouchableOpacity style={st.sendBtn} onPress={submitText} accessibilityLabel="ส่งคำตอบ">
+              {voice.supported ? (
+                <TouchableOpacity style={[st.micBtn, voice.listening && st.micBtnOn]} onPress={toggleMic}
+                  accessibilityLabel={voice.listening ? 'หยุดฟังเสียง' : 'กดพูดตอบ'}>
+                  <Text style={st.micText}>{voice.listening ? '⏹' : '🎙️'}</Text>
+                </TouchableOpacity>
+              ) : null}
+              <TouchableOpacity style={st.sendBtn} onPress={() => submitText()} accessibilityLabel="ส่งคำตอบ">
                 <Text style={st.sendText}>ส่ง</Text>
               </TouchableOpacity>
             </View>
@@ -421,6 +490,11 @@ const st = StyleSheet.create({
   primaryBtnText: { color: '#ffffff', fontWeight: 'bold', fontSize: 16 },
   inputRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   input: { flex: 1, borderWidth: 1.5, borderColor: LINE, borderRadius: 999, paddingVertical: 10, paddingHorizontal: 16, fontSize: 16, backgroundColor: '#ffffff' },
+  micBtn: { width: 48, height: 48, borderRadius: 24, backgroundColor: SOFT, borderWidth: 1.5, borderColor: GREEN_2, alignItems: 'center', justifyContent: 'center' },
+  micBtnOn: { backgroundColor: '#fee2e2', borderColor: '#dc2626' },
+  micText: { fontSize: 22 },
+  ghostBtn: { borderWidth: 1.5, borderColor: GREEN_2, borderRadius: 999, paddingVertical: 10, alignItems: 'center', marginTop: 10 },
+  ghostBtnText: { color: GREEN, fontWeight: 'bold', fontSize: 15 },
   sendBtn: { backgroundColor: GREEN, borderRadius: 999, paddingVertical: 10, paddingHorizontal: 18 },
   sendText: { color: '#ffffff', fontWeight: 'bold', fontSize: 15 },
   thumbs: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 },
