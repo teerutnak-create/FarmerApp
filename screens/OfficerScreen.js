@@ -27,6 +27,7 @@ import DailyLogScreen from './DailyLogScreen';
 import FarmerNetworkScreen from './FarmerNetworkScreen';
 import OfficerFarmerHistoryScreen from './OfficerFarmerHistoryScreen';
 import SupplyWithdrawalScreen from './SupplyWithdrawalScreen';
+import { countPendingSupplyRequests, subscribeSupplyChanges } from '../services/supplyWithdrawalService';
 import OfficerPlotMap from '../components/officer/OfficerPlotMap';
 import { SharedBottomNav, SharedTabContent } from './SharedBottomTabs';
 import FloatingAssistantButton from '../components/FloatingAssistantButton';
@@ -285,6 +286,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
   const [aiCrop, setAiCrop] = useState(null); // null = เลือกพืช | 'rice' | 'soybean'
   const [selectedFarmer, setSelectedFarmer] = useState(null);
   const [historyFarmerId, setHistoryFarmerId] = useState(null);
+  const [pendingSupply, setPendingSupply] = useState(0);
   const [registeredFarmers, setRegisteredFarmers] = useState([]);
   const [farmLocations, setFarmLocations] = useState({});
   const [fieldVisits, setFieldVisits] = useState({});
@@ -337,6 +339,24 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
   useEffect(() => {
     refreshFarmerFollowUps();
   }, [refreshFarmerFollowUps]);
+
+  // จำนวนคำขอเบิกสินค้าที่รอตรวจ (โหลดใหม่ทุกครั้งที่กลับหน้าหลัก + Realtime)
+  useEffect(() => {
+    if (currentPage !== 'home') return undefined;
+    let active = true;
+    const refresh = () =>
+      countPendingSupplyRequests(user)
+        .then((n) => {
+          if (active) setPendingSupply(n);
+        })
+        .catch(() => {});
+    refresh();
+    const unsubscribe = subscribeSupplyChanges(user, refresh);
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [currentPage, user]);
 
   useEffect(() => {
     let isMounted = true;
@@ -1256,6 +1276,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: '#eff7ff' }}>
         <OfficerFarmerHistoryScreen
+          user={user}
           farmers={farmersList}
           logs={effectiveLogs}
           evidenceByFarmer={evidenceByFarmer}
@@ -1273,6 +1294,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
     return (
       <DailyLogScreen
         isOfficer={true}
+        user={user}
         targetFarmer={targetFarmerForAdd}
         initialData={editingLogData}
         onSave={(type, data) => {
@@ -1440,7 +1462,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
 
               {/* 🟢 รายการลัด */}
               {[
-                { key: 'withdrawals', title: 'ระบบเบิกสินค้า & ใบเสร็จ', sub: 'ถ่ายรูปใบเสร็จ · ดูรายการเบิกของเกษตรกรทุกคน', onPress: () => setCurrentPage('withdrawals') },
+                { key: 'withdrawals', title: 'ระบบเบิกสินค้า & คลัง', sub: pendingSupply > 0 ? `🔔 คำขอเบิกรอตรวจ ${pendingSupply} รายการ` : 'ตรวจคำขอ · ออกสลิป · คลังและยอดค้าง', onPress: () => setCurrentPage('withdrawals') },
                 { key: 'history3y', title: 'ประวัติเกษตรกรย้อนหลัง 3 ปี', sub: 'ค้นหา · เรียงตามรหัส · แปลงนา · ใบเสร็จและรูปภาพ', onPress: () => { setHistoryFarmerId(null); setCurrentPage('farmer_history'); } },
                 { key: 'map', title: 'แผนที่พิกัดแปลง', sub: `${mapFarmersWithLocations.length} จุดที่มีพิกัด GPS`, onPress: () => setHomeTab('map') },
                 { key: 'network', title: 'เครือข่ายและกองกลาง', sub: 'สมาชิก · คำขอเข้ากลุ่ม · ราคาขายและแบ่งรายได้', onPress: () => setBottomTab('network') },

@@ -1,0 +1,78 @@
+-- ════════════════════════════════════════════════════════════════
+-- ⛔ ไม่จำเป็นแล้ว (2026-12-26): ใช้ปุ่ม 🧪 ทดสอบ ในหน้าแรกฝั่งเกษตรกรแทน
+--    (ฟังก์ชัน reset_my_test_account ใน migrations/20261226170000_test_reset_self.sql)
+--    เก็บไว้เผื่อต้องรีเซตบัญชีที่ล็อกอินไม่ได้ หรือหลังปิดปุ่มทดสอบแล้ว
+--    ถ้าจะใช้: ลบ "-- " หน้าบรรทัดด้านล่างออกก่อน แล้วค่อยรัน
+-- ════════════════════════════════════════════════════════════════
+--
+-- -- ⚠️ สคริปต์สำหรับทดสอบเท่านั้น (ไม่ใช่ migration) · ลบข้อมูลจริงในฐานข้อมูล ย้อนกลับไม่ได้
+-- -- รีเซตบัญชีเกษตรกร 1 บัญชีให้เหมือนเพิ่งสมัคร:
+-- --   ออกจากสมาชิก · ลบคำขอ/สลิปเบิก ยอดค้าง บันทึกแปลง และงานติดตามทั้งหมดของบัญชีนี้
+-- --   คืนของที่บัญชีนี้จองหรือเบิกไปกลับเข้าคลัง (ตัวเลขในคลังจะได้ไม่เพี้ยน)
+-- --   ชื่อ เบอร์โทร รหัสผ่าน ยังเหมือนเดิม (ล็อกอินเดิมได้)
+-- --
+-- -- วิธีใช้: ① รันส่วน "ดูก่อน" เพื่อเช็กว่าจะลบอะไร  ② แก้เบอร์ในส่วน "รีเซต" แล้วรัน
+-- -- (ไฮไลต์เฉพาะส่วนที่จะรันแล้วกด Run)
+--
+-- -- ───────── ① ดูก่อน: บัญชีนี้มีข้อมูลอะไรบ้าง (แก้เบอร์ตรง '0900000001') ─────────
+-- with me as (select id from public.profiles where lower(login_identifier) = lower('0900000001'))
+-- select 'คำขอ/สลิปเบิก' as what, count(*) from public.supply_withdrawals where farmer_id in (select id from me)
+-- union all select 'ยอดค้างเครดิต', count(*) from public.member_credit_ledger where farmer_id in (select id from me)
+-- union all select 'สมาชิก', count(*) from public.group_members where farmer_id in (select id from me)
+-- union all select 'บันทึกแปลง (farm_logs)', count(*) from public.farm_logs where farmer_id in (select id from me)
+-- union all select 'งานติดตาม', count(*) from public.farmer_followups where farmer_id in (select id from me);
+--
+--
+-- -- ───────── ② รีเซต (แก้เบอร์ตรง v_login แล้วรันทั้งก้อนนี้) ─────────
+-- begin;
+-- do $$
+-- declare
+--   v_login text := '0900000001';   -- ← เบอร์/รหัสล็อกอินของบัญชีที่จะรีเซต
+--   v_id uuid;
+--   v_role text;
+--   v_line record;
+-- begin
+--   select id, role into v_id, v_role from public.profiles where lower(login_identifier) = lower(v_login);
+--   if v_id is null then
+--     raise exception 'ไม่พบบัญชี %', v_login;
+--   end if;
+--   if v_role <> 'farmer' then
+--     raise exception 'สคริปต์นี้รีเซตได้เฉพาะบัญชีเกษตรกร (บัญชีนี้เป็น %)', v_role;
+--   end if;
+--
+--   -- คืนของเข้าคลัง: ที่จองไว้ (รอรับของ) และที่ส่งมอบไปแล้ว
+--   for v_line in
+--     select w.status, i.catalog_id, coalesce(i.approved_qty, 0) as approved_qty, coalesce(i.handed_qty, 0) as handed_qty
+--     from public.supply_withdrawals as w
+--     join public.supply_withdrawal_items as i on i.withdrawal_id = w.id
+--     where w.farmer_id = v_id
+--   loop
+--     if v_line.status = 'approved' and v_line.approved_qty > 0 then
+--       update public.supply_catalog
+--       set reserved_qty = greatest(0, reserved_qty - v_line.approved_qty), updated_at = now()
+--       where id = v_line.catalog_id;
+--     elsif v_line.status in ('handed_over', 'completed') and v_line.handed_qty > 0 then
+--       update public.supply_catalog
+--       set stock_qty = stock_qty + v_line.handed_qty, updated_at = now()
+--       where id = v_line.catalog_id;
+--     end if;
+--   end loop;
+--
+--   delete from public.supply_stock_moves
+--   where withdrawal_id in (select id from public.supply_withdrawals where farmer_id = v_id);
+--   delete from public.member_credit_ledger where farmer_id = v_id;
+--   delete from public.member_credit_limits where farmer_id = v_id;
+--   delete from public.supply_withdrawals where farmer_id = v_id;   -- รายการสินค้าในสลิปลบตามอัตโนมัติ
+--   delete from public.group_members where farmer_id = v_id;
+--   delete from public.farmer_followups where farmer_id = v_id;
+--   delete from public.farm_logs where farmer_id = v_id;
+--
+--   -- ค่าเริ่มต้นตอนสมัคร
+--   update public.profiles
+--   set role = 'farmer', group_id = 'pakmai', group_name = 'กลุ่มวิสาหกิจชุมชน ต.ผักไหม', updated_at = now()
+--   where id = v_id;
+--
+--   raise notice 'รีเซตบัญชี % เรียบร้อย', v_login;
+-- end;
+-- $$;
+-- commit;

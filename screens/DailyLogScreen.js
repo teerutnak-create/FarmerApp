@@ -14,6 +14,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import ReadAloudLabel from '../components/ReadAloudLabel';
 import { hasSelectionOrVoice } from '../utils/hasSelectionOrVoice';
 import { themeStyle, useBrandRole, useThemeMode } from '../components/ui/theme';
+import { pickPhoto } from '../lib/pickPhoto';
+import { addExternalReceipt, voidExternalReceipt } from '../services/receiptService';
+import { describeInput } from '../lib/logDetails';
 
 const LAST_WATER_LEVEL_KEY = 'daily_log_last_water_level_v1';
 const INPUT_SOURCES = ['ทำเอง', 'ธนาคารปุ๋ยหมัก', 'กลุ่ม/สหกรณ์', 'ซื้อ'];
@@ -22,7 +25,7 @@ const SEED_TREATMENT_OPTIONS = ['ไม่คลุก', 'คลุกยา'];
 const GMO_OPTIONS = ['ไม่ใช่ GMO', 'ไม่แน่ใจ'];
 const MACHINERY_OPTIONS = ['ไม่ใช้', 'รถไถ', 'รถดำนา/หยอด', 'เครื่องพ่น', 'โดรน', 'รถเกี่ยว'];
 
-export default function DailyLogScreen({ onSave, onClose, isOfficer = false, targetFarmer = null, initialData = null }) {
+export default function DailyLogScreen({ onSave, onClose, isOfficer = false, targetFarmer = null, initialData = null, user = null }) {
   const themeMode = useThemeMode();
   const brandRole = useBrandRole();
   // 🟢 ธีมสีสลับตาม Role
@@ -69,6 +72,13 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
   const [inputNotDone, setInputNotDone] = useState(false);
   const [inputSource, setInputSource] = useState('');
   const [receiptNo, setReceiptNo] = useState('');
+  // รูปใบเสร็จของที่ซื้อจากข้างนอก (ปุ๋ย/ปัจจัย และวัตถุดิบน้ำหมัก/สารชีวภัณฑ์)
+  const [inputReceipts, setInputReceipts] = useState([]);
+  const [selfMadeReceipts, setSelfMadeReceipts] = useState([]);
+  // id ในทะเบียนใบเสร็จ (เรียงตรงกับรูป) · null = ยังไม่ได้ลงทะเบียน
+  const [inputReceiptIds, setInputReceiptIds] = useState([]);
+  const [selfMadeReceiptIds, setSelfMadeReceiptIds] = useState([]);
+  const [uploadingReceipt, setUploadingReceipt] = useState(null);
   const [seedTreatment, setSeedTreatment] = useState('');
   const [gmoStatus, setGmoStatus] = useState('');
 
@@ -146,6 +156,10 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
       if (initialData.workerNotDone !== undefined) setWorkerNotDone(initialData.workerNotDone);
       if (initialData.input?.source) setInputSource(initialData.input.source);
       if (initialData.input?.receiptNo) setReceiptNo(initialData.input.receiptNo);
+      setInputReceipts(initialData.input?.receiptPhotos || []);
+      setSelfMadeReceipts(initialData.selfMade?.receiptPhotos || []);
+      setInputReceiptIds(initialData.input?.receiptIds || []);
+      setSelfMadeReceiptIds(initialData.selfMade?.receiptIds || []);
       if (initialData.input?.seedTreatment) setSeedTreatment(initialData.input.seedTreatment);
       if (initialData.input?.gmoStatus) setGmoStatus(initialData.input.gmoStatus);
       if (initialData.selfMade?.ratio) setSelfMadeRatio(initialData.selfMade.ratio);
@@ -236,6 +250,101 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
       ))}
     </View>
   );
+
+  // 🧾 ช่องแนบรูปใบเสร็จ: ถ่ายใหม่หรือเลือกรูปที่มีในเครื่อง
+  // แนบแล้วลงทะเบียนใบเสร็จทันที (เรียงตามเวลาอัปโหลด) · ลบรูป = ยกเลิกใบเสร็จนั้น แต่ยังเก็บไว้ให้ตรวจย้อนหลัง
+  const receiptFarmerId = isOfficer ? targetFarmer?.id : user?.id;
+  const receiptState = {
+    input: [inputReceipts, setInputReceipts, inputReceiptIds, setInputReceiptIds],
+    selfMade: [selfMadeReceipts, setSelfMadeReceipts, selfMadeReceiptIds, setSelfMadeReceiptIds],
+  };
+
+  const addReceipt = async (section, camera) => {
+    const [, setPhotos, , setIds] = receiptState[section];
+    let picked;
+    try {
+      picked = await pickPhoto({ camera });
+    } catch (error) {
+      showAlert('เปิดรูปไม่ได้', error?.message || 'กรุณาตรวจสอบสิทธิ์กล้องหรือคลังภาพ');
+      return;
+    }
+    if (!picked?.uri) return;
+    setUploadingReceipt(section);
+    let id = null;
+    try {
+      id = await addExternalReceipt(user, {
+        farmerId: receiptFarmerId,
+        image: picked.uri,
+        section,
+        receiptNo: section === 'input' ? receiptNo : '',
+      });
+    } catch (error) {
+      showAlert('ยังไม่ได้ลงทะเบียนใบเสร็จ', `${error?.message || 'บันทึกไม่สำเร็จ'}\nรูปยังแนบอยู่ในบันทึกนี้`);
+    } finally {
+      setUploadingReceipt(null);
+    }
+    setPhotos((list) => [...list, picked.uri]);
+    setIds((list) => [...list, id]);
+  };
+
+  const removeReceipt = (section, index) => {
+    const [, setPhotos, ids, setIds] = receiptState[section];
+    const id = ids[index];
+    setPhotos((list) => list.filter((_, i) => i !== index));
+    setIds((list) => list.filter((_, i) => i !== index));
+    if (id) {
+      voidExternalReceipt(user, { id, farmerId: receiptFarmerId, reason: 'ลบรูปออกจากบันทึกประจำวัน' })
+        .catch((error) => showAlert('ยกเลิกใบเสร็จไม่สำเร็จ', error?.message || 'กรุณาลองใหม่'));
+    }
+  };
+
+  const renderReceiptField = (section, sectionName) => {
+    const receipts = receiptState[section][0];
+    return (
+    <View style={[styles.receiptBox, { borderColor: themeBorder }]}>
+      <Text style={[styles.receiptTitle, { color: themePrimary }]}>🧾 รูปใบเสร็จ (กรณีซื้อจากข้างนอก)</Text>
+      <Text style={styles.receiptHint}>แนบแล้วเก็บเข้าทะเบียนใบเสร็จทันที ดูย้อนหลังได้ที่ "ใบเสร็จของฉัน"</Text>
+      <View style={styles.receiptRow}>
+        <TouchableOpacity
+          style={[styles.receiptBtn, { borderColor: themePrimary }]}
+          onPress={() => addReceipt(section, true)}
+          disabled={uploadingReceipt === section}
+          accessibilityRole="button"
+          accessibilityLabel={`ถ่ายรูปใบเสร็จ${sectionName}`}
+        >
+          <Text style={[styles.receiptBtnText, { color: themePrimary }]}>📷 ถ่ายรูปใบเสร็จ</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.receiptBtn, { borderColor: themePrimary }]}
+          onPress={() => addReceipt(section, false)}
+          disabled={uploadingReceipt === section}
+          accessibilityRole="button"
+          accessibilityLabel={`เลือกรูปใบเสร็จ${sectionName}`}
+        >
+          <Text style={[styles.receiptBtnText, { color: themePrimary }]}>🖼️ เลือกจากเครื่อง</Text>
+        </TouchableOpacity>
+      </View>
+      {uploadingReceipt === section && <Text style={styles.receiptHint}>กำลังลงทะเบียนใบเสร็จ...</Text>}
+      {receipts.length > 0 && (
+        <View style={styles.receiptThumbs}>
+          {receipts.map((uri, index) => (
+            <View key={`${String(uri).slice(-24)}-${index}`} style={styles.receiptThumbWrap}>
+              <Image source={{ uri }} style={styles.receiptThumb} accessibilityLabel={`ใบเสร็จ${sectionName} ${index + 1}`} />
+              <TouchableOpacity
+                onPress={() => removeReceipt(section, index)}
+                accessibilityRole="button"
+                accessibilityLabel={`ลบใบเสร็จ${sectionName} ${index + 1}`}
+                hitSlop={8}
+              >
+                <Text style={styles.removePhotoText}>ลบรูป</Text>
+              </TouchableOpacity>
+            </View>
+          ))}
+        </View>
+      )}
+    </View>
+    );
+  };
 
   // 🎙️ สถานะการฟังเสียง (เก็บชื่อหมวดที่กำลังฟังอยู่)
   const [listeningSection, setListeningSection] = useState(null);
@@ -407,7 +516,7 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
     if (
       !waterNotDone &&
       (!hasSelectionOrVoice(waterSource, waterNote) ||
-        !hasSelectionOrVoice(waterLevel, waterNote))
+        (waterSource === 'บ่อน้ำประจำแปลง' && !hasSelectionOrVoice(waterLevel, waterNote)))
     ) {
       missingFields.push('การจัดการน้ำ');
     }
@@ -449,6 +558,8 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
         type: inputType,
         source: inputSource,
         receiptNo: receiptNo.trim(),
+        receiptPhotos: inputReceipts,
+        receiptIds: inputReceiptIds,
         seedTreatment: inputType === 'เมล็ดพันธุ์' ? seedTreatment : '',
         gmoStatus: inputType === 'เมล็ดพันธุ์' ? gmoStatus : '',
         quantity: inputQuantity,
@@ -461,6 +572,8 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
         formula: selfMadeFormula,
         ratio: selfMadeRatio.trim(),
         icsRequested: requestIcsApproval,
+        receiptPhotos: selfMadeReceipts,
+        receiptIds: selfMadeReceiptIds,
         note: selfMadeNote,
         notDone: selfMadeNotDone,
         photoUri: selfMadePhotos[0],
@@ -491,6 +604,23 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
       category: 'ACTIVITY',
       timestamp: new Date().toISOString(),
     };
+
+    // บันทึกที่มาจากแชท: เก็บรายการกิจกรรม/ปัจจัยหลายรายการไว้ · รายการปัจจัยแรกใช้ค่าที่แก้ในฟอร์ม
+    if (Array.isArray(initialData?.activities) || Array.isArray(initialData?.inputs)) {
+      const chatInputs = Array.isArray(initialData.inputs) ? initialData.inputs : [];
+      const firstEdited = inputNotDone ? null : {
+        ...(chatInputs[0] || {}),
+        ...logData.input,
+        amount: chatInputs[0] && logData.input.quantity === initialData.input?.quantity ? chatInputs[0].amount : null,
+        unit: chatInputs[0] && logData.input.quantity === initialData.input?.quantity ? chatInputs[0].unit : '',
+      };
+      logData.activities = (initialData.activities || []).filter((act) => selectedActivity.split(', ').includes(act.name));
+      logData.inputs = [firstEdited, ...chatInputs.slice(1)].filter(Boolean);
+      logData.recordedVia = initialData.recordedVia || 'chat';
+      if (initialData.input?.withdrawalReceiptId && logData.input.receiptNo === initialData.input.receiptNo) {
+        logData.input.withdrawalReceiptId = initialData.input.withdrawalReceiptId;
+      }
+    }
 
     // จำระดับน้ำล่าสุดไว้ใช้ครั้งถัดไป
     if (!waterNotDone && waterLevel) {
@@ -697,6 +827,14 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
           >
             📦 2. ปุ๋ยและปัจจัยที่ใช้
           </ReadAloudLabel>
+          {Array.isArray(initialData?.inputs) && initialData.inputs.length > 1 ? (
+            <View style={styles.chatExtraBox}>
+              <Text style={styles.chatExtraTitle}>รายการจากแชท (ช่องด้านล่างแก้ได้เฉพาะรายการแรก)</Text>
+              {initialData.inputs.map((inp, idx) => (
+                <Text key={`chat-input-${idx}`} style={styles.chatExtraLine}>{idx + 1}. {describeInput(inp)}{inp.receiptNo ? ` · ใบเสร็จ ${inp.receiptNo}` : ''}</Text>
+              ))}
+            </View>
+          ) : null}
           <TouchableOpacity
             style={[
               styles.bigChip,
@@ -754,6 +892,7 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
             value={receiptNo}
             onChangeText={setReceiptNo}
           />
+          {renderReceiptField('input', 'ปุ๋ยและปัจจัย')}
           {renderPhotoField(inputPhotos, setInputPhotos, 'แหล่งที่มาและใบเสร็จ')}
           {inputType === 'เมล็ดพันธุ์' && (
             <>
@@ -882,6 +1021,7 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
 
           <Text style={[styles.label, styles.labelRow]}>วัตถุดิบ/สัดส่วน (ย่อ):</Text>
           {renderSpeechBox(selfMadeRatio, setSelfMadeRatio, () => handleSpeechToText(selfMadeRatio, setSelfMadeRatio, 'วัตถุดิบและสัดส่วน'), 'วัตถุดิบและสัดส่วน', 'เช่น ปลา 3 : กากน้ำตาล 1')}
+          {renderReceiptField('selfMade', 'วัตถุดิบน้ำหมักและสารชีวภัณฑ์')}
 
           <View style={styles.switchRow}>
             <ReadAloudLabel
@@ -1243,6 +1383,15 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
 }
 
 const styles = StyleSheet.create({
+  receiptBox: { borderWidth: 1, borderRadius: 14, padding: 12, marginTop: 10, marginBottom: 6, backgroundColor: '#ffffff' },
+  receiptTitle: { fontSize: 15, fontWeight: '800', marginBottom: 2 },
+  receiptHint: { fontSize: 12.5, color: '#6b7280', marginBottom: 8 },
+  receiptRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  receiptBtn: { borderWidth: 1.5, borderRadius: 999, paddingVertical: 8, paddingHorizontal: 14, backgroundColor: '#ffffff' },
+  receiptBtnText: { fontWeight: '700', fontSize: 14 },
+  receiptThumbs: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10 },
+  receiptThumbWrap: { alignItems: 'center' },
+  receiptThumb: { width: 84, height: 84, borderRadius: 10, backgroundColor: '#f3f4f6' },
   container: { flex: 1, backgroundColor: '#f5f8f4' },
   content: { padding: 14, gap: 14, paddingBottom: 40 },
   header: { flexDirection: 'row', alignItems: 'center', marginBottom: 4 },
@@ -1254,6 +1403,9 @@ const styles = StyleSheet.create({
   cardOfficer: { borderColor: '#dbeafa', boxShadow: '0 6px 18px rgba(30, 80, 140, 0.10)' },
   headerTextBox: { flex: 1 },
   sectionTitle: { fontSize: 16, fontWeight: 'bold', color: '#1d2a22' },
+  chatExtraBox: { backgroundColor: '#f1f8f4', borderRadius: 10, padding: 10, marginBottom: 10, borderWidth: 1, borderColor: '#d2e6da' },
+  chatExtraTitle: { fontSize: 13, fontWeight: 'bold', color: '#2e5d45', marginBottom: 4 },
+  chatExtraLine: { fontSize: 14, color: '#1d2a22', marginTop: 2 },
   sectionTitleRow: { marginBottom: 10 },
   label: { fontSize: 14, fontWeight: 'bold', color: '#374151' },
   labelRow: { marginTop: 10, marginBottom: 6 },

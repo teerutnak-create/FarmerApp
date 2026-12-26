@@ -18,10 +18,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fetchLiveMoistureStatus } from '../utils/notify';
 import { s } from '../styles';
 import DailyLogScreen from './DailyLogScreen';
+import DailyLogChatScreen from './DailyLogChatScreen';
 import PhotoScreen from './PhotoScreen';
 import GapRiskScreen from './GapRiskScreen';
 import SupplyWithdrawalScreen from './SupplyWithdrawalScreen';
 import { analyzeGapRisk } from '../lib/gapRiskAnalysis';
+import { isActiveMember } from '../services/groupMemberService';
 import PlotInfoScreen from './PlotInfoScreen';
 import YieldScreen from './YieldScreen';
 import RiskLogScreen from './RiskLogScreen';
@@ -69,6 +71,9 @@ import { shouldRemindForDate } from '../lib/dailyLogReminderLogic';
 import { USERS as DEFAULT_USERS } from '../data/users';
 import ReadAloudLabel from '../components/ReadAloudLabel';
 import FloatingAssistantButton from '../components/FloatingAssistantButton';
+import TestCheatButton from '../components/TestCheatButton';
+import ReceiptsView from '../components/receipts/ReceiptsView';
+import { SHOW_TEST_TOOLS } from '../services/testResetService';
 import useOfficialDashboardData from '../hooks/useOfficialDashboardData';
 
 const HARVEST = 'เกี่ยวข้าวเสร็จแล้ว';
@@ -126,9 +131,10 @@ const FARMER_TAB_TITLES = {
   more: 'เมนูเพิ่มเติม',
 };
 
-export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpdateLog, onDeleteLog, onLogout }) {
+export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpdateLog, onDeleteLog, onLogout, onRefresh }) {
   const myLogs = (logs || []).filter((log) => !log.farmerId || log.farmerId === user?.id);
   const [editingLog, setEditingLog] = useState(null);
+  const [logFormMode, setLogFormMode] = useState(false); // บันทึกใหม่: แชทเป็นค่าเริ่มต้น กดเปลี่ยนเป็นฟอร์มได้
   // ที่ตั้งแปลงและสถานะของเกษตรกรคนนี้ (ไม่ผูกกับ ต.ผักไหม — ขึ้นกับแปลงของแต่ละคน)
   const [recordMode, setRecordMode] = useState('daily');
   const [bottomTab, setBottomTab] = useState('home');
@@ -139,6 +145,13 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
     loadNetworkState().then((loaded) => { if (active) setNetState(loaded); }).catch(() => {});
     return () => { active = false; };
   }, [user?.id, bottomTab]);
+  // ระบบเบิกสินค้าใช้ได้เฉพาะสมาชิกวิสาหกิจ (บัญชีจริงเช็กจากตาราง group_members)
+  const [supplyMember, setSupplyMember] = useState(false);
+  useEffect(() => {
+    let active = true;
+    isActiveMember(user, netState).then((v) => { if (active) setSupplyMember(v); }).catch(() => {});
+    return () => { active = false; };
+  }, [user, netState]);
   const farmProfile = findFarmer(netState, user?.id);
   const myApplication = findMyApplication(netState, user?.id);
   const myJoinRequest = findMyJoinRequest(netState, user?.id);
@@ -266,6 +279,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
   // 🟢 ฟังก์ชันย้อนกลับไปหน้าหลัก (บริการประจำวัน) สำหรับทุกปุ่ม
   const goHomeDaily = () => {
     setEditingLog(null);
+    setLogFormMode(false);
     setMoreFocus(null);
     setPage('home');
     setShowMore(false);
@@ -275,6 +289,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
   };
 
   const closeSubForm = () => {
+    setLogFormMode(false);
     if (editingLog) {
       setEditingLog(null);
       setPage('history');
@@ -343,18 +358,40 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
       />
     );
   }
+  if (page === 'form' && !editingLog && !logFormMode) {
+    return renderSubPageWithBack(
+      '💬 บันทึกกิจกรรมวันนี้',
+      <DailyLogChatScreen
+        user={user}
+        supplyMember={supplyMember}
+        onSave={handleSaveSubForm}
+        onClose={closeSubForm}
+        onUseForm={() => setLogFormMode(true)}
+      />
+    );
+  }
   if (page === 'form') {
     return renderSubPageWithBack(
       editingLog ? '✏️ แก้ไขกิจกรรมประจำวัน' : '📝 บันทึกกิจกรรมวันนี้',
       <DailyLogScreen
         initialData={editingLog}
+        user={user}
         onSave={handleSaveSubForm}
         onClose={closeSubForm}
       />,
       closeSubForm
     );
   }
-  if (page === 'withdrawals') {
+  // ไม่ใช่สมาชิก = เข้าระบบเบิกไม่ได้เลย (ไม่แสดงหน้าใด ๆ ของระบบเบิก)
+  if (page === 'receipts') {
+    return renderSubPageWithBack(
+      '🧾 ใบเสร็จของฉัน',
+      <View style={{ flex: 1, padding: 16 }}>
+        <ReceiptsView actor={user} farmerId={user?.id} farmerName={user?.name} groupName={user?.groupName || user?.group_name} includeWithdrawals={supplyMember} />
+      </View>
+    );
+  }
+  if (page === 'withdrawals' && supplyMember) {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: '#f5f8f4' }}>
         <SupplyWithdrawalScreen
@@ -557,6 +594,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
   const searchItems = [
     ...quickMenuItems.map((it) => ({ ...it, keywords: it.key === 'form' ? 'บันทึก กิจกรรม รายวัน ปุ๋ย น้ำ' : it.key === 'plot' ? 'แปลง ที่ดิน ไร่ แผนที่' : it.key === 'yield' ? 'ผลผลิต เก็บเกี่ยว ข้าว' : it.key === 'gapRisk' ? 'gap ความเสี่ยง มาตรฐาน แจ้งเตือน วิเคราะห์ แก้ไข' : it.key === 'news' ? 'ราคา ข่าว ตลาด อากาศ' : it.key === 'annual' ? 'ปฏิทิน แผน ปี' : it.key === 'community' ? 'กลุ่ม แดชบอร์ด ชุมชน' : it.key === 'network' ? 'สมาชิก คำขอเข้ากลุ่ม เข้าร่วมกลุ่ม ใบสมัคร เครือข่าย วิสาหกิจ ics อินทรีย์ ล็อต' : 'โปรไฟล์ บัญชี' })),
     { key: 'history', icon: '📋', label: 'ประวัติการบันทึกของฉัน', keywords: 'ย้อนหลัง ประวัติ แก้ไข ลบ รายการ', onPress: () => setPage('history') },
+    { key: 'receipts', icon: '🧾', label: 'ใบเสร็จของฉัน', keywords: supplyMember ? 'ใบเสร็จ สลิป เบิก ซื้อ หลักฐาน' : 'ใบเสร็จ ซื้อ หลักฐาน', onPress: () => setPage('receipts') },
     { key: 'assistant', icon: '🤖', label: 'ผู้ช่วย AI', keywords: 'ถาม แชท ช่วย ai', onPress: () => setPage('assistant') },
     { key: 'moisture', icon: '💧', label: 'วัดความชื้นดิน', keywords: 'ความชื้น เซนเซอร์ น้ำ', onPress: () => { setPage('home'); setBottomTab('home'); openMore('moisture'); } },
     { key: 'tab-chat', icon: '💬', label: 'แชท/ปรึกษา (ผู้ช่วย AI)', keywords: 'คุย เจ้าหน้าที่ ai ถาม', onPress: () => { setPage('home'); setBottomTab('chat'); } },
@@ -768,15 +806,29 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
               <Text style={[hm.videoArrow, { color: '#b91c1c' }]}>›</Text>
             </TouchableOpacity>
           )}
+          {supplyMember && (
           <TouchableOpacity
             style={[hm.videoBtn, { marginBottom: 10 }]}
             onPress={() => setPage('withdrawals')}
-            accessibilityLabel="รายการเบิกสินค้า"
+            accessibilityLabel="เบิกสินค้าจากวิสาหกิจ"
           >
             <View style={[hm.videoIcon, { backgroundColor: '#e8f5e9' }]}><Text style={{ fontSize: 22 }}>🧾</Text></View>
             <View style={{ flex: 1 }}>
-              <Text style={hm.videoTitle}>รายการเบิกสินค้าของฉัน</Text>
-              <Text style={hm.videoSub}>ดูประวัติการเบิกและรูปใบเสร็จจากวิสาหกิจ</Text>
+              <Text style={hm.videoTitle}>เบิกสินค้าจากวิสาหกิจ</Text>
+              <Text style={hm.videoSub}>ดูของในคลัง · ขอเบิก · สลิปและยอดค้างของฉัน</Text>
+            </View>
+            <Text style={hm.videoArrow}>›</Text>
+          </TouchableOpacity>
+          )}
+          <TouchableOpacity
+            style={[hm.videoBtn, { marginBottom: 10 }]}
+            onPress={() => setPage('receipts')}
+            accessibilityLabel="ใบเสร็จของฉัน"
+          >
+            <View style={[hm.videoIcon, { backgroundColor: '#fff7e6' }]}><Text style={{ fontSize: 22 }}>🧾</Text></View>
+            <View style={{ flex: 1 }}>
+              <Text style={hm.videoTitle}>ใบเสร็จของฉัน</Text>
+              <Text style={hm.videoSub}>{supplyMember ? 'ใบเสร็จการเบิก · รูปใบเสร็จที่ซื้อจากข้างนอก' : 'รูปใบเสร็จของที่ซื้อจากข้างนอก'}</Text>
             </View>
             <Text style={hm.videoArrow}>›</Text>
           </TouchableOpacity>
@@ -1045,6 +1097,16 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
 
       {bottomTab !== 'chat' && (
         <FloatingAssistantButton onPress={openAssistantChat} />
+      )}
+
+      {SHOW_TEST_TOOLS && isHomeScreen && user?.role !== 'officer' && (
+        <TestCheatButton
+          user={user}
+          onDone={async () => {
+            setNetState(await loadNetworkState());
+            if (onRefresh) onRefresh();
+          }}
+        />
       )}
 
       {/* Modal Profile */}

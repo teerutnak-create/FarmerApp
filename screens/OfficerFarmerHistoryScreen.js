@@ -6,6 +6,8 @@ import { Text, TextInput } from '../components/ui/Typography';
 import FarmerHistoryScreen, { getLogKind } from './FarmerHistoryScreen';
 import { findFarmer } from '../services/farmerNetworkService';
 import { MEMBER_STATUS } from '../data/icsRules';
+import ReceiptsView from '../components/receipts/ReceiptsView';
+import { describeInput, logInputs } from '../lib/logDetails';
 
 const THREE_YEARS_MS = 3 * 365.25 * 24 * 60 * 60 * 1000;
 
@@ -63,11 +65,15 @@ const extractPhotoEntries = (logs = [], evidenceMap = {}) => {
 
     const groups = [
       [log.input?.photoUris, log.input?.photoUri, receiptNo ? `ใบเสร็จ/ปัจจัย (${receiptNo})` : 'ปุ๋ย/ปัจจัยที่ใช้'],
+      [log.input?.receiptPhotos, null, receiptNo ? `ใบเสร็จ/ปัจจัย (${receiptNo})` : 'ใบเสร็จปุ๋ย/ปัจจัย'],
       [log.selfMade?.photoUris, log.selfMade?.photoUri, 'น้ำหมัก/สารทำเอง'],
+      [log.selfMade?.receiptPhotos, null, 'ใบเสร็จวัตถุดิบน้ำหมัก/สารชีวภัณฑ์'],
       [log.water?.photoUris, log.water?.photoUri, 'การจัดการน้ำ'],
       [log.workerPhotoUris, log.workerPhotoUri, 'ผู้ปฏิบัติงาน/เครื่องจักร'],
       [log.additionalActivityPhotoUris, log.additionalActivityPhotoUri, 'กิจกรรมเพิ่มเติม'],
       [log.moisturePhotoUris, log.moisturePhotoUri, 'วัดความชื้น'],
+      // บันทึกจากแชท: ปัจจัยรายการที่ 2 เป็นต้นไป (รายการแรกอยู่ใน input แล้ว)
+      ...(Array.isArray(log.inputs) ? log.inputs.slice(1).map((inp) => [inp.receiptPhotos, null, inp.receiptNo ? `ใบเสร็จ/ปัจจัย (${inp.receiptNo})` : `ใบเสร็จ${inp.type || 'ปุ๋ย/ปัจจัย'}`]) : []),
     ];
 
     for (const [list, single, label] of groups) {
@@ -97,17 +103,18 @@ const extractPhotoEntries = (logs = [], evidenceMap = {}) => {
 const extractReceipts = (logs = []) => {
   const receipts = [];
   for (const log of logs) {
-    if (log.input?.receiptNo) {
+    logInputs(log).forEach((inp, idx) => {
+      if (!inp.receiptNo) return;
       receipts.push({
-        id: `${log.id}-input`,
-        kind: 'ใบเสร็จซื้อปัจจัยการผลิต',
-        receiptNo: log.input.receiptNo,
-        detail: [log.input.type, log.input.quantity, log.input.source].filter(Boolean).join(' · '),
+        id: `${log.id}-input${idx ? `-${idx}` : ''}`,
+        kind: inp.source === 'กลุ่ม/สหกรณ์' ? 'ใบเสร็จการเบิกปัจจัยการผลิต' : 'ใบเสร็จซื้อปัจจัยการผลิต',
+        receiptNo: inp.receiptNo,
+        detail: describeInput(inp),
         plot: log.plot || '',
         time: log.time,
-        photoUri: log.input.photoUri || log.input.photoUris?.[0] || null,
+        photoUri: inp.photoUri || inp.photoUris?.[0] || inp.receiptPhotos?.[0] || null,
       });
-    }
+    });
     if (log.sale?.receiptNo) {
       receipts.push({
         id: `${log.id}-sale`,
@@ -129,6 +136,7 @@ const extractReceipts = (logs = []) => {
 };
 
 export default function OfficerFarmerHistoryScreen({
+  user = null,
   farmers = [],
   logs = [],
   evidenceByFarmer = {},
@@ -300,7 +308,8 @@ export default function OfficerFarmerHistoryScreen({
           {[
             { key: 'logs', label: `ประวัติ (${filteredYearLogs.length})` },
             { key: 'plots', label: 'แปลงนา & ผลผลิต' },
-            { key: 'media', label: `ใบเสร็จ & รูป (${receipts.length + photos.length})` },
+            { key: 'receipts', label: 'ทะเบียนใบเสร็จ' },
+            { key: 'media', label: `รูปจากบันทึก (${receipts.length + photos.length})` },
           ].map((tab) => {
             const active = sectionTab === tab.key;
             return (
@@ -316,6 +325,19 @@ export default function OfficerFarmerHistoryScreen({
             );
           })}
         </View>
+
+        {sectionTab === 'receipts' && (
+          <View style={{ flex: 1, paddingHorizontal: 16, paddingTop: 12 }}>
+            <ReceiptsView
+              key={selectedFarmer.id}
+              actor={user}
+              farmerId={selectedFarmer.id}
+              farmerName={selectedFarmer.name}
+              accent="#0284c7"
+              soft="#e0f2fe"
+            />
+          </View>
+        )}
 
         {sectionTab === 'logs' && (
           <View style={{ flex: 1 }}>
