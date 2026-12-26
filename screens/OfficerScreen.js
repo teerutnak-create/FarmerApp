@@ -1276,6 +1276,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: '#eff7ff' }}>
         <OfficerFarmerHistoryScreen
+          user={user}
           farmers={farmersList}
           logs={effectiveLogs}
           evidenceByFarmer={evidenceByFarmer}
@@ -1293,6 +1294,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
     return (
       <DailyLogScreen
         isOfficer={true}
+        user={user}
         targetFarmer={targetFarmerForAdd}
         initialData={editingLogData}
         onSave={(type, data) => {

@@ -143,10 +143,12 @@ export default function FarmerHistoryScreen({ logs = [], onEdit, onUpdate, onDel
           <DetailRow label="ปุ๋ย/ปัจจัยที่ใช้" value={log.input?.notDone ? 'ไม่ได้ทำ' : [log.input?.type, log.input?.quantity].filter(Boolean).join(' ')} />
           <DetailRow label="แหล่งที่มา/ผู้ขาย" value={!log.input?.notDone ? log.input?.source : ''} />
           <DetailRow label="เลขที่ใบเสร็จ" value={!log.input?.notDone ? log.input?.receiptNo : ''} />
+          <DetailRow label="รูปใบเสร็จ" value={!log.input?.notDone && log.input?.receiptPhotos?.length ? `${log.input.receiptPhotos.length} รูป` : ''} />
           <DetailRow label="การคลุกยาเมล็ดพันธุ์" value={log.input?.seedTreatment} />
           <DetailRow label="สถานะ GMO" value={log.input?.gmoStatus} />
           <DetailRow label="น้ำหมัก/สารทำเอง" value={log.selfMade?.notDone ? 'ไม่ได้ทำ' : log.selfMade?.formula} />
           <DetailRow label="วัตถุดิบ/สัดส่วน" value={!log.selfMade?.notDone ? log.selfMade?.ratio : ''} />
+          <DetailRow label="ใบเสร็จวัตถุดิบ" value={!log.selfMade?.notDone && log.selfMade?.receiptPhotos?.length ? `${log.selfMade.receiptPhotos.length} รูป` : ''} />
           <DetailRow label="การจัดการน้ำ" value={log.water?.notDone ? 'ไม่ได้ทำ' : [log.water?.source, log.water?.level].filter(Boolean).join(' · ')} />
           <DetailRow label="ผู้ปฏิบัติงาน" value={log.workerNotDone ? 'ไม่ได้ทำ' : log.worker} />
           <DetailRow label="เครื่องจักร" value={!log.workerNotDone ? log.machinery : ''} />

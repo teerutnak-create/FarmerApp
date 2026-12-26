@@ -2,7 +2,8 @@
 -- เรียกจากแอป: rpc('reset_my_test_account', { p_membership, p_supply, p_logs })
 --   p_membership = ออกจากสมาชิก + ลบงานติดตาม + กลับเป็นกลุ่มค่าเริ่มต้น (บังคับล้างประวัติเบิกด้วย เพราะคนนอกต้องไม่เกี่ยวกับระบบเบิกเลย)
 --   p_supply     = ลบคำขอ/สลิปเบิก ยอดค้าง วงเงิน และคืนของที่จอง/เบิกไปกลับเข้าคลัง
---   p_logs       = ลบบันทึกแปลงทั้งหมดของตัวเอง
+--   p_logs       = ลบบันทึกแปลงทั้งหมดของตัวเอง + รูปใบเสร็จของที่ซื้อจากข้างนอก
+--   (ใบเสร็จออนไลน์ของการเบิกหายไปพร้อมประวัติเบิกเอง)
 -- ทำได้กับบัญชีตัวเองเท่านั้น และเฉพาะบัญชีเกษตรกร (เจ้าหน้าที่รีเซตไม่ได้)
 -- ⚠️ ก่อนเปิดใช้งานจริง ให้ลบฟังก์ชันนี้ทิ้ง: drop function public.reset_my_test_account(boolean, boolean, boolean);
 
@@ -77,6 +78,10 @@ begin
   if p_logs then
     delete from public.farm_logs where farmer_id = v_id;
     get diagnostics v_logs = row_count;
+    -- รูปใบเสร็จของที่ซื้อจากข้างนอก (ถ้ารัน 20261226190000_member_receipts.sql แล้ว)
+    if to_regclass('public.member_receipts') is not null then
+      execute 'delete from public.member_receipts where farmer_id = $1 and kind = ''external''' using v_id;
+    end if;
   end if;
 
   return jsonb_build_object('withdrawals', v_withdrawals, 'logs', v_logs, 'membership', v_member);

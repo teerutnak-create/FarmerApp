@@ -8,6 +8,7 @@ import { isRealAccountId } from './groupMemberService';
 import { forgetFarmerLocally } from './farmerNetworkService';
 import { clearLocalLogs } from './syncService';
 import { resetDemoSupplyForFarmer } from './supplyWithdrawalService';
+import { clearDemoReceipts } from './receiptService';
 
 export const SHOW_TEST_TOOLS = true;
 
@@ -49,7 +50,10 @@ export async function resetMyTestAccount(user, { membership = false, supply = fa
     if (logs) await clearLocalLogs(user.id);
   } else {
     if (doSupply) result.withdrawals = await resetDemoSupplyForFarmer(user.id);
-    if (logs) result.logs = clearDemoLogs(user.id);
+    if (logs) {
+      result.logs = clearDemoLogs(user.id);
+      await clearDemoReceipts(user.id);
+    }
   }
 
   if (membership) await forgetFarmerLocally(user.id);

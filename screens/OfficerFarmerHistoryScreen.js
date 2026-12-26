@@ -6,6 +6,7 @@ import { Text, TextInput } from '../components/ui/Typography';
 import FarmerHistoryScreen, { getLogKind } from './FarmerHistoryScreen';
 import { findFarmer } from '../services/farmerNetworkService';
 import { MEMBER_STATUS } from '../data/icsRules';
+import ReceiptsView from '../components/receipts/ReceiptsView';
 
 const THREE_YEARS_MS = 3 * 365.25 * 24 * 60 * 60 * 1000;
 
@@ -63,7 +64,9 @@ const extractPhotoEntries = (logs = [], evidenceMap = {}) => {
 
     const groups = [
       [log.input?.photoUris, log.input?.photoUri, receiptNo ? `ใบเสร็จ/ปัจจัย (${receiptNo})` : 'ปุ๋ย/ปัจจัยที่ใช้'],
+      [log.input?.receiptPhotos, null, receiptNo ? `ใบเสร็จ/ปัจจัย (${receiptNo})` : 'ใบเสร็จปุ๋ย/ปัจจัย'],
       [log.selfMade?.photoUris, log.selfMade?.photoUri, 'น้ำหมัก/สารทำเอง'],
+      [log.selfMade?.receiptPhotos, null, 'ใบเสร็จวัตถุดิบน้ำหมัก/สารชีวภัณฑ์'],
       [log.water?.photoUris, log.water?.photoUri, 'การจัดการน้ำ'],
       [log.workerPhotoUris, log.workerPhotoUri, 'ผู้ปฏิบัติงาน/เครื่องจักร'],
       [log.additionalActivityPhotoUris, log.additionalActivityPhotoUri, 'กิจกรรมเพิ่มเติม'],
@@ -129,6 +132,7 @@ const extractReceipts = (logs = []) => {
 };
 
 export default function OfficerFarmerHistoryScreen({
+  user = null,
   farmers = [],
   logs = [],
   evidenceByFarmer = {},
@@ -300,7 +304,8 @@ export default function OfficerFarmerHistoryScreen({
           {[
             { key: 'logs', label: `ประวัติ (${filteredYearLogs.length})` },
             { key: 'plots', label: 'แปลงนา & ผลผลิต' },
-            { key: 'media', label: `ใบเสร็จ & รูป (${receipts.length + photos.length})` },
+            { key: 'receipts', label: 'ทะเบียนใบเสร็จ' },
+            { key: 'media', label: `รูปจากบันทึก (${receipts.length + photos.length})` },
           ].map((tab) => {
             const active = sectionTab === tab.key;
             return (
@@ -316,6 +321,19 @@ export default function OfficerFarmerHistoryScreen({
             );
           })}
         </View>
+
+        {sectionTab === 'receipts' && (
+          <View style={{ flex: 1, paddingHorizontal: 16, paddingTop: 12 }}>
+            <ReceiptsView
+              key={selectedFarmer.id}
+              actor={user}
+              farmerId={selectedFarmer.id}
+              farmerName={selectedFarmer.name}
+              accent="#0284c7"
+              soft="#e0f2fe"
+            />
+          </View>
+        )}
 
         {sectionTab === 'logs' && (
           <View style={{ flex: 1 }}>
