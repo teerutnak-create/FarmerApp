@@ -10,6 +10,7 @@ import { TouchableOpacity } from '../components/ui/Touch';
 import { Text, TextInput } from '../components/ui/Typography';
 import { requestAssistant, requestGeneratedImage } from '../lib/assistantApi';
 import { playSpeech, stopSpeechPlayback } from '../lib/speechPlayback';
+import { pickPhoto } from '../lib/pickPhoto';
 
 const WELCOME_MESSAGE = {
   id: 'welcome',
@@ -104,6 +105,8 @@ export default function AssistantScreen(props) {
   const [loading, setLoading] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [speechNotices, setSpeechNotices] = useState({});
+  const [photo, setPhoto] = useState(null); // รูปที่รอส่ง
+  const [showPhotoMenu, setShowPhotoMenu] = useState(false);
   const scrollViewRef = useRef(null);
   const assistantRequestRef = useRef(null);
   const speechRecognitionRef = useRef(null);
@@ -171,6 +174,7 @@ export default function AssistantScreen(props) {
   const handleClearChat = () => {
     if (loading) return;
     setMessages([WELCOME_MESSAGE]);
+    setPhoto(null);
   };
 
   const speakAnswer = async (content, messageId) => {
@@ -286,25 +290,39 @@ export default function AssistantScreen(props) {
     }
   };
 
+  const choosePhoto = async (camera) => {
+    try {
+      const picked = await pickPhoto({ camera });
+      if (!picked?.uri) return;
+      setPhoto(picked);
+      setShowPhotoMenu(false);
+    } catch (error) {
+      Alert.alert('เปิดรูปไม่ได้', error.message);
+    }
+  };
+
   const askAI = async () => {
-    const textToSend = prompt.trim();
+    const textToSend = prompt.trim() || (photo ? 'พืชในรูปนี้เป็นโรคอะไร' : '');
     if (!textToSend || loading) return;
 
     const userMsg = {
       id: Date.now().toString(),
       role: 'user',
       content: textToSend,
+      ...(photo && { imageUrl: photo.uri, imageData: photo.dataUrl }),
     };
 
     const updatedMessages = [...messages, userMsg];
     setMessages(updatedMessages);
     setPrompt('');
+    setPhoto(null);
+    setShowPhotoMenu(false);
     setLoading(true);
     const controller = new AbortController();
     assistantRequestRef.current = controller;
 
     try {
-      if (isImageRequest(textToSend)) {
+      if (!userMsg.imageData && isImageRequest(textToSend)) {
         const image = await requestGeneratedImage(textToSend, controller.signal);
         setMessages((prev) => [
           ...prev,
@@ -326,6 +344,12 @@ export default function AssistantScreen(props) {
       const historyForApi = updatedMessages
         .filter((m) => m.id !== 'welcome')
         .map(({ role, content }) => ({ role, content }));
+      // ส่งเฉพาะรูปล่าสุด เพื่อให้ถามต่อจากรูปเดิมได้โดยข้อมูลไม่ใหญ่เกิน
+      const photoMsg = updatedMessages.filter((m) => m.imageData).pop();
+      if (photoMsg) {
+        const at = updatedMessages.filter((m) => m.id !== 'welcome').indexOf(photoMsg);
+        historyForApi[at].image = photoMsg.imageData;
+      }
 
       const text = await requestAssistant(historyForApi, props.context || '', controller.signal);
 
@@ -430,7 +454,7 @@ export default function AssistantScreen(props) {
                       source={{ uri: msg.imageUrl }}
                       style={styles.generatedImage}
                       resizeMode="contain"
-                      accessibilityLabel="รูปภาพที่ผู้ช่วย AI สร้าง"
+                      accessibilityLabel={isUser ? 'รูปพืชที่ส่งให้ตรวจ' : 'รูปภาพที่ผู้ช่วย AI สร้าง'}
                     />
                   ) : null}
                   {!isUser && msg.growthHistory?.length >= 2 && (
@@ -467,7 +491,36 @@ export default function AssistantScreen(props) {
         </ScrollView>
 
         {/* แถบพิมพ์ข้อความด้านล่าง */}
+        {(showPhotoMenu || photo) && !loading && (
+          <View style={styles.photoBar}>
+            {photo && <Image source={{ uri: photo.uri }} style={styles.photoThumb} />}
+            {photo ? (
+              <TouchableOpacity style={styles.photoChip} onPress={() => setPhoto(null)}>
+                <Text>✕ เอารูปออก</Text>
+              </TouchableOpacity>
+            ) : (
+              <>
+                <TouchableOpacity style={styles.photoChip} onPress={() => choosePhoto(true)}>
+                  <Text>📷 ถ่ายรูปพืช</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.photoChip} onPress={() => choosePhoto(false)}>
+                  <Text>🖼️ เลือกจากเครื่อง</Text>
+                </TouchableOpacity>
+              </>
+            )}
+          </View>
+        )}
+
         <View style={styles.inputBar}>
+          <TouchableOpacity
+            style={styles.micButton}
+            onPress={() => setShowPhotoMenu((shown) => !shown)}
+            disabled={loading}
+            accessibilityRole="button"
+            accessibilityLabel="แนบรูปพืชเพื่อถามโรค"
+          >
+            <Text style={styles.micButtonText}>📷</Text>
+          </TouchableOpacity>
           <TextInput
             style={styles.input}
             placeholder="พิมพ์คำถามหรือกดไมโครโฟน..."
@@ -502,9 +555,9 @@ export default function AssistantScreen(props) {
             </TouchableOpacity>
           ) : (
             <TouchableOpacity
-              style={[styles.sendButton, !prompt.trim() && styles.sendButtonDisabled]}
+              style={[styles.sendButton, !prompt.trim() && !photo && styles.sendButtonDisabled]}
               onPress={askAI}
-              disabled={!prompt.trim()}
+              disabled={!prompt.trim() && !photo}
               activeOpacity={0.8}
             >
               <Text style={styles.sendButtonText}>ส่ง</Text>
@@ -717,6 +770,9 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: '#555',
   },
+  photoBar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: 10, backgroundColor: '#ffffff' },
+  photoThumb: { width: 56, height: 56, borderRadius: 10 },
+  photoChip: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: '#c8d6c8' },
   inputBar: {
     flexDirection: 'row',
     alignItems: 'flex-end',

@@ -49,10 +49,15 @@ const SYSTEM = `คุณคือ "ผู้ช่วยเกษตรอั�
 ข้อมูลของเกษตรกรคนนี้:
 `;
 
+const VISION_RULES = `
+
+เมื่อมีรูปพืชแนบมา: บอกชนิดพืช อาการที่เห็นในรูป โรคหรือศัตรูพืชที่เป็นไปได้ ความมั่นใจ (สูง/กลาง/ต่ำ) และวิธีดูแลเบื้องต้น ถ้ารูปไม่ชัด ไม่ใช่พืช หรือแยกโรคไม่ได้ ให้บอกตรงๆ และขอรูปใหม่ ย้ำว่าเป็นการประเมินเบื้องต้น ควรให้เจ้าหน้าที่ตรวจยืนยัน`;
+
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 export default async function handler(req, res) {
-  res.setHeader('X-FarmerApp-Assistant-Version', 'external-research-20261209');
+  res.setHeader('X-FarmerApp-Assistant-Version', 'external-research-20261209-vision');
+  res.setHeader('Access-Control-Expose-Headers', 'X-FarmerApp-Assistant-Version');
   res.setHeader('Access-Control-Allow-Origin', process.env.ALLOWED_ORIGIN || '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
@@ -75,6 +80,10 @@ export default async function handler(req, res) {
     if (!res.writableEnded) controller.abort();
   });
 
+  // รูปพืชที่แนบมา (data URL) · ข้อความที่เพิ่งส่งมีรูป = ไม่ใช้ทางลัดราคา/สถานที่/แผนที่
+  const hasNewImage = Boolean(messages[messages.length - 1]?.image);
+  const hasImage = messages.slice(-12).some((m) => m.image);
+
   try {
     let sensorContext = '';
     let weatherContext = '';
@@ -84,7 +93,7 @@ export default async function handler(req, res) {
       /ยังไม่ได้ลง|ลงพื้นที่หรือยัง|พื้นที่ไหน|แปลงไหน|ระยะทาง|เดินทาง|แผนที่|ต้องไปที่ไหน|ไกลแค่ไหน|ใกล้ที่สุด|ใกล้ที่สุด/i.test(
         String(messages[messages.length - 1]?.content || '')
       ) && /ข้อมูลแผนที่การลงพื้นที่ของเจ้าหน้าที่/i.test(suppliedContext);
-    if (asksAboutOfficerMap) {
+    if (asksAboutOfficerMap && !hasNewImage) {
       res.setHeader('Content-Type', 'text/plain; charset=utf-8');
       return res.status(200).send(
         'ข้อมูลแผนที่การลงพื้นที่ล่าสุด:\n' +
@@ -109,7 +118,7 @@ export default async function handler(req, res) {
     }
 
     const researchQuery = getResearchQuery(messages);
-    const asksAboutWebResearch = shouldSearchPublicWeb(researchQuery);
+    const asksAboutWebResearch = !hasNewImage && shouldSearchPublicWeb(researchQuery);
     if (asksAboutWebResearch) {
       try {
         webResearchContext = await searchPublicWeb(researchQuery, controller.signal);
@@ -123,7 +132,7 @@ export default async function handler(req, res) {
     const asksAboutAgriculturalPrice =
       isAgriculturalPriceQuery(researchQuery) || isRicePriceQuery(researchQuery);
     const asksAboutNearbyPlace = isNearbyPlaceQuery(researchQuery);
-    if (asksAboutNearbyPlace) {
+    if (asksAboutNearbyPlace && !hasNewImage) {
       res.setHeader('Content-Type', 'text/plain; charset=utf-8');
       return res.status(200).send(
         (webResearchContext
@@ -134,7 +143,7 @@ export default async function handler(req, res) {
       );
     }
 
-    if (asksAboutAgriculturalPrice) {
+    if (asksAboutAgriculturalPrice && !hasNewImage) {
       if (webResearchContext) {
         res.setHeader('Content-Type', 'text/plain; charset=utf-8');
         return res.status(200).send(webResearchContext.replace(/^\n+/, ''));
@@ -145,7 +154,7 @@ export default async function handler(req, res) {
       );
     }
 
-    if (isPriceQuestion(researchQuery) && /ข้อมูลราคาอ้างอิงจากกรมการค้าภายใน/.test(webResearchContext)) {
+    if (!hasNewImage && isPriceQuestion(researchQuery) && /ข้อมูลราคาอ้างอิงจากกรมการค้าภายใน/.test(webResearchContext)) {
       res.setHeader('Content-Type', 'text/plain; charset=utf-8');
       return res.status(200).send(webResearchContext.replace(/^\n+/, ''));
     }
@@ -167,7 +176,12 @@ export default async function handler(req, res) {
 
     const contents = messages.slice(-12).map((m) => ({
       role: m.role === 'assistant' ? 'model' : 'user',
-      parts: [{ text: String(m.content || '') }],
+      parts: [
+        { text: String(m.content || '') },
+        ...(/^data:image\/[\w.+-]+;base64,/.test(m.image || '')
+          ? [{ inlineData: { mimeType: m.image.slice(5, m.image.indexOf(';')), data: m.image.slice(m.image.indexOf(',') + 1) } }]
+          : []),
+      ],
     }));
 
     let data = null;
@@ -193,7 +207,8 @@ export default async function handler(req, res) {
               String(context).slice(0, 3000) +
               weatherContext.slice(0, 3000) +
               sensorContext.slice(0, 3000) +
-              webResearchContext.slice(0, 4000),
+              webResearchContext.slice(0, 4000) +
+              (hasImage ? VISION_RULES : ''),
           }],
         },
         contents,
