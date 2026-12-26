@@ -120,6 +120,24 @@ const withDemo = (fn) => {
 
 const readDemo = () => withDemo((db) => db);
 
+// 🧪 เมนูทดสอบ (บัญชีทดลอง): ลบคำขอ/สลิป/ยอดค้างของเกษตรกรคนนี้ และคืนของเข้าคลัง
+export const resetDemoSupplyForFarmer = (farmerId) => withDemo((db) => {
+  const mine = db.withdrawals.filter((w) => w.farmer_id === farmerId);
+  const ids = new Set(mine.map((w) => w.id));
+  for (const w of mine) {
+    for (const line of w.items || []) {
+      const cat = db.catalog.find((c) => c.id === line.catalog_id);
+      if (!cat) continue;
+      if (w.status === 'approved') cat.reserved_qty = Math.max(0, (cat.reserved_qty || 0) - (Number(line.approved_qty) || 0));
+      else if (w.status === 'handed_over' || w.status === 'completed') cat.stock_qty += Number(line.handed_qty) || 0;
+    }
+  }
+  db.moves = db.moves.filter((m) => !ids.has(m.withdrawal_id));
+  db.ledger = db.ledger.filter((l) => l.farmer_id !== farmerId);
+  db.withdrawals = db.withdrawals.filter((w) => w.farmer_id !== farmerId);
+  return mine.length;
+});
+
 const demoNextNo = (db, prefix) => {
   const year = new Date().getFullYear() + 543;
   const key = `${prefix}-${year}`;

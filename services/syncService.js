@@ -54,6 +54,12 @@ const getQueue = async (userId) => {
   return queue;
 };
 
+// 🧪 เมนูทดสอบ: ล้างบันทึกที่เก็บในเครื่องและคิวที่รอส่ง (กันบันทึกเก่าถูกส่งกลับขึ้นฐานข้อมูลอีก)
+export const clearLocalLogs = async (userId) => {
+  await writeValue(cacheKey(userId), []);
+  await writeValue(queueKey(userId), []);
+};
+
 export const saveLogsCache = async (userId, logs) => {
   await writeValue(cacheKey(userId), logs);
 };

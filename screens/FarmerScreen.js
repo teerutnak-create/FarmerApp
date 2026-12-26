@@ -70,6 +70,8 @@ import { shouldRemindForDate } from '../lib/dailyLogReminderLogic';
 import { USERS as DEFAULT_USERS } from '../data/users';
 import ReadAloudLabel from '../components/ReadAloudLabel';
 import FloatingAssistantButton from '../components/FloatingAssistantButton';
+import TestCheatButton from '../components/TestCheatButton';
+import { SHOW_TEST_TOOLS } from '../services/testResetService';
 import useOfficialDashboardData from '../hooks/useOfficialDashboardData';
 
 const HARVEST = 'เกี่ยวข้าวเสร็จแล้ว';
@@ -127,7 +129,7 @@ const FARMER_TAB_TITLES = {
   more: 'เมนูเพิ่มเติม',
 };
 
-export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpdateLog, onDeleteLog, onLogout }) {
+export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpdateLog, onDeleteLog, onLogout, onRefresh }) {
   const myLogs = (logs || []).filter((log) => !log.farmerId || log.farmerId === user?.id);
   const [editingLog, setEditingLog] = useState(null);
   // ที่ตั้งแปลงและสถานะของเกษตรกรคนนี้ (ไม่ผูกกับ ต.ผักไหม — ขึ้นกับแปลงของแต่ละคน)
@@ -1056,6 +1058,16 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
 
       {bottomTab !== 'chat' && (
         <FloatingAssistantButton onPress={openAssistantChat} />
+      )}
+
+      {SHOW_TEST_TOOLS && isHomeScreen && user?.role !== 'officer' && (
+        <TestCheatButton
+          user={user}
+          onDone={async () => {
+            setNetState(await loadNetworkState());
+            if (onRefresh) onRefresh();
+          }}
+        />
       )}
 
       {/* Modal Profile */}

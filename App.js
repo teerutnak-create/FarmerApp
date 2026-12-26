@@ -486,6 +486,7 @@ function AppContent() {
         onUpdateLog={handleUpdateLog}
         onDeleteLog={handleDeleteLog}
         onLogout={handleLogout}
+        onRefresh={handleRefreshLogs}
       />
     );
   };

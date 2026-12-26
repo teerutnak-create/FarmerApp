@@ -51,6 +51,21 @@ const save = async (state) => {
 
 export const resetNetworkState = () => save(initialState());
 
+// 🧪 เมนูทดสอบ: ลบเกษตรกรคนนี้ออกจากข้อมูลเครือข่ายในเครื่อง (สมาชิก ใบสมัคร คำขอเข้าร่วม) เหมือนเพิ่งสมัคร
+export const forgetFarmerLocally = async (farmerId) => {
+  const state = await loadNetworkState();
+  const memberInfo = { ...state.memberInfo };
+  delete memberInfo[farmerId];
+  return save({
+    ...state,
+    memberIds: state.memberIds.filter((id) => id !== farmerId),
+    applications: state.applications.filter((app) => app.applicantId !== farmerId),
+    joinRequests: state.joinRequests.filter((req) => req.accountId !== farmerId),
+    customFarmers: state.customFarmers.filter((farmer) => farmer.id !== farmerId),
+    memberInfo,
+  });
+};
+
 const todayIso = (now = new Date()) =>
   `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 const daysBetween = (fromIso, now = new Date()) =>
