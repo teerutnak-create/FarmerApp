@@ -181,6 +181,9 @@ export default function LoginScreen({ onLogin }) {
     setDob(`${day}/${month}/${Number(year) + 543}`);
   };
 
+  const [signUpRole, setSignUpRole] = useState('farmer');
+  const [farmerCode, setFarmerCode] = useState('');
+
   // จัดการการ Sign In
   const handleSignIn = async () => {
     if (!login.trim() || !pin) {
@@ -220,6 +223,8 @@ export default function LoginScreen({ onLogin }) {
 
     try {
       const user = await signUp({
+        role: signUpRole,
+        farmerCode,
         name: name.trim(),
         phone: phone.trim(),
         dob: normalizedDob,
@@ -317,6 +322,20 @@ export default function LoginScreen({ onLogin }) {
               ) : (
                 /* ==================== หน้า SIGN UP ==================== */ 
                 <View style={styles.formContainer}>
+                  <View style={styles.roleRow}>
+                    {[['farmer', '🌾 เกษตรกร'], ['officer', '🧑‍💼 เจ้าหน้าที่']].map(([key, label]) => (
+                      <TouchableOpacity
+                        key={key}
+                        style={[styles.roleChip, signUpRole === key && styles.roleChipActive]}
+                        onPress={() => { setSignUpRole(key); setError(''); }}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: signUpRole === key }}
+                      >
+                        <Text style={[styles.roleChipText, signUpRole === key && styles.roleChipTextActive]}>{label}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+
                   <Text style={styles.inputLabel}>ชื่อ-นามสกุล</Text>
                   <TextInput
                     style={styles.input}
@@ -326,7 +345,7 @@ export default function LoginScreen({ onLogin }) {
                     placeholderTextColor="#5f7f69"
                   />
 
-                  <Text style={styles.inputLabel}>เบอร์โทรศัพท์ / รหัสประจำตัว</Text>
+                  <Text style={styles.inputLabel}>เบอร์โทรศัพท์</Text>
                   <TextInput
                     style={styles.input}
                     value={phone}
@@ -336,6 +355,20 @@ export default function LoginScreen({ onLogin }) {
                     placeholder="เบอร์โทรศัพท์"
                     placeholderTextColor="#5f7f69"
                   />
+
+                  {signUpRole === 'farmer' && (
+                    <>
+                      <Text style={styles.inputLabel}>รหัสเกษตรกร (ถ้ามี)</Text>
+                      <TextInput
+                        style={styles.input}
+                        value={farmerCode}
+                        onChangeText={setFarmerCode}
+                        autoCapitalize="characters"
+                        placeholder="รหัสที่ได้รับจากกลุ่ม"
+                        placeholderTextColor="#5f7f69"
+                      />
+                    </>
+                  )}
 
                   {/* ปุ่มกดเลือกวัน/เดือน/ปีเกิด แบบปฏิทิน */}
                   <Text style={styles.inputLabel}>วัน/เดือน/ปีเกิด</Text>
@@ -394,7 +427,7 @@ export default function LoginScreen({ onLogin }) {
 
                   <View style={styles.roleNote}>
                     <Text style={styles.roleNoteText}>
-                      🌾 สมัครเป็นบัญชีเกษตรกร · บัญชีเจ้าหน้าที่ ผู้ดูแลกลุ่มเป็นผู้เปิดสิทธิ์ให้
+                      {signUpRole === 'farmer' ? '🌾 กำลังสมัครบัญชีเกษตรกร' : '🧑‍💼 กำลังสมัครบัญชีเจ้าหน้าที่'}
                     </Text>
                   </View>
 
@@ -513,6 +546,11 @@ const styles = StyleSheet.create({
     color: '#0e3b2c',
   },
   // --- หมายเหตุประเภทบัญชี ---
+  roleRow: { flexDirection: 'row', gap: 8, width: '100%', marginBottom: 14 },
+  roleChip: { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 999, borderWidth: 1.5, borderColor: '#bff3d9' },
+  roleChipActive: { backgroundColor: '#0e3b2c', borderColor: '#0e3b2c' },
+  roleChipText: { fontSize: 15, color: '#0e3b2c' },
+  roleChipTextActive: { color: '#f1fff7', fontWeight: 'bold' },
   roleNote: {
     width: '100%',
     backgroundColor: '#eaf6ef',
