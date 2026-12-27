@@ -66,6 +66,8 @@ const icsHomeLabel = (farmer, app) => {
   };
 };
 import { SharedBottomNav, SharedTabContent } from './SharedBottomTabs';
+import TutorialOverlay from '../components/TutorialOverlay';
+import { Dimensions } from 'react-native';
 import GroupDashboard from '../components/dashboard/GroupDashboard';
 import { shouldRemindForDate } from '../lib/dailyLogReminderLogic';
 import { USERS as DEFAULT_USERS } from '../data/users';
@@ -131,6 +133,17 @@ const FARMER_TAB_TITLES = {
   more: 'เมนูเพิ่มเติม',
 };
 
+// ลำดับการสอนใช้แอปแบบกดตาม · tab = ตำแหน่งปุ่มในแถบเมนูล่าง
+const TOUR_STEPS = [
+  { key: 'form', title: '📝 บันทึกงานวันนี้', text: 'กดปุ่มนี้เมื่อต้องการจดงานในแปลง', after: 'หน้านี้ใช้บันทึกงาน เช่น ใส่ปุ๋ย ให้น้ำ ปลูก และแนบรูปใบเสร็จ ตอนนี้ยังไม่ต้องกรอก' },
+  { key: 'plot', title: '🗺️ ข้อมูลแปลง', text: 'กดเพื่อดูแปลงของคุณ', after: 'หน้านี้รวมข้อมูลแปลงนาของคุณ' },
+  { key: 'yield', title: '📦 สรุปผลผลิต', text: 'กดเพื่อดูผลผลิต', after: 'หน้านี้สรุปผลผลิตของคุณ' },
+  { key: 'history', title: '📋 ประวัติการบันทึก', text: 'กดเพื่อดูสิ่งที่เคยบันทึก', after: 'กดรายการเพื่อดูรายละเอียดและรูป หรือแก้ไขได้' },
+  { key: 'chat', title: '🤖 ปรึกษา AI', text: 'กดปุ่มหุ่นยนต์เพื่อถาม AI', after: 'พิมพ์หรือกดไมค์เพื่อถาม และกด 📷 แนบรูปพืชเพื่อถามเรื่องโรค' },
+  { key: 'notifications', tab: 2, title: '🔔 แจ้งเตือน', text: 'กดเพื่อดูการแจ้งเตือน', after: 'ข่าวสารและงานที่ต้องทำจะแสดงที่นี่' },
+  { key: 'settings', tab: 4, title: '⚙️ บัญชี', text: 'กดเพื่อตั้งค่า', after: 'ปรับขนาดตัวอักษร ธีม และออกจากระบบได้ที่นี่' },
+];
+
 export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpdateLog, onDeleteLog, onLogout, onRefresh }) {
   const myLogs = (logs || []).filter((log) => !log.farmerId || log.farmerId === user?.id);
   const [editingLog, setEditingLog] = useState(null);
@@ -173,6 +186,12 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
   };
   // หน้าหลักแสดงเฉพาะเมนูหลัก ส่วนบริการประจำวัน แผนรายปี และภาพรวมกลุ่ม อยู่ในหน้า "เมนูเพิ่มเติม"
   const [showMore, setShowMore] = useState(false);
+
+  // สอนใช้แอป: tour = { i, opened } · rect: undefined = กำลังวัดตำแหน่ง, null = วัดไม่ได้
+  const [tour, setTour] = useState(null);
+  const [tourRect, setTourRect] = useState(undefined);
+  const tourRefs = useRef({});
+  const tourScrollRef = useRef(null);
 
   const [isPlaying, setIsPlaying] = useState(false);
   const videoList = [
@@ -315,6 +334,89 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
     else if (kind === 'risk') setPage('risk');
   };
 
+  const tourStep = tour ? TOUR_STEPS[tour.i] : null;
+
+  useEffect(() => {
+    if (!tour || tour.opened) return undefined;
+    const { key, tab } = TOUR_STEPS[tour.i];
+    const target = tab !== undefined || key === 'chat' ? 'nav' : key;
+    const timers = [];
+    const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+    const measure = (scrolled) => {
+      const node = tourRefs.current[target];
+      if (!node?.measureInWindow) return setTourRect(null);
+      node.measureInWindow((x, y, width, height) => {
+        if (!width || !height) return setTourRect(null);
+        if (tab !== undefined) {
+          const item = (width - 12) / 5;
+          return setTourRect({ x: x + 6 + tab * item, y: y + 8, width: item, height: height - 18 });
+        }
+        // ปุ่มหุ่นยนต์ลอยอยู่มุมขวาล่าง: ห่างขอบขวา 16 ขอบล่าง 88 ขนาด 48
+        if (key === 'chat') return setTourRect({ x: x + width - 64, y: y + height - 136, width: 48, height: 48 });
+        const limit = Dimensions.get('window').height;
+        if (!scrolled && y + height > limit - 220) {
+          tourScrollRef.current?.scrollTo({ y: y - limit * 0.3, animated: false });
+          return later(() => measure(true), 250);
+        }
+        return setTourRect({ x, y, width, height });
+      });
+    };
+    setTourRect(undefined);
+    tourScrollRef.current?.scrollTo({ y: 0, animated: false });
+    later(() => measure(false), 450);
+    return () => timers.forEach(clearTimeout);
+  }, [tour]);
+
+  const startTour = () => {
+    goHomeDaily();
+    setTour({ i: 0, opened: false });
+  };
+  const endTour = () => {
+    setTour(null);
+    goHomeDaily();
+  };
+  // บัญชีที่เพิ่งสมัคร: เปิดการสอนเองครั้งเดียว
+  useEffect(() => {
+    if (!user?.id) return undefined;
+    let active = true;
+    const key = `tutorial_pending_${user.id}`;
+    AsyncStorage.getItem(key)
+      .then((pending) => {
+        if (!active || !pending) return;
+        startTour();
+        AsyncStorage.removeItem(key).catch(() => {});
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [user?.id]);
+  const openTourTarget = () => {
+    const { key } = tourStep;
+    if (key === 'chat') openAssistantChat();
+    else if (tourStep.tab !== undefined) setBottomTab(key);
+    else setPage(key);
+    setTour({ i: tour.i, opened: true });
+  };
+  const nextTourStep = () => {
+    if (tour.i + 1 >= TOUR_STEPS.length) return endTour();
+    goHomeDaily();
+    return setTour({ i: tour.i + 1, opened: false });
+  };
+
+  const tourOverlay = tour ? (
+    <TutorialOverlay
+      visible={tour.opened || tourRect !== undefined}
+      title={tourStep.title}
+      text={tour.opened ? tourStep.after : tourStep.text}
+      rect={tour.opened ? null : tourRect}
+      index={tour.i}
+      total={TOUR_STEPS.length}
+      nextLabel={tour.i + 1 === TOUR_STEPS.length ? 'เสร็จสิ้น' : 'ต่อไป'}
+      onPressTarget={openTourTarget}
+      onNext={nextTourStep}
+      onSkip={endTour}
+    />
+  ) : null;
+
   const openAssistantChat = () => {
     setPage('home');
     setBottomTab('chat');
@@ -344,6 +446,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
         <Text style={f.subPageBackTitle} numberOfLines={1}>{title}</Text>
       </View>
       <View style={{ flex: 1 }}>{content}</View>
+      {tourOverlay}
     </SafeAreaView>
   );
 
@@ -595,6 +698,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
     ...quickMenuItems.map((it) => ({ ...it, keywords: it.key === 'form' ? 'บันทึก กิจกรรม รายวัน ปุ๋ย น้ำ' : it.key === 'plot' ? 'แปลง ที่ดิน ไร่ แผนที่' : it.key === 'yield' ? 'ผลผลิต เก็บเกี่ยว ข้าว' : it.key === 'gapRisk' ? 'gap ความเสี่ยง มาตรฐาน แจ้งเตือน วิเคราะห์ แก้ไข' : it.key === 'news' ? 'ราคา ข่าว ตลาด อากาศ' : it.key === 'annual' ? 'ปฏิทิน แผน ปี' : it.key === 'community' ? 'กลุ่ม แดชบอร์ด ชุมชน' : it.key === 'network' ? 'สมาชิก คำขอเข้ากลุ่ม เข้าร่วมกลุ่ม ใบสมัคร เครือข่าย วิสาหกิจ ics อินทรีย์ ล็อต' : 'โปรไฟล์ บัญชี' })),
     { key: 'history', icon: '📋', label: 'ประวัติการบันทึกของฉัน', keywords: 'ย้อนหลัง ประวัติ แก้ไข ลบ รายการ', onPress: () => setPage('history') },
     { key: 'receipts', icon: '🧾', label: 'ใบเสร็จของฉัน', keywords: supplyMember ? 'ใบเสร็จ สลิป เบิก ซื้อ หลักฐาน' : 'ใบเสร็จ ซื้อ หลักฐาน', onPress: () => setPage('receipts') },
+    { key: 'tour', icon: '🎓', label: 'สอนใช้แอป', keywords: 'สอนใช้ วิธีใช้ ช่วยเหลือ เริ่มต้น', onPress: startTour },
     { key: 'assistant', icon: '🤖', label: 'ผู้ช่วย AI', keywords: 'ถาม แชท ช่วย ai', onPress: () => setPage('assistant') },
     { key: 'moisture', icon: '💧', label: 'วัดความชื้นดิน', keywords: 'ความชื้น เซนเซอร์ น้ำ', onPress: () => { setPage('home'); setBottomTab('home'); openMore('moisture'); } },
     { key: 'tab-chat', icon: '💬', label: 'แชท/ปรึกษา (ผู้ช่วย AI)', keywords: 'คุย เจ้าหน้าที่ ai ถาม', onPress: () => { setPage('home'); setBottomTab('chat'); } },
@@ -707,7 +811,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
           onOpenProfile={() => setShowProfileModal(true)}
         />
       ) : (
-        <ScrollView contentContainerStyle={f.scrollContent} showsVerticalScrollIndicator={false}>
+        <ScrollView ref={tourScrollRef} contentContainerStyle={f.scrollContent} showsVerticalScrollIndicator={false}>
           {!showMore && (
           <>
           {timerBox}
@@ -772,7 +876,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
           )}
 
           {/* 🟢 ปุ่มหลัก: บันทึกงานวันนี้ */}
-          <TouchableOpacity style={hm.cta} onPress={() => setPage('form')} accessibilityLabel="บันทึกงานวันนี้">
+          <TouchableOpacity ref={(node) => { tourRefs.current.form = node; }} style={hm.cta} onPress={() => setPage('form')} accessibilityLabel="บันทึกงานวันนี้">
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={hm.ctaTitle}>บันทึกงานวันนี้</Text>
               <Text style={hm.ctaSub} numberOfLines={2}>จดงานในแปลง ใส่ปุ๋ย ให้น้ำ ได้ในไม่กี่แตะ</Text>
@@ -783,7 +887,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
           {/* 🟢 เมนูไอคอน 3 × 2 */}
           <View style={hm.grid}>
             {homeTiles.map((tile) => (
-              <TouchableOpacity key={tile.key} style={hm.tile} onPress={tile.onPress} accessibilityLabel={tile.label}>
+              <TouchableOpacity key={tile.key} ref={(node) => { tourRefs.current[tile.key] = node; }} style={hm.tile} onPress={tile.onPress} accessibilityLabel={tile.label}>
                 <View style={[hm.tileIcon, { backgroundColor: tile.color }]}>
                   <Text style={{ fontSize: 24 }}>{tile.icon}</Text>
                 </View>
@@ -1083,6 +1187,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
       )}
 
       {/* 🟢 Bottom Navigation Bar (กดหน้าหลักจะกลับมาหน้ารูปที่ 2 อัตโนมัติ) */}
+      <View collapsable={false} ref={(node) => { tourRefs.current.nav = node; }}>
       <SharedBottomNav
         activeTab={bottomTab}
         onSelectTab={(tab) => {
@@ -1094,10 +1199,12 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
         }}
         unreadCount={unreadReminderCount}
       />
+      </View>
 
       {bottomTab !== 'chat' && (
-        <FloatingAssistantButton onPress={openAssistantChat} />
+        <FloatingAssistantButton key={tour ? 'tour' : 'normal'} onPress={openAssistantChat} />
       )}
+      {tourOverlay}
 
       {SHOW_TEST_TOOLS && isHomeScreen && user?.role !== 'officer' && (
         <TestCheatButton

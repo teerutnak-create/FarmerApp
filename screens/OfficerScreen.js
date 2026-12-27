@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Alert,
   Image,
@@ -7,7 +7,9 @@ import {
   Modal,
   Platform,
   Linking,
+  Dimensions,
 } from 'react-native';
+import TutorialOverlay from '../components/TutorialOverlay';
 import { View, ScrollView, SafeAreaView, Switch } from '../components/ui/Primitives';
 import { TouchableOpacity } from '../components/ui/Touch';
 import { Text, TextInput } from '../components/ui/Typography';
@@ -274,6 +276,19 @@ const OFFICER_TAB_TITLES = {
   settings: 'บัญชีและตั้งค่า',
   chat: 'ผู้ช่วย AI สำหรับเจ้าหน้าที่',
 };
+
+// ลำดับการสอนใช้แอปของเจ้าหน้าที่ · tab = ตำแหน่งปุ่มในแถบเมนูล่าง · explain = อธิบายอย่างเดียว ไม่สั่งงานจริง
+const TOUR_STEPS = [
+  { key: 'farmers', title: '👨‍🌾 รายชื่อและตรวจแปลง', text: 'งานหลักของเจ้าหน้าที่ กดเพื่อดูรายชื่อเกษตรกร', after: 'ดูความครบถ้วนของบันทึก และลงตรวจแปลง ICS ได้จากหน้านี้' },
+  { key: 'map', title: '🗺️ แผนที่', text: 'กดเพื่อดูพิกัดแปลง', after: 'แผนที่แสดงแปลงที่มีพิกัด GPS' },
+  { key: 'pdf', explain: true, title: '📄 ออก PDF', text: 'ปุ่มออกรายงาน', after: 'ใช้ออกรายงานเป็น PDF (ระหว่างสอนยังไม่ออกไฟล์)' },
+  { key: 'manage', explain: true, title: '⚙️ จัดการข้อมูล', text: 'ปุ่มจัดการบันทึก', after: 'ใช้แก้ไขหรือลบข้อมูล โปรดตรวจให้แน่ใจก่อนลบ' },
+  { key: 'sync', explain: true, title: '🔄 ซิงก์ข้อมูล', text: 'ปุ่มอัปเดตข้อมูล', after: 'ใช้ดึงข้อมูลล่าสุด เมื่อต้องการให้หน้าจอเป็นปัจจุบัน' },
+  { key: 'network', title: '🤝 เครือข่าย', text: 'กดเพื่อดูสมาชิกกลุ่ม', after: 'ดูสมาชิก คำขอเข้ากลุ่ม และข้อมูลเครือข่าย' },
+  { key: 'chat', title: '🤖 ปรึกษา AI', text: 'กดปุ่มหุ่นยนต์เพื่อถาม AI', after: 'พิมพ์หรือกดไมค์เพื่อถามได้' },
+  { key: 'notifications', tab: 2, title: '🔔 แจ้งเตือน', text: 'กดเพื่อดูการแจ้งเตือน', after: 'การแจ้งเตือนจะแสดงที่นี่' },
+  { key: 'settings', tab: 4, title: '⚙️ บัญชี', text: 'กดเพื่อตั้งค่า', after: 'ปรับตัวอักษร ธีม และออกจากระบบได้ที่นี่ เปิดการสอนอีกครั้งได้โดยค้นหา “สอนใช้”' },
+];
 
 export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout, onRefresh, onSaveLogForFarmer, onUpdateLog, onDeleteLog, onDeleteActivityField }) {
   const [currentPage, setCurrentPage] = useState('home');
@@ -963,6 +978,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
   };
 
   const searchItems = [
+    { key: 'tour', icon: '🎓', label: 'สอนใช้แอป', keywords: 'สอนใช้ วิธีใช้ ช่วยเหลือ เริ่มต้น', onPress: () => startTour() },
     { key: 'pdf', icon: '📄', label: 'ออก PDF', keywords: 'รายงาน พิมพ์ export', onPress: handleExportPDF },
     { key: 'manage', icon: '⚙️', label: 'จัดการข้อมูล', keywords: 'แก้ไข ลบ บันทึก', onPress: () => setShowManageModal(true) },
     { key: 'sync', icon: '🔄', label: 'ซิงก์ข้อมูล', keywords: 'รีเฟรช อัปเดต', onPress: refreshOfficerData },
@@ -990,6 +1006,86 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
     setShowReportModal(false);
     setShowManageModal(false);
     setCurrentPage('officer_form');
+  };
+
+  // สอนใช้แอป: tour = { i, opened } · rect: undefined = กำลังวัดตำแหน่ง, null = วัดไม่ได้
+  const [tour, setTour] = useState(null);
+  const [tourRect, setTourRect] = useState(undefined);
+  const tourRefs = useRef({});
+  const tourScrollRef = useRef(null);
+  const tourStep = tour ? TOUR_STEPS[tour.i] : null;
+
+  const goTourHome = () => {
+    setCurrentPage('home');
+    setBottomTab('home');
+    setHomeTab('dash');
+  };
+  const startTour = () => {
+    goTourHome();
+    setTour({ i: 0, opened: false });
+  };
+  const endTour = () => {
+    setTour(null);
+    goTourHome();
+  };
+
+  // ขึ้นเองครั้งแรกที่เจ้าหน้าที่คนนี้เข้าใช้บนเครื่องนี้
+  useEffect(() => {
+    if (!user?.id) return undefined;
+    let active = true;
+    const key = `tutorial_seen_officer_${user.id}`;
+    AsyncStorage.getItem(key)
+      .then((seen) => {
+        if (!active || seen) return;
+        startTour();
+        AsyncStorage.setItem(key, '1').catch(() => {});
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (!tour || tour.opened) return undefined;
+    const { key, tab } = TOUR_STEPS[tour.i];
+    const target = tab !== undefined || key === 'chat' ? 'nav' : key;
+    const timers = [];
+    const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+    const measure = (scrolled) => {
+      const node = tourRefs.current[target];
+      if (!node?.measureInWindow) return setTourRect(null);
+      node.measureInWindow((x, y, width, height) => {
+        if (!width || !height) return setTourRect(null);
+        if (tab !== undefined) {
+          const item = (width - 12) / 5;
+          return setTourRect({ x: x + 6 + tab * item, y: y + 8, width: item, height: height - 18 });
+        }
+        // ปุ่มหุ่นยนต์ลอยอยู่มุมขวาล่าง: ห่างขอบขวา 16 ขอบล่าง 88 ขนาด 48
+        if (key === 'chat') return setTourRect({ x: x + width - 64, y: y + height - 136, width: 48, height: 48 });
+        const limit = Dimensions.get('window').height;
+        if (!scrolled && y + height > limit - 220) {
+          tourScrollRef.current?.scrollTo({ y: y - limit * 0.3, animated: false });
+          return later(() => measure(true), 250);
+        }
+        return setTourRect({ x, y, width, height });
+      });
+    };
+    setTourRect(undefined);
+    tourScrollRef.current?.scrollTo({ y: 0, animated: false });
+    later(() => measure(false), 600);
+    return () => timers.forEach(clearTimeout);
+  }, [tour]);
+
+  const openTourTarget = () => {
+    const { key, tab } = tourStep;
+    if (key === 'chat') openAssistantChat();
+    else if (key === 'farmers' || key === 'map') setHomeTab(key);
+    else if (key === 'network' || tab !== undefined) setBottomTab(key);
+    setTour({ i: tour.i, opened: true });
+  };
+  const nextTourStep = () => {
+    if (tour.i + 1 >= TOUR_STEPS.length) return endTour();
+    goTourHome();
+    return setTour({ i: tour.i + 1, opened: false });
   };
 
   const openAssistantChat = () => {
@@ -1406,7 +1502,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
             </>
             )}
             <SearchResults query={searchQuery} items={searchItems} accent="#1565c0" onPick={() => setSearchQuery('')} />
-            <ScrollView contentContainerStyle={o.minimalScrollContent} showsVerticalScrollIndicator={false}>
+            <ScrollView ref={tourScrollRef} contentContainerStyle={o.minimalScrollContent} showsVerticalScrollIndicator={false}>
               {homeTab !== 'dash' && (
                 <View style={o.subHeaderRow}>
                   <TouchableOpacity style={o.auditBackPill} onPress={() => setHomeTab('dash')}>
@@ -1421,7 +1517,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
               {homeTab === 'dash' && (
               <>
               {/* 🟢 งานหลักวันนี้ */}
-              <TouchableOpacity style={qx.cta} onPress={() => setHomeTab('farmers')} accessibilityLabel="รายชื่อเกษตรกรและการตรวจแปลง">
+              <TouchableOpacity ref={(node) => { tourRefs.current.farmers = node; }} style={qx.cta} onPress={() => setHomeTab('farmers')} accessibilityLabel="รายชื่อเกษตรกรและการตรวจแปลง">
                 <Text style={qx.ctaKicker}>งานหลักวันนี้</Text>
                 <Text style={qx.ctaTitle}>รายชื่อเกษตรกร & ตรวจแปลง</Text>
                 <Text style={qx.ctaSub} numberOfLines={1}>{farmersList.length} ราย · ความครบถ้วนของบันทึก · ลงตรวจแปลง ICS</Text>
@@ -1451,7 +1547,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                   { key: 'map', icon: '🗺️', label: 'แผนที่', color: '#d1eef9', onPress: () => setHomeTab('map') },
                   { key: 'network', icon: '🤝', label: 'เครือข่าย', color: '#c4ebfa', onPress: () => setBottomTab('network') },
                 ].map((item) => (
-                  <TouchableOpacity key={item.key} style={qx.tile} onPress={item.onPress} accessibilityLabel={item.label}>
+                  <TouchableOpacity key={item.key} ref={(node) => { tourRefs.current[item.key] = node; }} style={qx.tile} onPress={item.onPress} accessibilityLabel={item.label}>
                     <View style={[qx.tileIcon, { backgroundColor: item.color }]}>
                       <Text style={{ fontSize: 22 }}>{item.icon}</Text>
                     </View>
@@ -2698,6 +2794,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
         </Modal>
 
         {currentPage === 'home' && (
+          <View collapsable={false} ref={(node) => { tourRefs.current.nav = node; }}>
           <SharedBottomNav
             role="officer"
             activeTab={bottomTab}
@@ -2707,11 +2804,26 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
             }}
             unreadCount={0}
           />
+          </View>
         )}
       </View>
       {currentPage === 'home' && bottomTab !== 'chat' && (
-        <FloatingAssistantButton onPress={openAssistantChat} color="#1565c0" />
+        <FloatingAssistantButton key={tour ? 'tour' : 'normal'} onPress={openAssistantChat} color="#1565c0" />
       )}
+      {tour ? (
+        <TutorialOverlay
+          visible={tour.opened || tourRect !== undefined}
+          title={tourStep.title}
+          text={tour.opened ? tourStep.after : tourStep.text}
+          rect={tour.opened ? null : tourRect}
+          index={tour.i}
+          total={TOUR_STEPS.length}
+          nextLabel={tour.i + 1 === TOUR_STEPS.length ? 'เสร็จสิ้น' : 'ต่อไป'}
+          onPressTarget={openTourTarget}
+          onNext={nextTourStep}
+          onSkip={endTour}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }
