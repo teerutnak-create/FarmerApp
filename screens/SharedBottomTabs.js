@@ -24,6 +24,7 @@ import {
   setLargeTextMode,
   subscribeLargeTextMode,
 } from '../utils/largeTextMode';
+import { ROLE_LABEL, isStaff, roleKey } from '../lib/roles';
 
 const isImageRequest = (text) =>
   /สร้างรูป|วาดรูป|generate (an? )?image|create (an? )?image|draw (an? )?picture|รูปภาพประกอบ/i.test(
@@ -31,10 +32,11 @@ const isImageRequest = (text) =>
   );
 
 // 🟢 1. แถบเมนูด้านล่าง (ใช้ร่วมกันทั้ง 2 ฝั่ง)
-export function SharedBottomNav({ activeTab, onSelectTab, unreadCount = 0, role = 'farmer' }) {
+// tabs: ส่งมาเองได้ถ้าบทบาทนั้นใช้เมนูต่างออกไป (กรรมการวิสาหกิจ)
+export function SharedBottomNav({ activeTab, onSelectTab, unreadCount = 0, role = 'farmer', tabs: customTabs }) {
   const st = role === 'officer' ? officerSt : farmerSt;
   const dark = useThemeMode() === 'dark';
-  const tabs = [
+  const tabs = customTabs || [
     { key: 'home', icon: '🏠', label: 'หน้าหลัก' },
     { key: 'network', icon: '🤝', label: 'เครือข่าย' },
     { key: 'notifications', icon: '🔔', label: 'แจ้งเตือน', badge: unreadCount },
@@ -821,7 +823,7 @@ export function SharedTabContent({
               {user?.name || (role === 'officer' ? 'เจ้าหน้าที่สมศรี' : 'เกษตรกร')}
             </Text>
             <Text style={{ fontSize: 12, color: '#6b7280' }}>
-              รหัส: {user?.id || '-'} • สถานะ: {role === 'officer' ? 'เจ้าหน้าที่ตรวจแปลง' : 'สมาชิกเกษตรกร'}
+              รหัส: {user?.id || '-'} • สถานะ: {isStaff(user) ? ROLE_LABEL[roleKey(user)] : 'สมาชิกเกษตรกร'}
             </Text>
           </View>
         </View>

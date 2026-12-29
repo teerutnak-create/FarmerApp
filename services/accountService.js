@@ -34,6 +34,9 @@ const toThaiError = (error, fallback) => {
   if (code === 'weak_password' || /password should be/i.test(message)) {
     return new Error('รหัสผ่านต้องมีอย่างน้อย 6 หลัก');
   }
+  if (/database error saving new user/i.test(message)) {
+    return new Error('บันทึกบัญชีไม่สำเร็จ รหัสเกษตรกรหรือเบอร์โทรนี้อาจมีผู้ใช้แล้ว');
+  }
   if (/rate limit|too many/i.test(message)) {
     return new Error('ลองหลายครั้งเกินไป กรุณารอสักครู่แล้วลองใหม่');
   }
@@ -59,13 +62,13 @@ export const signIn = async (login, password) => {
   }
 };
 
-// สมัครได้เฉพาะเกษตรกร (ฐานข้อมูลกำหนดบทบาทเป็น farmer เสมอ) บัญชีเจ้าหน้าที่แอดมินเป็นผู้ตั้งให้
-export const signUp = async ({ name, phone, dob, password }) => {
+// เลือกบทบาทตอนสมัครได้: เกษตรกร · เจ้าหน้าที่ ICS (ใช้ได้ทันที) · กรรมการวิสาหกิจ (รอกรรมการคนเดิมอนุมัติ)
+export const signUp = async ({ name, phone, dob, password, role, farmerCode }) => {
   if (isDemoLogin(phone)) {
     throw new Error('เบอร์โทร/รหัสนี้เป็นบัญชีทดลองและไม่สามารถสมัครซ้ำได้');
   }
   try {
-    const user = await signUpSupabase({ name, phone, dob, password });
+    const user = await signUpSupabase({ name, phone, dob, password, role, farmerCode });
     await signOutLocal();
     return user;
   } catch (error) {

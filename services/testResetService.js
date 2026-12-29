@@ -29,7 +29,7 @@ const clearDemoLogs = (farmerId) => {
 // options: { membership, supply, logs } · membership บังคับล้างประวัติเบิกด้วย (คนนอกต้องไม่เกี่ยวกับระบบเบิก)
 export async function resetMyTestAccount(user, { membership = false, supply = false, logs = false } = {}) {
   if (!user?.id) throw new Error('กรุณาเข้าสู่ระบบก่อน');
-  if (user.role === 'officer') throw new Error('เมนูทดสอบนี้ใช้ได้เฉพาะบัญชีเกษตรกร');
+  if (user.role !== 'farmer') throw new Error('เมนูทดสอบนี้ใช้ได้เฉพาะบัญชีเกษตรกร');
   const doSupply = supply || membership;
   const real = !user.isDemo && !user.isLocal && isRealAccountId(user.id);
   const result = { withdrawals: 0, logs: 0, membership: 0 };

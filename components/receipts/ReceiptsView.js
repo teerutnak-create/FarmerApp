@@ -58,7 +58,7 @@ function WithdrawalReceipt({ row, farmerName, groupName }) {
         {!!row.handed_over_by_name && <Text style={st.signLine}>ส่งมอบโดย: {row.handed_over_by_name}</Text>}
         <Text style={st.signLine}>
           รับของ: {row.received_at
-            ? `${row.closed_by_officer ? 'เจ้าหน้าที่ปิดแทนเกษตรกร' : 'เกษตรกรยืนยันในแอป'} · ${formatDateTime(row.received_at)}`
+            ? `${row.closed_by_officer ? 'กรรมการปิดแทนเกษตรกร' : 'เกษตรกรยืนยันในแอป'} · ${formatDateTime(row.received_at)}`
             : 'รอเกษตรกรยืนยันรับของ'}
         </Text>
         {row.status === 'void' && (

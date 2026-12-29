@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
 import { Platform } from 'react-native';
 import { USERS } from '../data/users';
+import { withDemoRole } from '../lib/demoStaffRoles';
 
 const USERS_STORAGE_KEY = 'farmerapp_local_users_v1';
 const SESSION_STORAGE_KEY = 'farmerapp_local_session_v1';
@@ -73,6 +74,7 @@ const toPublicUser = (user) => ({
   phone: user.phone,
   dob: user.dob,
   role: user.role,
+  committeeStatus: user.committeeStatus || 'none',
   groupId: user.groupId,
   groupName: user.groupName,
   isDemo: Boolean(user.isDemo),
@@ -101,7 +103,7 @@ export const signIn = async (loginIdentifier, password) => {
   );
   if (demoUser) {
     const user = {
-      ...demoUser,
+      ...(await withDemoRole(demoUser)),
       phone: demoUser.login,
       groupId: DEFAULT_GROUP_ID,
       groupName: DEFAULT_GROUP_NAME,
@@ -243,9 +245,15 @@ export const restoreLocalSession = async () => {
     typeof session !== 'object' ||
     typeof session.id !== 'string' ||
     typeof session.name !== 'string' ||
-    !['farmer', 'officer'].includes(session.role)
+    !['farmer', 'officer', 'committee'].includes(session.role)
   ) {
     throw new Error('ข้อมูลเซสชันในเครื่องไม่ถูกต้อง');
+  }
+  // บัญชีทดลอง: ใช้บทบาทล่าสุดเสมอ (อาจถูกมอบ/ถอนหลังล็อกอิน)
+  const demoUser = session.isDemo && USERS.find((user) => user.id === session.id);
+  if (demoUser) {
+    const { role, committeeStatus } = await withDemoRole(demoUser);
+    return toPublicUser({ ...session, role, committeeStatus });
   }
   return toPublicUser(session);
 };

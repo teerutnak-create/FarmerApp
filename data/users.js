@@ -33,8 +33,29 @@ export const USERS = [
     pin: '9999',
     name: 'เจ้าหน้าที่สมศรี',
     role: 'officer',
+    committeeStatus: 'active', // ควบสองบทบาท: ICS + กรรมการวิสาหกิจ
     village: 'บ้านโนนสำราญ', // หมู่บ้านของผู้ตรวจ (ห้ามตรวจหมู่บ้านเดียวกัน)
     dob: '18/02/2533',
     age: 36,
+  },
+  {
+    id: 'o002',
+    login: 'officer02',
+    pin: '9999',
+    name: 'เจ้าหน้าที่วิชัย',
+    role: 'officer', // ICS อย่างเดียว: ไม่เห็นระบบเบิก
+    village: 'บ้านผักไหม',
+    dob: '09/07/2530',
+    age: 39,
+  },
+  {
+    id: 'c001',
+    login: 'committee01',
+    pin: '9999',
+    name: 'กรรมการประยูร',
+    role: 'committee', // กรรมการวิสาหกิจอย่างเดียว: ดูแลระบบเบิก ไม่เห็นงานตรวจแปลง
+    committeeStatus: 'active',
+    dob: '21/03/2510',
+    age: 59,
   },
 ];

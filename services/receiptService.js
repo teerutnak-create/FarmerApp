@@ -5,6 +5,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../supabase';
 import { isRealAccountId } from './groupMemberService';
+import { isStaff } from '../lib/roles';
 import { isDemoSupplyUser, loadSupplyData } from './supplyWithdrawalService';
 
 const DEMO_KEY = 'member_receipts_demo_v1';
@@ -14,7 +15,7 @@ export const RECEIPT_SECTION_LABEL = {
   selfMade: 'วัตถุดิบน้ำหมัก/สารชีวภัณฑ์',
 };
 
-const useDemo = (actor, farmerId) => isDemoSupplyUser(actor) || !isRealAccountId(farmerId);
+const isDemoReceipt = (actor, farmerId) => isDemoSupplyUser(actor) || !isRealAccountId(farmerId);
 const uid = () => `rc-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
 const readDemo = async () => {
@@ -72,12 +73,12 @@ const demoWithdrawalReceipts = (withdrawals) => withdrawals
 // ใบเสร็จทั้งหมดของเกษตรกรคนหนึ่ง ใหม่สุดอยู่บน
 export async function listReceipts({ actor, farmerId }) {
   if (!farmerId) return [];
-  const isOfficer = actor?.role === 'officer';
+  const isOfficer = isStaff(actor);
   let list;
-  if (useDemo(actor, farmerId)) {
+  if (isDemoReceipt(actor, farmerId)) {
     let withdrawalReceipts = [];
     try {
-      const data = await loadSupplyData({ user: actor, role: isOfficer ? 'officer' : 'farmer' });
+      const data = await loadSupplyData({ user: actor, role: isOfficer ? 'committee' : 'farmer' });
       withdrawalReceipts = demoWithdrawalReceipts((data.withdrawals || []).filter((w) => w.farmer_id === farmerId));
     } catch {
       withdrawalReceipts = [];
@@ -107,7 +108,7 @@ export async function listReceipts({ actor, farmerId }) {
 export async function addExternalReceipt(actor, { farmerId, image, section = null, receiptNo = '', note = '' }) {
   if (!farmerId) throw new Error('ไม่พบเกษตรกรของบันทึกนี้');
   if (!image) throw new Error('กรุณาแนบรูปใบเสร็จ');
-  if (useDemo(actor, farmerId)) {
+  if (isDemoReceipt(actor, farmerId)) {
     const list = await readDemo();
     const row = {
       id: uid(),
@@ -146,7 +147,7 @@ export async function addExternalReceipt(actor, { farmerId, image, section = nul
 // ยกเลิกรูปใบเสร็จที่แนบผิด (ไม่ลบ ยังเห็นอยู่ว่ายกเลิก)
 export async function voidExternalReceipt(actor, { id, farmerId, reason = '' }) {
   if (!id) return;
-  if (useDemo(actor, farmerId)) {
+  if (isDemoReceipt(actor, farmerId)) {
     const list = await readDemo();
     await writeDemo(list.map((r) => (r.id === id && r.status !== 'void'
       ? { ...r, status: 'void', void_reason: reason || 'ลบรูปออกจากบันทึก', voided_at: new Date().toISOString() }

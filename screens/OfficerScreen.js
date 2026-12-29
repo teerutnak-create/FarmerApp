@@ -28,7 +28,8 @@ import * as ImagePicker from 'expo-image-picker';
 import DailyLogScreen from './DailyLogScreen';
 import FarmerNetworkScreen from './FarmerNetworkScreen';
 import OfficerFarmerHistoryScreen from './OfficerFarmerHistoryScreen';
-import SupplyWithdrawalScreen from './SupplyWithdrawalScreen';
+import RoleSwitch from '../components/RoleSwitch';
+import { isDualRole } from '../lib/roles';
 import { countPendingSupplyRequests, subscribeSupplyChanges } from '../services/supplyWithdrawalService';
 import OfficerPlotMap from '../components/officer/OfficerPlotMap';
 import { SharedBottomNav, SharedTabContent } from './SharedBottomTabs';
@@ -290,8 +291,9 @@ const TOUR_STEPS = [
   { key: 'settings', tab: 4, title: '⚙️ บัญชี', text: 'กดเพื่อตั้งค่า', after: 'ปรับตัวอักษร ธีม และออกจากระบบได้ที่นี่ เปิดการสอนอีกครั้งได้โดยค้นหา “สอนใช้”' },
 ];
 
-export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout, onRefresh, onSaveLogForFarmer, onUpdateLog, onDeleteLog, onDeleteActivityField }) {
+export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout, onRefresh, onSaveLogForFarmer, onUpdateLog, onDeleteLog, onDeleteActivityField, onSwitchRole }) {
   const [currentPage, setCurrentPage] = useState('home');
+  const dualRole = isDualRole(user); // ควบกรรมการวิสาหกิจ: ระบบเบิกอยู่ในหน้าของบทบาทนั้น
   const themeMode = useThemeMode();
   const [searchQuery, setSearchQuery] = useState('');
   const [activityStatusFilter, setActivityStatusFilter] = useState('all');
@@ -355,9 +357,9 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
     refreshFarmerFollowUps();
   }, [refreshFarmerFollowUps]);
 
-  // จำนวนคำขอเบิกสินค้าที่รอตรวจ (โหลดใหม่ทุกครั้งที่กลับหน้าหลัก + Realtime)
+  // คนที่ควบกรรมการวิสาหกิจ: จำนวนคำขอเบิกที่รอตรวจ ขึ้นบนปุ่มสลับบทบาท (โหลดใหม่ทุกครั้งที่กลับหน้าหลัก + Realtime)
   useEffect(() => {
-    if (currentPage !== 'home') return undefined;
+    if (!dualRole || currentPage !== 'home') return undefined;
     let active = true;
     const refresh = () =>
       countPendingSupplyRequests(user)
@@ -371,7 +373,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
       active = false;
       unsubscribe();
     };
-  }, [currentPage, user]);
+  }, [currentPage, user, dualRole]);
 
   useEffect(() => {
     let isMounted = true;
@@ -1355,19 +1357,6 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
     }
   };
 
-  if (currentPage === 'withdrawals') {
-    return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: '#eff7ff' }}>
-        <SupplyWithdrawalScreen
-          user={user}
-          role="officer"
-          farmers={farmersList}
-          onClose={() => setCurrentPage('home')}
-        />
-      </SafeAreaView>
-    );
-  }
-
   if (currentPage === 'farmer_history') {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: '#eff7ff' }}>
@@ -1427,6 +1416,9 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
           ) : bottomTab !== 'home' ? (
             <View style={{ flex: 1 }}>
               <TabHeader title={OFFICER_TAB_TITLES[bottomTab] || 'แปลงใจ'} subtitle={user?.name || 'เจ้าหน้าที่'} />
+              {dualRole && bottomTab === 'settings' && (
+                <RoleSwitch view="officer" onChange={onSwitchRole} badge={pendingSupply} style={{ marginHorizontal: 14 }} />
+              )}
               <SharedTabContent
                 activeTab={bottomTab}
                 user={user}
@@ -1457,6 +1449,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                 <Text style={qx.hello}>สวัสดีครับ</Text>
                 <Text style={qx.name} numberOfLines={1}>{user?.name || 'เจ้าหน้าที่สมศรี'}</Text>
                 <Text style={qx.meta} numberOfLines={2}>OFF-2026-0089 · ผู้ตรวจภายใน (ICS) · กลุ่มวิสาหกิจชุมชน ต.ผักไหม</Text>
+                {dualRole && <RoleSwitch view="officer" onChange={onSwitchRole} badge={pendingSupply} style={{ marginTop: 14 }} />}
                 <View style={qx.search}>
                   <Text style={{ fontSize: 16, marginRight: 8 }}>🔍</Text>
                   <TextInput
@@ -1558,7 +1551,6 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
 
               {/* 🟢 รายการลัด */}
               {[
-                { key: 'withdrawals', title: 'ระบบเบิกสินค้า & คลัง', sub: pendingSupply > 0 ? `🔔 คำขอเบิกรอตรวจ ${pendingSupply} รายการ` : 'ตรวจคำขอ · ออกสลิป · คลังและยอดค้าง', onPress: () => setCurrentPage('withdrawals') },
                 { key: 'history3y', title: 'ประวัติเกษตรกรย้อนหลัง 3 ปี', sub: 'ค้นหา · เรียงตามรหัส · แปลงนา · ใบเสร็จและรูปภาพ', onPress: () => { setHistoryFarmerId(null); setCurrentPage('farmer_history'); } },
                 { key: 'map', title: 'แผนที่พิกัดแปลง', sub: `${mapFarmersWithLocations.length} จุดที่มีพิกัด GPS`, onPress: () => setHomeTab('map') },
                 { key: 'network', title: 'เครือข่ายและกองกลาง', sub: 'สมาชิก · คำขอเข้ากลุ่ม · ราคาขายและแบ่งรายได้', onPress: () => setBottomTab('network') },

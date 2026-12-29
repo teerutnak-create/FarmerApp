@@ -77,7 +77,7 @@ export function RequestView({ catalog, cart, setCart, pickup, setPickup, note, s
     const c = catalog.find((x) => x.id === i.catalog_id);
     return sum + (c ? c.unit_price * i.qty : 0);
   }, 0);
-  if (catalog.length === 0) return <EmptyBox icon="📦" title="ยังไม่มีสินค้าในคลัง" sub="เจ้าหน้าที่ยังไม่ได้เพิ่มสินค้าที่ให้เบิก" />;
+  if (catalog.length === 0) return <EmptyBox icon="📦" title="ยังไม่มีสินค้าในคลัง" sub="กรรมการวิสาหกิจยังไม่ได้เพิ่มสินค้าที่ให้เบิก" />;
   return (
     <View style={{ gap: 10 }}>
       <CatalogPicker catalog={catalog} cart={cart} setCart={setCart} accent={accent} />
@@ -95,12 +95,12 @@ export function RequestView({ catalog, cart, setCart, pickup, setPickup, note, s
             </TouchableOpacity>
           ))}
         </View>
-        <Text style={fs.label}>หมายเหตุถึงเจ้าหน้าที่ (ถ้ามี)</Text>
+        <Text style={fs.label}>หมายเหตุถึงกรรมการวิสาหกิจ (ถ้ามี)</Text>
         <TextInput style={sp.input} value={note} onChangeText={setNote} placeholder="เช่น ใช้กับแปลงที่ 2" />
         <View style={[sp.rowBetween, { marginTop: 8 }]}>
           <Text style={fs.itemSub}>{items.length} รายการ · ประมาณ {fmtBaht(estimate)}</Text>
         </View>
-        <Text style={fs.hint}>ราคาจริงเจ้าหน้าที่ยืนยันอีกครั้งตอนอนุมัติ ยอดจะบันทึกเป็นยอดค้าง หักเมื่อแบ่งรายได้จากการขายผลผลิต</Text>
+        <Text style={fs.hint}>ราคาจริงกรรมการวิสาหกิจยืนยันอีกครั้งตอนอนุมัติ ยอดจะบันทึกเป็นยอดค้าง หักเมื่อแบ่งรายได้จากการขายผลผลิต</Text>
         <ActionButton
           label={busy ? 'กำลังส่ง...' : `ส่งคำขอเบิก${items.length ? ` (${items.length})` : ''}`}
           color={accent}
@@ -132,7 +132,7 @@ export function MyRequestsView({ rows, accent, onOpen, onCancel, onConfirm }) {
   );
 }
 
-// ยอดค้างและประวัติ ใช้ทั้งฝั่งเกษตรกร (ของตัวเอง) และเจ้าหน้าที่ (รายคน)
+// ยอดค้างและประวัติ ใช้ทั้งฝั่งเกษตรกร (ของตัวเอง) และกรรมการวิสาหกิจ (รายคน)
 export function CreditLedger({ ledger, accent }) {
   const balance = ledger.reduce((sum, l) => sum + Number(l.amount || 0), 0);
   const owed = balance < 0;

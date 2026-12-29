@@ -53,6 +53,7 @@ const mapProfile = (profile) => ({
   phone: profile.phone || '',
   dob: fromIsoDate(profile.date_of_birth),
   role: profile.role,
+  committeeStatus: profile.committee_status || 'none',
   groupId: profile.group_id,
   groupName: profile.group_name,
   isDemo: false,
@@ -64,7 +65,7 @@ const getGroupProfilesCacheKey = (userId) => `${GROUP_PROFILES_CACHE_PREFIX}${us
 const fetchProfile = async (userId) => {
   const { data, error } = await supabase
     .from('profiles')
-    .select('id, full_name, phone, login_identifier, date_of_birth, group_id, group_name, role')
+    .select('*') // ไม่ระบุชื่อคอลัมน์ เพื่อให้ล็อกอินได้แม้ฐานข้อมูลยังไม่มี committee_status
     .eq('id', userId)
     .single();
 
@@ -119,7 +120,7 @@ export const signIn = async (loginIdentifier, password) => {
   return getProfileWithCache(data.user.id);
 };
 
-export const signUp = async ({ name, phone, dob, password }) => {
+export const signUp = async ({ name, phone, dob, password, role, farmerCode }) => {
   if (String(password || '').length < 6) {
     throw new Error('รหัสผ่านต้องมีอย่างน้อย 6 หลัก');
   }
@@ -134,6 +135,8 @@ export const signUp = async ({ name, phone, dob, password }) => {
         phone: loginIdentifier,
         login_identifier: loginIdentifier,
         date_of_birth: dateOfBirth,
+        requested_role: ['officer', 'committee'].includes(role) ? role : 'farmer',
+        farmer_code: ['officer', 'committee'].includes(role) ? '' : String(farmerCode || '').trim(),
       },
     },
   });
