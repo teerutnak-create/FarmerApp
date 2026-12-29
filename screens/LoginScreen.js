@@ -31,6 +31,13 @@ const HERO_TOP = 12;
 // เล่นอินโทรเต็มครั้งเดียวต่อการเปิดแอป (ออกจากระบบแล้วกลับมาจะไม่เล่นซ้ำ)
 let introAlreadyPlayed = false;
 
+// หมายเหตุใต้ฟอร์มสมัคร ตามบทบาทที่เลือก
+const SIGN_UP_NOTE = {
+  farmer: '🌾 กำลังสมัครบัญชีเกษตรกร',
+  officer: 'เจ้าหน้าที่ ICS: ตรวจแปลงและดูแลบันทึกของเกษตรกร',
+  committee: 'กรรมการวิสาหกิจ: ดูแลการเบิก คลัง และยอดค้าง · สมัครแล้วต้องรอกรรมการคนเดิมอนุมัติก่อนใช้งาน',
+};
+
 export default function LoginScreen({ onLogin }) {
   // โหมดหน้าจอ: 'signin' หรือ 'signup'
   const [isSignUp, setIsSignUp] = useState(false);
@@ -316,14 +323,16 @@ export default function LoginScreen({ onLogin }) {
                   <View style={styles.hintBox}>
                     <Text style={styles.hintTitle}>🌾 บัญชีทดลองระบบ</Text>
                     <Text style={styles.hintText}>เกษตรกร: 0811111111 / 1234</Text>
-                    <Text style={styles.hintText}>เจ้าหน้าที่: officer01 / 9999</Text>
+                    <Text style={styles.hintText}>ICS + กรรมการวิสาหกิจ: officer01 / 9999</Text>
+                    <Text style={styles.hintText}>ICS อย่างเดียว: officer02 / 9999</Text>
+                    <Text style={styles.hintText}>กรรมการวิสาหกิจอย่างเดียว: committee01 / 9999</Text>
                   </View>
                 </View>
               ) : (
                 /* ==================== หน้า SIGN UP ==================== */ 
                 <View style={styles.formContainer}>
                   <View style={styles.roleRow}>
-                    {[['farmer', '🌾 เกษตรกร'], ['officer', '🧑‍💼 เจ้าหน้าที่']].map(([key, label]) => (
+                    {[['farmer', '🌾 เกษตรกร'], ['officer', 'เจ้าหน้าที่ ICS'], ['committee', 'กรรมการวิสาหกิจ']].map(([key, label]) => (
                       <TouchableOpacity
                         key={key}
                         style={[styles.roleChip, signUpRole === key && styles.roleChipActive]}
@@ -427,7 +436,7 @@ export default function LoginScreen({ onLogin }) {
 
                   <View style={styles.roleNote}>
                     <Text style={styles.roleNoteText}>
-                      {signUpRole === 'farmer' ? '🌾 กำลังสมัครบัญชีเกษตรกร' : '🧑‍💼 กำลังสมัครบัญชีเจ้าหน้าที่'}
+                      {SIGN_UP_NOTE[signUpRole]}
                     </Text>
                   </View>
 
@@ -546,8 +555,8 @@ const styles = StyleSheet.create({
     color: '#0e3b2c',
   },
   // --- หมายเหตุประเภทบัญชี ---
-  roleRow: { flexDirection: 'row', gap: 8, width: '100%', marginBottom: 14 },
-  roleChip: { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 999, borderWidth: 1.5, borderColor: '#bff3d9' },
+  roleRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, width: '100%', marginBottom: 14 },
+  roleChip: { flexGrow: 1, alignItems: 'center', paddingVertical: 10, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1.5, borderColor: '#bff3d9' },
   roleChipActive: { backgroundColor: '#0e3b2c', borderColor: '#0e3b2c' },
   roleChipText: { fontSize: 15, color: '#0e3b2c' },
   roleChipTextActive: { color: '#f1fff7', fontWeight: 'bold' },

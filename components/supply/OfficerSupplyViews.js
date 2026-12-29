@@ -1,4 +1,4 @@
-// ฝั่งเจ้าหน้าที่: ตรวจ/อนุมัติคำขอ (ยืนยันด้วยรหัสผ่าน) · ส่งมอบ · เบิกหน้าวิสาหกิจ · คลัง · ยอดค้าง
+// ฝั่งกรรมการวิสาหกิจ: ตรวจ/อนุมัติคำขอ (ยืนยันด้วยรหัสผ่าน) · ส่งมอบ · เบิกหน้าวิสาหกิจ · คลัง · ยอดค้าง
 import React, { useMemo, useState } from 'react';
 import { Image, Modal, StyleSheet } from 'react-native';
 import { ScrollView, Switch, View } from '../ui/Primitives';
@@ -136,7 +136,7 @@ export function ReviewModal({ row, farmerName, catalog, accent, isDemo, isMember
             <Text style={fs.label}>ยอดรวม</Text>
             <Text style={sp.slipTotal}>{fmtBaht(total)}</Text>
           </View>
-          <Text style={fs.label}>หมายเหตุเจ้าหน้าที่ (ถ้ามี)</Text>
+          <Text style={fs.label}>หมายเหตุจากกรรมการ (ถ้ามี)</Text>
           <TextInput style={sp.input} value={note} onChangeText={setNote} placeholder="เช่น ปุ๋ยเหลือน้อย ให้ 3 กระสอบก่อน" />
           <View style={rv.pwBox}>
             <Text style={fs.label}>🔒 ยืนยันตัวตนด้วยรหัสผ่านบัญชีของคุณ</Text>
@@ -234,7 +234,7 @@ export function HandOverModal({ row, farmerName, accent, onClose, onHandOver }) 
         </View>
         {closeForFarmer && (
           <>
-            <Text style={fs.hint}>ให้เกษตรกรเซ็นรับบนกระดาษ แล้วถ่ายรูปแนบไว้เป็นหลักฐาน สลิปจะขึ้นว่า “ปิดโดยเจ้าหน้าที่”</Text>
+            <Text style={fs.hint}>ให้เกษตรกรเซ็นรับบนกระดาษ แล้วถ่ายรูปแนบไว้เป็นหลักฐาน สลิปจะขึ้นว่า “ปิดโดยกรรมการ”</Text>
             <View style={sp.actions}>
               <ActionButton label="📷 ถ่ายใบเซ็นรับ" outline color={accent} onPress={() => pickPaper(true)} />
               <ActionButton label="🖼️ เลือกรูป" outline color={accent} onPress={() => pickPaper(false)} />
@@ -247,7 +247,7 @@ export function HandOverModal({ row, farmerName, accent, onClose, onHandOver }) 
   );
 }
 
-// เกษตรกรมาที่วิสาหกิจโดยไม่ได้ส่งคำขอ → เจ้าหน้าที่สร้างรายการให้ แล้วไปขั้นตรวจต่อ
+// เกษตรกรมาที่วิสาหกิจโดยไม่ได้ส่งคำขอ → กรรมการสร้างรายการให้ แล้วไปขั้นตรวจต่อ
 export function WalkinModal({ farmers, catalog, accent, onClose, onCreate }) {
   const [query, setQuery] = useState('');
   const [farmer, setFarmer] = useState(null);
@@ -319,7 +319,7 @@ export function WalkinModal({ farmers, catalog, accent, onClose, onCreate }) {
   );
 }
 
-// คลังวิสาหกิจ (เจ้าหน้าที่): ดูคงเหลือ/จอง · รับของเข้า · เพิ่มหรือแก้สินค้า
+// คลังวิสาหกิจ (กรรมการ): ดูคงเหลือ/จอง · รับของเข้า · เพิ่มหรือแก้สินค้า
 export function StockAdminView({ catalog, accent, onReceive, onEditItem }) {
   return (
     <View style={{ gap: 10 }}>
@@ -465,8 +465,8 @@ export function MembersAdminView({ farmers, members, accent, isDemo, onAdd, onRe
       <View style={sp.card}>
         <Text style={fs.formTitle}>สมาชิกวิสาหกิจ {members.length} คน</Text>
         <Text style={fs.hint}>
-          เฉพาะสมาชิกเท่านั้นที่ขอเบิกสินค้าได้ · ผู้ที่ผ่านครบ 5 ขั้นในหน้าเครือข่ายจะถูกเพิ่มให้อัตโนมัติ
-          {isDemo ? ' · บัญชีทดลอง: จัดการสมาชิกได้ที่หน้าเครือข่าย (ข้อมูลในเครื่อง)' : ''}
+          เฉพาะสมาชิกเท่านั้นที่ขอเบิกสินค้าได้ · ผู้ที่ ICS รับสมัครครบ 5 ขั้นจะถูกเพิ่มให้อัตโนมัติ
+          {isDemo ? ' · บัญชีทดลอง: เพิ่ม/นำออกได้จากหน้าเครือข่ายของ ICS (ข้อมูลในเครื่อง)' : ''}
         </Text>
         <TextInput style={sp.input} value={query} onChangeText={setQuery} placeholder="ค้นหาชื่อหรือเบอร์โทร" />
       </View>

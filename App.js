@@ -10,6 +10,8 @@ import LoginScreen from './screens/LoginScreen';
 import FarmerScreen from './screens/FarmerScreen';
 import { initLargeTextMode } from './utils/largeTextMode';
 import OfficerScreen from './screens/OfficerScreen';
+import CommitteeScreen, { CommitteePendingScreen } from './screens/CommitteeScreen';
+import { isCommittee, isCommitteePending, isDualRole, isIcsOfficer, isStaff } from './lib/roles';
 import { FARMER_LOCATIONS_KEY, hasValidGpsCoordinates } from './utils/farmerMapData';
 import { listGroupFarmers } from './services/authService';
 import { restoreSession, signOut } from './services/accountService';
@@ -46,6 +48,8 @@ const persistFarmerLocation = async (farmerId, data, fallbackTime) => {
   await AsyncStorage.setItem(FARMER_LOCATIONS_KEY, JSON.stringify(locations));
 };
 
+const STAFF_VIEW_KEY = 'staff_view_v1:'; // บทบาทที่ใช้ล่าสุดของคนที่ควบสองบทบาท
+
 function AppContent() {
   const [currentUser, setCurrentUser] = useState(null);
   const [logs, setLogs] = useState([]);
@@ -54,6 +58,7 @@ function AppContent() {
   const [authReady, setAuthReady] = useState(false);
   const [syncStatus, setSyncStatus] = useState('synced');
   const [reminderStatus, setReminderStatus] = useState('pending');
+  const [staffView, setStaffView] = useState('officer');
   const isDemoUser = currentUser?.isDemo === true;
   const [fontsLoaded, fontError] = useFonts(FONT_FILES);
 
@@ -80,6 +85,36 @@ function AppContent() {
       active = false;
     };
   }, []);
+
+  // คนที่ควบสองบทบาท: เปิดมาที่บทบาทที่ใช้ล่าสุด
+  useEffect(() => {
+    if (!isDualRole(currentUser)) return undefined;
+    let active = true;
+    AsyncStorage.getItem(STAFF_VIEW_KEY + currentUser.id)
+      .then((saved) => {
+        if (active) setStaffView(saved === 'committee' ? 'committee' : 'officer');
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [currentUser]);
+
+  const handleSwitchRole = (view) => {
+    setStaffView(view);
+    AsyncStorage.setItem(STAFF_VIEW_KEY + currentUser.id, view).catch(() => {});
+  };
+
+  // โหลดโปรไฟล์ใหม่ (ใช้ตอนรอกรรมการอนุมัติบทบาท)
+  const handleRefreshUser = async () => {
+    try {
+      const user = await restoreSession();
+      if (user) setCurrentUser(user);
+    } catch (error) {
+      console.error('Refreshing profile failed:', error);
+      Alert.alert('ตรวจสอบไม่สำเร็จ', 'กรุณาเช็กอินเทอร์เน็ตแล้วลองใหม่');
+    }
+  };
 
   useEffect(() => {
     if (!currentUser) return undefined;
@@ -140,7 +175,7 @@ function AppContent() {
   useEffect(() => {
     if (!authReady) return undefined;
 
-    const isOfficer = currentUser?.role === 'officer' || currentUser?.type === 'officer';
+    const isOfficer = isStaff(currentUser);
     if (
       currentUser &&
       !isDemoUser &&
@@ -180,7 +215,7 @@ function AppContent() {
   }, [authReady, currentUser, isDemoUser, logsOwnerId, logs]);
 
   useEffect(() => {
-    if (!currentUser || isDemoUser || currentUser.role !== 'officer') return undefined;
+    if (!currentUser || isDemoUser || !(isIcsOfficer(currentUser) || isCommittee(currentUser))) return undefined;
 
     let active = true;
     listGroupFarmers(currentUser.id)
@@ -453,8 +488,24 @@ function AppContent() {
       );
     }
 
-    // ฝั่งเจ้าหน้าที่ (Officer)
-    if (currentUser.role === 'officer' || currentUser.type === 'officer') {
+    // ฝั่งกรรมการวิสาหกิจ (Committee): ดูแลระบบเบิก
+    if (isCommitteePending(currentUser)) {
+      return (
+        <BrandRoleContext.Provider value="committee">
+          <CommitteePendingScreen user={currentUser} onLogout={handleLogout} onCheckAgain={handleRefreshUser} />
+        </BrandRoleContext.Provider>
+      );
+    }
+    if (isCommittee(currentUser) && (!isIcsOfficer(currentUser) || staffView === 'committee')) {
+      return (
+        <BrandRoleContext.Provider value="committee">
+          <CommitteeScreen user={currentUser} allUsers={allUsers} onLogout={handleLogout} onSwitchRole={handleSwitchRole} />
+        </BrandRoleContext.Provider>
+      );
+    }
+
+    // ฝั่งเจ้าหน้าที่ ICS (Officer)
+    if (isIcsOfficer(currentUser)) {
       return (
         // ใต้หน้าของเจ้าหน้าที่ใช้ธีมฟ้า (รวมหน้าที่ใช้ร่วมกับเกษตรกร)
         <BrandRoleContext.Provider value="officer">
@@ -470,6 +521,7 @@ function AppContent() {
           onDeleteLog={handleDeleteLog}
           onDeleteActivityField={handleDeleteActivityField}
           onRefresh={handleRefreshLogs}
+          onSwitchRole={handleSwitchRole}
         />
         </BrandRoleContext.Provider>
       );

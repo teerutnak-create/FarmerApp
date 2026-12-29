@@ -62,7 +62,7 @@ export const signIn = async (login, password) => {
   }
 };
 
-// สมัครได้เฉพาะเกษตรกร (ฐานข้อมูลกำหนดบทบาทเป็น farmer เสมอ) บัญชีเจ้าหน้าที่แอดมินเป็นผู้ตั้งให้
+// เลือกบทบาทตอนสมัครได้: เกษตรกร · เจ้าหน้าที่ ICS (ใช้ได้ทันที) · กรรมการวิสาหกิจ (รอกรรมการคนเดิมอนุมัติ)
 export const signUp = async ({ name, phone, dob, password, role, farmerCode }) => {
   if (isDemoLogin(phone)) {
     throw new Error('เบอร์โทร/รหัสนี้เป็นบัญชีทดลองและไม่สามารถสมัครซ้ำได้');

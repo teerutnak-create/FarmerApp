@@ -1,4 +1,4 @@
-// ระบบเบิกสินค้าแบบไฮบริด (เกษตรกรขอเบิก → เจ้าหน้าที่อนุมัติด้วยรหัสผ่าน → สลิป → ส่งมอบ → ยืนยันรับ)
+// ระบบเบิกสินค้าแบบไฮบริด (เกษตรกรขอเบิก → กรรมการวิสาหกิจอนุมัติด้วยรหัสผ่าน → สลิป → ส่งมอบ → ยืนยันรับ)
 // ข้อมูลและกติกาอยู่ใน services/supplyWithdrawalService.js · ชิ้นส่วนหน้าจออยู่ใน components/supply/
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Platform, StyleSheet } from 'react-native';
@@ -49,15 +49,15 @@ const confirmAction = (title, message, onConfirm) => {
 
 const EMPTY = { withdrawals: [], catalog: [], ledger: [], members: [], isDemo: false };
 
-export default function SupplyWithdrawalScreen({ user, role = 'farmer', farmers = [], onClose }) {
-  const isOfficer = role === 'officer';
-  const accent = isOfficer ? '#0369a1' : '#1f8a4c';
-  const bg = isOfficer ? '#eff7ff' : '#f5f8f4';
+export default function SupplyWithdrawalScreen({ user, role = 'farmer', farmers = [], initialTab, onClose }) {
+  const isManager = role === 'committee'; // กรรมการวิสาหกิจ = ผู้ดูแลระบบเบิก
+  const accent = isManager ? '#0369a1' : '#1f8a4c';
+  const bg = isManager ? '#eff7ff' : '#f5f8f4';
 
   const [data, setData] = useState(EMPTY);
   const [loading, setLoading] = useState(true);
   const [errorText, setErrorText] = useState('');
-  const [tab, setTab] = useState(isOfficer ? 'inbox' : 'stock');
+  const [tab, setTab] = useState(initialTab || (isManager ? 'inbox' : 'stock'));
   const [search, setSearch] = useState('');
 
   // ฝั่งเกษตรกร: ตะกร้าขอเบิก
@@ -143,7 +143,7 @@ export default function SupplyWithdrawalScreen({ user, role = 'farmer', farmers 
   const activeMine = rows.filter((r) => ['requested', 'approved', 'handed_over'].includes(r.status)).length;
   const myBalance = data.ledger.reduce((sum, l) => sum + Number(l.amount || 0), 0);
 
-  const tabs = isOfficer
+  const tabs = isManager
     ? [
         { key: 'inbox', label: 'คำขอใหม่', count: inbox.length },
         { key: 'pickup', label: 'รอรับของ', count: pickupRows.length, alert: overdueCount > 0 },
@@ -174,7 +174,7 @@ export default function SupplyWithdrawalScreen({ user, role = 'farmer', farmers 
     const ok = await act(
       () => submitSupplyRequest(user, { items, pickupDate: pickupDateFor(pickup), note }),
       'ส่งคำขอแล้ว ✅',
-      'รอเจ้าหน้าที่ตรวจและอนุมัติ เมื่ออนุมัติแล้วจะได้เลขสลิปสำหรับไปรับของ'
+      'รอกรรมการวิสาหกิจตรวจและอนุมัติ เมื่ออนุมัติแล้วจะได้เลขสลิปสำหรับไปรับของ'
     );
     setSubmitting(false);
     if (ok) {
@@ -195,7 +195,7 @@ export default function SupplyWithdrawalScreen({ user, role = 'farmer', farmers 
       act(() => confirmSupplyReceipt(user, row.id), 'ยืนยันรับของแล้ว ✅', 'สลิปนี้เสร็จสิ้นและถูกล็อกแล้ว')
     );
 
-  // ───── ฝั่งเจ้าหน้าที่ ─────
+  // ───── ฝั่งกรรมการวิสาหกิจ ─────
   const handleApprove = async (payload) => {
     const ok = await act(
       () => approveSupplyWithdrawal(user, { id: reviewRow.id, ...payload }),
@@ -311,7 +311,7 @@ export default function SupplyWithdrawalScreen({ user, role = 'farmer', farmers 
     });
 
   // ───── เนื้อหาตามแท็บ ─────
-  const renderOfficerRows = (list, emptyTitle, emptySub) =>
+  const renderManagerRows = (list, emptyTitle, emptySub) =>
     list.length === 0 ? (
       <EmptyBox title={emptyTitle} sub={emptySub} />
     ) : (
@@ -347,7 +347,7 @@ export default function SupplyWithdrawalScreen({ user, role = 'farmer', farmers 
         </View>
       );
     }
-    if (!isOfficer) {
+    if (!isManager) {
       if (tab === 'stock') {
         return (
           <RequestView
@@ -369,10 +369,10 @@ export default function SupplyWithdrawalScreen({ user, role = 'farmer', farmers 
       }
       return <CreditLedger ledger={data.ledger} accent={accent} />;
     }
-    if (tab === 'inbox') return renderOfficerRows(inbox, 'ไม่มีคำขอที่รอตรวจ', 'คำขอใหม่จากเกษตรกรจะขึ้นที่นี่ทันที');
+    if (tab === 'inbox') return renderManagerRows(inbox, 'ไม่มีคำขอที่รอตรวจ', 'คำขอใหม่จากเกษตรกรจะขึ้นที่นี่ทันที');
     if (tab === 'pickup') {
       const sorted = [...pickupRows].sort((a, b) => Number(isOverdue(b)) - Number(isOverdue(a)));
-      return renderOfficerRows(sorted, 'ไม่มีสลิปที่รอรับของ');
+      return renderManagerRows(sorted, 'ไม่มีสลิปที่รอรับของ');
     }
     if (tab === 'all') {
       return (
@@ -386,7 +386,7 @@ export default function SupplyWithdrawalScreen({ user, role = 'farmer', farmers 
               onChangeText={setSearch}
             />
           </View>
-          {renderOfficerRows(searchedRows, 'ยังไม่มีรายการเบิกสินค้า')}
+          {renderManagerRows(searchedRows, 'ยังไม่มีรายการเบิกสินค้า')}
         </>
       );
     }
@@ -409,11 +409,11 @@ export default function SupplyWithdrawalScreen({ user, role = 'farmer', farmers 
   };
 
   // เกษตรกรที่ไม่ใช่สมาชิก: ไม่แสดงอะไรของระบบเบิกเลย และปิดหน้านี้ทันที
-  const blocked = !isOfficer && !loading && !amMember;
+  const blocked = !isManager && !loading && !amMember;
   useEffect(() => {
     if (blocked && onClose) onClose();
   }, [blocked, onClose]);
-  if (!isOfficer && (loading || !amMember)) {
+  if (!isManager && (loading || !amMember)) {
     return <View style={[st.container, { backgroundColor: bg }]} />;
   }
 
@@ -421,17 +421,17 @@ export default function SupplyWithdrawalScreen({ user, role = 'farmer', farmers 
     <View style={[st.container, { backgroundColor: bg }]}>
       <View style={st.header}>
         {onClose ? (
-          <TouchableOpacity style={[st.backBtn, { backgroundColor: isOfficer ? '#e0f2fe' : '#e8f5e9' }]} onPress={onClose}>
+          <TouchableOpacity style={[st.backBtn, { backgroundColor: isManager ? '#e0f2fe' : '#e8f5e9' }]} onPress={onClose}>
             <Text style={[st.backText, { color: accent }]}>❮ กลับ</Text>
           </TouchableOpacity>
         ) : null}
         <View style={{ flex: 1, marginLeft: onClose ? 10 : 0 }}>
           <Text style={st.title}>🧾 ระบบเบิกสินค้า</Text>
           <Text style={st.sub}>
-            {isOfficer ? 'ตรวจคำขอ · ออกสลิป · ส่งมอบ · คลังและยอดค้าง' : 'ดูของในคลัง · ขอเบิก · สลิปและยอดค้างของฉัน'}
+            {isManager ? 'ตรวจคำขอ · ออกสลิป · ส่งมอบ · คลังและยอดค้าง' : 'ดูของในคลัง · ขอเบิก · สลิปและยอดค้างของฉัน'}
           </Text>
         </View>
-        {isOfficer && (
+        {isManager && (
           <TouchableOpacity style={[st.addBtn, { backgroundColor: accent }]} onPress={() => setWalkinOpen(true)}>
             <Text style={st.addText}>＋ เบิกหน้าร้าน</Text>
           </TouchableOpacity>
@@ -455,7 +455,7 @@ export default function SupplyWithdrawalScreen({ user, role = 'farmer', farmers 
 
       <ScrollView contentContainerStyle={st.body} showsVerticalScrollIndicator={false}>
         {data.isDemo && <Text style={st.demoNote}>บัญชีทดลอง: ข้อมูลการเบิกเก็บในเครื่องนี้เท่านั้น</Text>}
-        {isOfficer && overdueCount > 0 && tab !== 'pickup' && (
+        {isManager && overdueCount > 0 && tab !== 'pickup' && (
           <TouchableOpacity style={st.overdueBox} onPress={() => setTab('pickup')}>
             <Text style={st.overdueText}>⏰ มีสลิป {overdueCount} ใบที่เลยวันนัดรับเกิน 7 วัน · แตะเพื่อดู</Text>
           </TouchableOpacity>
@@ -510,7 +510,7 @@ const st = StyleSheet.create({
   sub: { fontSize: 11.5, color: '#64748b', marginTop: 1 },
   addBtn: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999 },
   addText: { color: '#ffffff', fontWeight: '700', fontSize: 12.5 },
-  tabsScroll: { flexGrow: 0, backgroundColor: '#ffffff' },
+  tabsScroll: { flexGrow: 0, flexShrink: 0, backgroundColor: '#ffffff' },
   tabs: { paddingHorizontal: 12, paddingVertical: 8, gap: 6 },
   tab: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: '#cbd5e1', backgroundColor: '#ffffff' },
   tabText: { fontSize: 13, fontWeight: '700', color: '#334155' },

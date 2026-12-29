@@ -40,7 +40,7 @@ export function StatusPill({ row }) {
     <View style={sp.pillRow}>
       <Text style={[sp.pill, { color: meta.color, backgroundColor: meta.bg }]}>{meta.label}</Text>
       {overdue && <Text style={[sp.pill, { color: '#b91c1c', backgroundColor: '#fee2e2' }]}>⏰ เลยวันนัดรับเกิน 7 วัน</Text>}
-      {row.closed_by_officer && <Text style={[sp.pill, { color: '#475569', backgroundColor: '#f1f5f9' }]}>ปิดโดยเจ้าหน้าที่</Text>}
+      {row.closed_by_officer && <Text style={[sp.pill, { color: '#475569', backgroundColor: '#f1f5f9' }]}>ปิดโดยกรรมการ</Text>}
     </View>
   );
 }
@@ -102,7 +102,7 @@ export function SlipModal({ row, farmerName, accent, onClose }) {
     ['ส่งคำขอ', row.requested_at || row.created_at],
     ['อนุมัติโดย ' + (row.approved_by_name || '-'), row.approved_at],
     ['ส่งมอบของ', row.handed_over_at],
-    [row.closed_by_officer ? 'ปิดงานโดยเจ้าหน้าที่' : 'เกษตรกรยืนยันรับของ', row.received_at],
+    [row.closed_by_officer ? 'ปิดงานโดยกรรมการ' : 'เกษตรกรยืนยันรับของ', row.received_at],
   ].filter(([, at]) => at);
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
@@ -153,7 +153,7 @@ export function SlipModal({ row, farmerName, accent, onClose }) {
               <Text style={sp.slipSub}>ยอดนี้บันทึกเป็นยอดค้างเครดิต หักออกเมื่อแบ่งรายได้จากการขายผลผลิต</Text>
             )}
             {row.note ? <Text style={sp.slipSub}>หมายเหตุเกษตรกร: {row.note}</Text> : null}
-            {row.officer_note ? <Text style={sp.slipSub}>หมายเหตุเจ้าหน้าที่: {row.officer_note}</Text> : null}
+            {row.officer_note ? <Text style={sp.slipSub}>หมายเหตุจากกรรมการ: {row.officer_note}</Text> : null}
             {row.pickup_date ? <Text style={sp.slipSub}>วันนัดรับ: {formatDate(row.pickup_date)}</Text> : null}
 
             <View style={sp.slipDivider} />

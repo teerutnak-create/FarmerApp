@@ -1,4 +1,4 @@
-// ระบบเบิกสินค้าแบบไฮบริด: คำขอจากเกษตรกร → เจ้าหน้าที่ตรวจ + ยืนยันด้วยรหัสผ่าน → สลิป → ส่งมอบ → ยืนยันรับ
+// ระบบเบิกสินค้าแบบไฮบริด: คำขอจากเกษตรกร → กรรมการวิสาหกิจตรวจ + ยืนยันด้วยรหัสผ่าน → สลิป → ส่งมอบ → ยืนยันรับ
 // บัญชีจริง: เรียกฟังก์ชันในฐานข้อมูล (supabase/migrations/20261226130000_supply_withdrawal_workflow.sql)
 // บัญชีทดลอง (ล็อกอินในเครื่อง): จำลองกติกาเดียวกันเก็บใน AsyncStorage
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -6,6 +6,7 @@ import { supabase } from '../supabase';
 import { USERS } from '../data/users';
 import { loadNetworkState } from './farmerNetworkService';
 import { listActiveMembers } from './groupMemberService';
+import { isCommittee, isStaff } from '../lib/roles';
 
 export const isDemoSupplyUser = (user) => !user?.id || Boolean(user.isDemo || user.isLocal);
 
@@ -182,20 +183,20 @@ const demoCreateRequest = (db, { farmerId, farmerName, createdBy, source, items,
   return row.id;
 };
 
-const requireOfficer = (user) => {
-  if (user?.role !== 'officer') throw new Error('เฉพาะเจ้าหน้าที่เท่านั้น');
+const requireCommittee = (user) => {
+  if (!isCommittee(user)) throw new Error('เฉพาะกรรมการวิสาหกิจเท่านั้น');
 };
 
 const demoActions = {
   submit: (user, { items, pickupDate, note }) =>
     withDemo(async (db) => {
-      if (user?.role === 'officer') throw new Error('เฉพาะเกษตรกรที่ส่งคำขอเบิกได้');
+      if (isStaff(user)) throw new Error('เฉพาะเกษตรกรที่ส่งคำขอเบิกได้');
       await demoRequireMember(user.id);
       return demoCreateRequest(db, { farmerId: user.id, farmerName: user.name, createdBy: user.id, source: 'farmer_request', items, pickupDate, note });
     }),
   walkin: (user, { farmerId, farmerName, items, note }) =>
     withDemo(async (db) => {
-      requireOfficer(user);
+      requireCommittee(user);
       if (!farmerId) throw new Error('กรุณาเลือกเกษตรกร');
       await demoRequireMember(farmerId);
       return demoCreateRequest(db, { farmerId, farmerName, createdBy: user.id, source: 'officer_walkin', items, pickupDate: null, note });
@@ -208,7 +209,7 @@ const demoActions = {
     }),
   approve: (user, { id, password, items = [], officerNote = '' }) =>
     withDemo(async (db) => {
-      requireOfficer(user);
+      requireCommittee(user);
       const demo = USERS.find((u) => u.id === user.id || (user.login && u.login === user.login));
       if (!demo || String(password || '') !== String(demo.pin)) throw new Error('รหัสผ่านไม่ถูกต้อง');
       const row = demoFind(db, id);
@@ -244,7 +245,7 @@ const demoActions = {
     }),
   reject: (user, { id, reason }) =>
     withDemo((db) => {
-      requireOfficer(user);
+      requireCommittee(user);
       if (!String(reason || '').trim()) throw new Error('กรุณาใส่เหตุผลที่ไม่อนุมัติ');
       const row = demoFind(db, id);
       if (row.status !== 'requested') throw new Error('ไม่พบคำขอที่รอตรวจนี้');
@@ -252,7 +253,7 @@ const demoActions = {
     }),
   handOver: (user, { id, items = [], closeForFarmer = false, signedPaperUrl = null }) =>
     withDemo((db) => {
-      requireOfficer(user);
+      requireCommittee(user);
       const row = demoFind(db, id);
       if (row.status !== 'approved') throw new Error('สลิปนี้ไม่ได้อยู่ในสถานะรอรับของ');
       let total = 0;
@@ -287,7 +288,7 @@ const demoActions = {
     }),
   voidSlip: (user, { id, reason }) =>
     withDemo((db) => {
-      requireOfficer(user);
+      requireCommittee(user);
       if (!String(reason || '').trim()) throw new Error('กรุณาใส่เหตุผลที่ยกเลิกสลิป');
       const row = demoFind(db, id);
       if (!['approved', 'handed_over', 'completed'].includes(row.status)) throw new Error('สลิปนี้ยกเลิกไม่ได้ในสถานะปัจจุบัน');
@@ -310,7 +311,7 @@ const demoActions = {
     }),
   upsertItem: (user, { id, name, category, unit, unitPrice, active = true }) =>
     withDemo((db) => {
-      requireOfficer(user);
+      requireCommittee(user);
       if (!String(name || '').trim() || !String(unit || '').trim()) throw new Error('กรุณาใส่ชื่อสินค้าและหน่วย');
       if (id) {
         const cat = db.catalog.find((c) => c.id === id);
@@ -325,7 +326,7 @@ const demoActions = {
     }),
   receive: (user, { catalogId, qty, note }) =>
     withDemo((db) => {
-      requireOfficer(user);
+      requireCommittee(user);
       const n = Number(qty);
       if (!Number.isFinite(n) || n <= 0) throw new Error('จำนวนที่รับเข้าต้องมากกว่า 0');
       const cat = db.catalog.find((c) => c.id === catalogId);
@@ -335,7 +336,7 @@ const demoActions = {
     }),
   credit: (user, { farmerId, amount, kind, note }) =>
     withDemo((db) => {
-      requireOfficer(user);
+      requireCommittee(user);
       const n = Number(amount);
       if (!['cash_repayment', 'sale_deduction', 'adjustment'].includes(kind)) throw new Error('ประเภทรายการไม่ถูกต้อง');
       if (!Number.isFinite(n) || n === 0 || (kind !== 'adjustment' && n < 0)) throw new Error('ยอดเงินไม่ถูกต้อง');
@@ -343,7 +344,7 @@ const demoActions = {
     }),
   legacyDelete: (user, id) =>
     withDemo((db) => {
-      requireOfficer(user);
+      requireCommittee(user);
       const row = demoFind(db, id);
       if (row.source !== 'officer_direct') throw new Error('รายการตามโฟลว์ใหม่ลบไม่ได้ ให้ใช้ "ยกเลิกสลิป" แทน');
       db.withdrawals = db.withdrawals.filter((w) => w.id !== id);
@@ -357,21 +358,21 @@ const rpc = async (fn, args) => {
   return data;
 };
 
-// โหลดทุกอย่างที่หน้าเบิกสินค้าต้องใช้ในครั้งเดียว
+// โหลดทุกอย่างที่หน้าเบิกสินค้าต้องใช้ในครั้งเดียว · role 'committee' = ของทั้งกลุ่ม, 'farmer' = ของตัวเอง
 export async function loadSupplyData({ user, role }) {
-  const isOfficer = role === 'officer';
+  const wholeGroup = role === 'committee';
   if (isDemoSupplyUser(user)) {
     const db = await readDemo();
     const withdrawals = db.withdrawals
-      .filter((w) => isOfficer || w.farmer_id === user?.id)
+      .filter((w) => wholeGroup || w.farmer_id === user?.id)
       .map(normalizeRow)
       .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
-    const ledger = db.ledger.filter((l) => isOfficer || l.farmer_id === user?.id);
+    const ledger = db.ledger.filter((l) => wholeGroup || l.farmer_id === user?.id);
     const members = await listActiveMembers(user, await loadNetworkState());
     return {
       members,
       withdrawals,
-      catalog: db.catalog.filter((c) => c.active || isOfficer).map(normalizeCatalog),
+      catalog: db.catalog.filter((c) => c.active || wholeGroup).map(normalizeCatalog),
       ledger: ledger.map((l) => ({ ...l, amount: Number(l.amount) })),
       isDemo: true,
     };
@@ -381,9 +382,9 @@ export async function loadSupplyData({ user, role }) {
     .from('supply_withdrawals')
     .select('*, items:supply_withdrawal_items(*)')
     .order('created_at', { ascending: false });
-  if (!isOfficer) wq = wq.eq('farmer_id', user.id);
+  if (!wholeGroup) wq = wq.eq('farmer_id', user.id);
   let lq = supabase.from('member_credit_ledger').select('*').order('created_at', { ascending: false });
-  if (!isOfficer) lq = lq.eq('farmer_id', user.id);
+  if (!wholeGroup) lq = lq.eq('farmer_id', user.id);
   const cq = supabase.from('supply_catalog').select('*').order('category').order('name');
 
   const [w, c, l, members] = await Promise.all([wq, cq, lq, listActiveMembers(user)]);
@@ -393,13 +394,13 @@ export async function loadSupplyData({ user, role }) {
   return {
     members,
     withdrawals: (w.data || []).map(normalizeRow),
-    catalog: (c.data || []).filter((x) => x.active || isOfficer).map(normalizeCatalog),
+    catalog: (c.data || []).filter((x) => x.active || wholeGroup).map(normalizeCatalog),
     ledger: (l.data || []).map((x) => ({ ...x, amount: Number(x.amount) })),
     isDemo: false,
   };
 }
 
-// จำนวนคำขอที่รอตรวจ (ใช้ขึ้นตัวเลขบนหน้าหลักเจ้าหน้าที่)
+// จำนวนคำขอที่รอตรวจ (ใช้ขึ้นตัวเลขบนหน้าหลักของคนที่เป็นกรรมการ)
 export async function countPendingSupplyRequests(user) {
   if (isDemoSupplyUser(user)) {
     const db = await readDemo();
@@ -414,10 +415,11 @@ export async function countPendingSupplyRequests(user) {
 }
 
 // แจ้งเมื่อคำขอหรือคลังเปลี่ยน (Realtime) · คืนฟังก์ชันยกเลิก
+let channelNo = 0; // ชื่อช่องต้องไม่ซ้ำ เพราะหลายหน้าติดตามพร้อมกันได้
 export function subscribeSupplyChanges(user, onChange) {
   if (isDemoSupplyUser(user)) return () => {};
   const channel = supabase
-    .channel(`supply-${user.id}-${Date.now()}`)
+    .channel(`supply-${user.id}-${Date.now()}-${(channelNo += 1)}`)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'supply_withdrawals' }, () => onChange())
     .on('postgres_changes', { event: '*', schema: 'public', table: 'supply_catalog' }, () => onChange())
     .subscribe();
@@ -489,7 +491,7 @@ export const recordMemberCredit = (user, { farmerId, amount, kind, note }) =>
     ? demoActions.credit(user, { farmerId, amount, kind, note })
     : rpc('record_member_credit', { p_farmer_id: farmerId, p_amount: Number(amount), p_kind: kind, p_note: note || '' });
 
-// ลบได้เฉพาะรายการแบบเก่าที่เจ้าหน้าที่บันทึกตรง (source = officer_direct)
+// ลบได้เฉพาะรายการแบบเก่าที่บันทึกตรง (source = officer_direct)
 export async function deleteLegacySupplyWithdrawal(user, id) {
   if (isDemoSupplyUser(user)) return demoActions.legacyDelete(user, id);
   const { data, error } = await supabase.from('supply_withdrawals').delete().eq('id', id).select('id');

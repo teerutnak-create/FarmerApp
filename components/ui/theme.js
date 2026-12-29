@@ -90,7 +90,7 @@ const CARD_DARK = '#16291f';
 // สีพื้นหลังหน้าจอทั้งหน้าที่ใช้ในแอป (จะเป็นสีมืดที่สุด)
 const PAGE_COLORS = new Set([
   '#f4f1ea', '#f5f8f4', '#f3faec', '#eff7ff', '#f4f7f2', '#f0f4f0', '#f1f8e9', '#f0f9ff', '#f1faf4', '#f4f9f5', '#f0fdf4', '#f6f3ec',
-  '#eaf6ef', '#e8f5fb',
+  '#eaf6ef', '#e8f5fb', '#fbf5e6',
 ]);
 
 const parseColor = (color) => {
@@ -155,7 +155,7 @@ const hslToHex = (h, s, l) => {
   return `#${hex(r)}${hex(g)}${hex(b)}`;
 };
 
-// ---------- ธีมสีของแอป (เกษตรกร = เขียวมิ้นต์, เจ้าหน้าที่ = ฟ้า) ----------
+// ---------- ธีมสีของแอป (เกษตรกร = เขียวมิ้นต์, เจ้าหน้าที่ ICS = ฟ้า, กรรมการวิสาหกิจ = เหลืองรวงข้าว) ----------
 // สีเขียว/ฟ้าเดิมที่เขียนไว้ในหน้าจอ จะถูกแปลงเป็นโทนของธีมนี้ตามความสว่าง
 export const BRAND = {
   farmer: {
@@ -165,6 +165,10 @@ export const BRAND = {
   officer: {
     page: '#e8f5fb', tint: '#dbeff8', soft: '#c4ebfa', accent: '#94e4ff',
     leaf: '#5fb7d8', mid: '#2a6f91', deep: '#0f3147', onAccent: '#0f3147',
+  },
+  committee: {
+    page: '#fbf5e6', tint: '#f8ecc9', soft: '#f3dc9b', accent: '#ffc94d',
+    leaf: '#d9a11e', mid: '#76520f', deep: '#3d2a08', onAccent: '#3d2a08',
   },
 };
 
@@ -185,7 +189,7 @@ const familyOf = (h, s) => {
 export const BrandRoleContext = createContext('farmer');
 export const useBrandRole = () => useContext(BrandRoleContext);
 
-const BRAND_VALUES = new Set([...Object.values(BRAND.farmer), ...Object.values(BRAND.officer)]);
+const BRAND_VALUES = new Set(Object.values(BRAND).flatMap((family) => Object.values(family)));
 const brandCache = new Map();
 
 // แปลงสีเดิมให้เป็นสีของธีม (ใช้ทั้งธีมสว่างและก่อนแปลงเป็นธีมมืด)
@@ -195,17 +199,18 @@ export const brandColor = (color, kind, role = 'farmer') => {
   let result = color;
   const lower = typeof color === 'string' ? color.trim().toLowerCase() : '';
   const rgb = parseColor(color);
+  const roleBrand = role === 'farmer' ? null : BRAND[role]; // null = ใช้สีตามที่เขียนไว้
   if (BRAND_VALUES.has(lower)) {
     // สีธีมเกษตรกรที่เขียนไว้ตรงๆ ใต้หน้าเจ้าหน้าที่ ให้ใช้สีตำแหน่งเดียวกันของธีมฟ้า
-    const slot = role === 'officer' && Object.keys(BRAND.farmer).find((k) => BRAND.farmer[k] === lower);
-    result = slot ? BRAND.officer[slot] : color;
+    const slot = roleBrand && Object.keys(BRAND.farmer).find((k) => BRAND.farmer[k] === lower);
+    result = slot ? roleBrand[slot] : color;
   }
-  else if (kind === 'bg' && GREEN_PAGES.has(lower)) result = role === 'officer' ? BRAND.officer.page : BRAND.farmer.page;
-  else if (kind === 'bg' && BLUE_PAGES.has(lower)) result = BRAND.officer.page;
+  else if (kind === 'bg' && GREEN_PAGES.has(lower)) result = (roleBrand || BRAND.farmer).page;
+  else if (kind === 'bg' && BLUE_PAGES.has(lower)) result = (roleBrand || BRAND.officer).page;
   else if (rgb && rgb.a >= 0.95) {
     const [h, s, l] = rgbToHsl(rgb);
     const found = familyOf(h, s);
-    const fam = role === 'officer' && found ? BRAND.officer : found;
+    const fam = roleBrand && found ? roleBrand : found;
     if (fam) {
       if (kind === 'bg') {
         if (l >= 0.97) result = color;
@@ -330,14 +335,17 @@ const cacheFor = (dark, role) => {
 };
 
 // สีของธีม: สว่าง = แปลงเป็นโทนแบรนด์, มืด = แปลงโทนแบรนด์ต่อเป็นสีมืด
-// ธีมมืดของเจ้าหน้าที่ใช้พื้นกรมท่าเข้มแทนเขียวเข้ม
-const OFFICER_DARK = { '#0d1a14': '#0b1722', '#16291f': '#132635' };
+// ธีมมืดของเจ้าหน้าที่ใช้พื้นกรมท่าเข้ม และของกรรมการใช้พื้นน้ำตาลเข้ม แทนเขียวเข้ม
+const ROLE_DARK = {
+  officer: { '#0d1a14': '#0b1722', '#16291f': '#132635' },
+  committee: { '#0d1a14': '#18130a', '#16291f': '#292013' },
+};
 
 export const themeColor = (color, kind, dark, role = 'farmer') => {
   const branded = brandColor(color, kind, role);
   if (!dark) return branded;
   const mapped = mapColor(branded, kind);
-  return role === 'officer' && OFFICER_DARK[mapped] ? OFFICER_DARK[mapped] : mapped;
+  return ROLE_DARK[role]?.[mapped] || mapped;
 };
 
 const mapObject = (style, dark, role) => {
