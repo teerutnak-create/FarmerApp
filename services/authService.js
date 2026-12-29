@@ -119,7 +119,7 @@ export const signIn = async (loginIdentifier, password) => {
   return getProfileWithCache(data.user.id);
 };
 
-export const signUp = async ({ name, phone, dob, password }) => {
+export const signUp = async ({ name, phone, dob, password, role, farmerCode }) => {
   if (String(password || '').length < 6) {
     throw new Error('รหัสผ่านต้องมีอย่างน้อย 6 หลัก');
   }
@@ -134,6 +134,8 @@ export const signUp = async ({ name, phone, dob, password }) => {
         phone: loginIdentifier,
         login_identifier: loginIdentifier,
         date_of_birth: dateOfBirth,
+        requested_role: role === 'officer' ? 'officer' : 'farmer',
+        farmer_code: role === 'officer' ? '' : String(farmerCode || '').trim(),
       },
     },
   });
