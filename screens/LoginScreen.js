@@ -251,8 +251,8 @@ export default function LoginScreen({ onLogin }) {
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#d2f3e2" />
-      <SceneBackground finished={introDone} />
+      <StatusBar barStyle="dark-content" backgroundColor="#a9ddf0" />
+      <SceneBackground finished={introDone} ground={height / 2 + 180 * plantScale} />
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
@@ -294,7 +294,7 @@ export default function LoginScreen({ onLogin }) {
                     onChangeText={setLogin}
                     autoCapitalize="none"
                     placeholder="08X-XXX-XXXX"
-                    placeholderTextColor="#5f7f69"
+                    placeholderTextColor="#5b6f60"
                   />
 
                   <Text style={styles.inputLabel}>รหัสผ่าน</Text>
@@ -305,7 +305,7 @@ export default function LoginScreen({ onLogin }) {
                     secureTextEntry
                     keyboardType="number-pad"
                     placeholder="••••"
-                    placeholderTextColor="#5f7f69"
+                    placeholderTextColor="#5b6f60"
                   />
 
                   {error !== '' && <Text style={styles.errorText}>{error}</Text>}
@@ -351,7 +351,7 @@ export default function LoginScreen({ onLogin }) {
                     value={name}
                     onChangeText={setName}
                     placeholder="ชื่อ-นามสกุล"
-                    placeholderTextColor="#5f7f69"
+                    placeholderTextColor="#5b6f60"
                   />
 
                   <Text style={styles.inputLabel}>เบอร์โทรศัพท์</Text>
@@ -362,7 +362,7 @@ export default function LoginScreen({ onLogin }) {
                     keyboardType="phone-pad"
                     autoCapitalize="none"
                     placeholder="เบอร์โทรศัพท์"
-                    placeholderTextColor="#5f7f69"
+                    placeholderTextColor="#5b6f60"
                   />
 
                   {signUpRole === 'farmer' && (
@@ -374,7 +374,7 @@ export default function LoginScreen({ onLogin }) {
                         onChangeText={setFarmerCode}
                         autoCapitalize="characters"
                         placeholder="รหัสที่ได้รับจากกลุ่ม"
-                        placeholderTextColor="#5f7f69"
+                        placeholderTextColor="#5b6f60"
                       />
                     </>
                   )}
@@ -393,18 +393,18 @@ export default function LoginScreen({ onLogin }) {
                         height: 52,
                         boxSizing: 'border-box',
                         backgroundColor: '#ffffff',
-                        borderRadius: 26,
+                        borderRadius: 16,
                         padding: '0 20px',
                         fontFamily: FONT.semiBold,
                         fontSize: 17,
-                        color: '#0e3b2c',
+                        color: '#17301f',
                         marginBottom: 14,
-                        border: '1.5px solid #bff3d9',
+                        border: '1.5px solid #8fa58d',
                       },
                     })
                   ) : (
                     <TouchableOpacity style={styles.datePickerInput} onPress={showDatePicker}>
-                      <Text style={[styles.datePickerText, !dob && { color: '#5f7f69' }]}>
+                      <Text style={[styles.datePickerText, !dob && { color: '#5b6f60' }]}>
                         {dob ? `📅 ${dob}` : '📅 กดเพื่อเลือกวันเดือนปีเกิด'}
                       </Text>
                     </TouchableOpacity>
@@ -431,7 +431,7 @@ export default function LoginScreen({ onLogin }) {
                     secureTextEntry
                     keyboardType="number-pad"
                     placeholder="รหัสผ่านอย่างน้อย 6 หลัก"
-                    placeholderTextColor="#5f7f69"
+                    placeholderTextColor="#5b6f60"
                   />
 
                   <View style={styles.roleNote}>
@@ -474,7 +474,7 @@ export default function LoginScreen({ onLogin }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#d2f3e2',
+    backgroundColor: '#a9ddf0',
   },
   scrollContent: {
     flexGrow: 1,
@@ -501,16 +501,16 @@ const styles = StyleSheet.create({
     top: Platform.OS === 'android' ? 40 : 16,
     right: 16,
     minWidth: 72,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: '#1d6b4e',
-    backgroundColor: 'rgba(255,255,255,0.85)',
+    height: 48,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: '#17693a',
+    backgroundColor: '#ffffff',
     alignItems: 'center',
     justifyContent: 'center',
   },
   skipText: {
-    color: '#0e3b2c',
+    color: '#17301f',
     fontSize: 15,
     fontWeight: '600',
   },
@@ -520,7 +520,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   inputLabel: {
-    color: '#0e3b2c',
+    color: '#17301f',
     fontSize: 14,
     fontWeight: '600',
     alignSelf: 'flex-start',
@@ -531,48 +531,48 @@ const styles = StyleSheet.create({
     width: '100%',
     height: 52,
     backgroundColor: '#ffffff',
-    borderRadius: 26,
+    borderRadius: 16,
     borderWidth: 1.5,
-    borderColor: '#bff3d9',
+    borderColor: '#8fa58d',
     paddingHorizontal: 20,
     fontSize: 17,
-    color: '#0e3b2c',
+    color: '#17301f',
     marginBottom: 14,
   },
   datePickerInput: {
     width: '100%',
     height: 52,
     backgroundColor: '#ffffff',
-    borderRadius: 26,
+    borderRadius: 16,
     borderWidth: 1.5,
-    borderColor: '#bff3d9',
+    borderColor: '#8fa58d',
     paddingHorizontal: 20,
     justifyContent: 'center',
     marginBottom: 14,
   },
   datePickerText: {
     fontSize: 16,
-    color: '#0e3b2c',
+    color: '#17301f',
   },
   // --- หมายเหตุประเภทบัญชี ---
   roleRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, width: '100%', marginBottom: 14 },
-  roleChip: { flexGrow: 1, alignItems: 'center', paddingVertical: 10, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1.5, borderColor: '#bff3d9' },
-  roleChipActive: { backgroundColor: '#0e3b2c', borderColor: '#0e3b2c' },
-  roleChipText: { fontSize: 15, color: '#0e3b2c' },
-  roleChipTextActive: { color: '#f1fff7', fontWeight: 'bold' },
+  roleChip: { flexGrow: 1, alignItems: 'center', paddingVertical: 10, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1.5, borderColor: '#8fa58d' },
+  roleChipActive: { backgroundColor: '#17693a', borderColor: '#17693a' },
+  roleChipText: { fontSize: 15, color: '#17301f' },
+  roleChipTextActive: { color: '#ffffff', fontWeight: 'bold' },
   roleNote: {
     width: '100%',
-    backgroundColor: '#eaf6ef',
+    backgroundColor: '#fbf8ec',
     borderRadius: 16,
     paddingVertical: 10,
     paddingHorizontal: 12,
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: '#bff3d9',
+    borderColor: '#e3ddc4',
   },
   roleNoteText: {
-    color: '#1d6b4e',
-    fontSize: 13,
+    color: '#17693a',
+    fontSize: 14,
     textAlign: 'center',
   },
   // --- สลับหน้า ---
@@ -585,7 +585,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   switchText: {
-    color: '#3d6450',
+    color: '#4d5e50',
     fontSize: 14,
   },
   signUpButton: {
@@ -593,7 +593,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
   },
   signUpButtonText: {
-    color: '#1d6b4e',
+    color: '#17693a',
     fontSize: 15,
     fontWeight: 'bold',
     textDecorationLine: 'underline',
@@ -609,19 +609,19 @@ const styles = StyleSheet.create({
   hintBox: {
     marginTop: 8,
     padding: 10,
-    backgroundColor: '#eaf6ef',
+    backgroundColor: '#fbf8ec',
     borderRadius: 14,
     width: '100%',
     alignItems: 'center',
   },
   hintTitle: {
-    color: '#0e3b2c',
-    fontSize: 12,
+    color: '#17301f',
+    fontSize: 14,
     fontWeight: 'bold',
     marginBottom: 4,
   },
   hintText: {
-    color: '#3d6450',
-    fontSize: 12,
+    color: '#4d5e50',
+    fontSize: 14,
   },
 });

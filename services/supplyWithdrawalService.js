@@ -83,12 +83,30 @@ const nowIso = () => new Date().toISOString();
 const DEMO_CATALOG = [
   ['เมล็ดพันธุ์ข้าวหอมมะลิ 105', 'เมล็ดพันธุ์', 'กก.', 28, 1500],
   ['เมล็ดพันธุ์ข้าว กข6', 'เมล็ดพันธุ์', 'กก.', 25, 800],
-  ['ปุ๋ยอินทรีย์อัดเม็ด (50 กก.)', 'ปุ๋ย', 'กระสอบ', 350, 120],
-  ['ปุ๋ยหมักชีวภาพ (25 กก.)', 'ปุ๋ย', 'กระสอบ', 150, 80],
-  ['โดโลไมท์ปรับปรุงดิน (50 กก.)', 'ปุ๋ย', 'กระสอบ', 90, 60],
-  ['น้ำหมักชีวภาพ', 'สารชีวภัณฑ์', 'ลิตร', 40, 200],
-  ['เชื้อไตรโคเดอร์มา', 'สารชีวภัณฑ์', 'กก.', 120, 30],
+  // สารชีวภัณฑ์ 5 อย่างตามเอกสารของกรมวิชาการเกษตร (หน่วย ราคา และจำนวนเป็นตัวเลขตัวอย่าง)
+  ['ปุ๋ยชีวภาพไรโซเบียม', 'สารชีวภัณฑ์', 'ถุง', 30, 100],
+  ['เชื้อราไตรโคเดอร์ม่า', 'สารชีวภัณฑ์', 'กก.', 120, 30],
+  ['เชื้อราบิวเวอเรีย (Beauveria bassiana)', 'สารชีวภัณฑ์', 'กก.', 120, 30],
+  ['สารชีวินทรีย์บีที (Bt) กำจัดแมลงศัตรูพืช', 'สารชีวภัณฑ์', 'ขวด', 150, 40],
+  ['หัวเชื้อจุลินทรีย์ทำปุ๋ยหมัก', 'สารชีวภัณฑ์', 'ซอง', 20, 200],
 ];
+// ของตัวอย่างเดิมที่เลิกให้เบิก: ปิดใช้งาน ไม่ลบ เพราะสลิปเก่ายังอ้างถึง
+const RETIRED_DEMO_ITEMS = ['ปุ๋ยอินทรีย์อัดเม็ด (50 กก.)', 'ปุ๋ยหมักชีวภาพ (25 กก.)', 'โดโลไมท์ปรับปรุงดิน (50 กก.)', 'น้ำหมักชีวภาพ', 'เชื้อไตรโคเดอร์มา'];
+const CATALOG_VERSION = 2;
+
+const demoItem = ([name, category, unit, unit_price, stock_qty]) => ({
+  id: uid(), group_id: 'pakmai', name, category, unit, unit_price, stock_qty, reserved_qty: 0,
+  is_sample: true, active: true, created_at: nowIso(),
+});
+
+// เครื่องที่เคยใช้บัญชีทดลองมาก่อน: ปรับรายการสินค้าให้ตรงชุดใหม่ครั้งเดียว
+const upgradeDemoCatalog = (db) => {
+  if (db.catalogVersion === CATALOG_VERSION) return;
+  for (const c of db.catalog) if (RETIRED_DEMO_ITEMS.includes(c.name)) c.active = false;
+  const have = new Set(db.catalog.map((c) => c.name));
+  db.catalog.push(...DEMO_CATALOG.filter(([name, category]) => category === 'สารชีวภัณฑ์' && !have.has(name)).map(demoItem));
+  db.catalogVersion = CATALOG_VERSION;
+};
 
 let demoQueue = Promise.resolve();
 // ทำทีละคำสั่ง กันสองปุ่มกดพร้อมกันแล้วเขียนทับกัน · ถ้าเกิด error จะไม่บันทึกอะไรเลย
@@ -100,10 +118,8 @@ const withDemo = (fn) => {
       const legacyRaw = await AsyncStorage.getItem(LEGACY_DEMO_KEY);
       const legacy = legacyRaw ? JSON.parse(legacyRaw) : [];
       db = {
-        catalog: DEMO_CATALOG.map(([name, category, unit, unit_price, stock_qty]) => ({
-          id: uid(), group_id: 'pakmai', name, category, unit, unit_price, stock_qty, reserved_qty: 0,
-          is_sample: true, active: true, created_at: nowIso(),
-        })),
+        catalog: DEMO_CATALOG.map(demoItem),
+        catalogVersion: CATALOG_VERSION,
         withdrawals: (Array.isArray(legacy) ? legacy : []).map((r) => ({ ...r, status: 'completed', source: 'officer_direct', items: [] })),
         ledger: [],
         moves: [],
@@ -111,6 +127,7 @@ const withDemo = (fn) => {
       };
     }
     const draft = JSON.parse(JSON.stringify(db));
+    upgradeDemoCatalog(draft);
     const result = await fn(draft);
     await AsyncStorage.setItem(DEMO_KEY, JSON.stringify(draft));
     return result;

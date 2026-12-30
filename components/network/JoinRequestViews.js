@@ -110,7 +110,7 @@ export function JoinRequestInbox({ state, user, run, onAccept }) {
             <>
               <TextInput style={r.input} value={reason} onChangeText={setReason} placeholder="เหตุผลที่ยังไม่รับคำขอ" placeholderTextColor="#90a4ae" />
               <View style={r.btnRow}>
-                <TouchableOpacity style={r.dangerBtn} onPress={async () => { await run(() => declineJoinRequest(state, user, req.id, reason)); setDeclineId(null); setReason(''); }}>
+                <TouchableOpacity style={r.dangerBtn} onPress={async () => { if (await run(() => declineJoinRequest(state, user, req.id, reason))) { setDeclineId(null); setReason(''); } }}>
                   <Text style={r.primaryText}>ยืนยันไม่รับคำขอ</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={r.ghostBtn} onPress={() => setDeclineId(null)}><Text style={r.ghostText}>กลับ</Text></TouchableOpacity>

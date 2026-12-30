@@ -3,6 +3,7 @@ import { Image, Modal, StyleSheet } from 'react-native';
 import { ScrollView, View } from '../components/ui/Primitives';
 import { TouchableOpacity } from '../components/ui/Touch';
 import { Text, TextInput } from '../components/ui/Typography';
+import FarmHeader from '../components/ui/FarmHeader';
 import FarmerHistoryScreen, { getLogKind } from './FarmerHistoryScreen';
 import { findFarmer } from '../services/farmerNetworkService';
 import { MEMBER_STATUS } from '../data/icsRules';
@@ -246,27 +247,17 @@ export default function OfficerFarmerHistoryScreen({
   if (selectedFarmer) {
     return (
       <View style={s.container}>
-        <View style={s.header}>
-          <TouchableOpacity
-            style={s.backBtn}
-            onPress={() => (initialFarmerId ? onClose?.() : setSelectedFarmerId(null))}
-          >
-            <Text style={s.backBtnText}>{initialFarmerId ? '❮ กลับ' : '❮ รายชื่อ'}</Text>
-          </TouchableOpacity>
-          <View style={{ flex: 1, marginLeft: 10 }}>
-            <Text style={s.headerTitle} numberOfLines={1}>
-              คุณ{selectedFarmer.name}
-            </Text>
-            <Text style={s.headerSub} numberOfLines={1}>
-              รหัส: {selectedFarmer.id} · โทร {selectedFarmer.login || '-'}
-            </Text>
-          </View>
-          {initialFarmerId && (
+        <FarmHeader
+          title={`คุณ${selectedFarmer.name}`}
+          subtitle={`รหัส ${selectedFarmer.id} โทร ${selectedFarmer.login || '-'}`}
+          onBack={() => (initialFarmerId ? onClose?.() : setSelectedFarmerId(null))}
+          backLabel={initialFarmerId ? 'กลับ' : 'รายชื่อ'}
+          right={initialFarmerId ? (
             <TouchableOpacity style={s.switchBtn} onPress={() => setSelectedFarmerId(null)}>
               <Text style={s.switchBtnText}>เปลี่ยนคน</Text>
             </TouchableOpacity>
-          )}
-        </View>
+          ) : null}
+        />
 
         <View style={s.summaryRow}>
           <View style={s.summaryBox}>
@@ -480,15 +471,11 @@ export default function OfficerFarmerHistoryScreen({
 
   return (
     <View style={s.container}>
-      <View style={s.header}>
-        <TouchableOpacity style={s.backBtn} onPress={onClose}>
-          <Text style={s.backBtnText}>❮ กลับ</Text>
-        </TouchableOpacity>
-        <View style={{ flex: 1, marginLeft: 10 }}>
-          <Text style={s.headerTitle}>ประวัติเกษตรกรย้อนหลัง 3 ปี</Text>
-          <Text style={s.headerSub}>เรียงลำดับตามรหัสเกษตรกร · {sortedFilteredFarmers.length} ราย</Text>
-        </View>
-      </View>
+      <FarmHeader
+        title="ประวัติย้อนหลัง 3 ปี"
+        subtitle={`เรียงตามรหัส ${sortedFilteredFarmers.length} ราย`}
+        onBack={onClose}
+      />
 
       <View style={s.searchWrap}>
         <Text style={s.searchIcon}>🔍</Text>
@@ -558,21 +545,8 @@ const InfoRow = ({ label, value }) => (
 
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#eff7ff' },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    backgroundColor: '#ffffff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#dbeafe',
-  },
-  backBtn: { backgroundColor: '#e0f2fe', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999 },
-  backBtnText: { color: '#0369a1', fontWeight: '700', fontSize: 13 },
-  switchBtn: { backgroundColor: '#f1f5f9', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 },
+  switchBtn: { minHeight: 48, justifyContent: 'center', backgroundColor: '#ffffff', paddingHorizontal: 14, borderRadius: 999 },
   switchBtnText: { color: '#334155', fontWeight: '600', fontSize: 12 },
-  headerTitle: { fontSize: 16, fontWeight: '700', color: '#0f172a' },
-  headerSub: { fontSize: 12, color: '#64748b', marginTop: 1 },
   searchWrap: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -614,8 +588,8 @@ const s = StyleSheet.create({
   yearChipActive: { backgroundColor: '#0369a1', borderColor: '#0369a1' },
   yearChipText: { fontSize: 12.5, fontWeight: '600', color: '#334155' },
   yearChipTextActive: { color: '#ffffff', fontWeight: '700' },
-  tabRow: { flexDirection: 'row', gap: 6, paddingHorizontal: 14, marginTop: 10, marginBottom: 8 },
-  tabBtn: { flex: 1, paddingVertical: 8, borderRadius: 12, backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#dbeafe', alignItems: 'center' },
+  tabRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: 14, marginTop: 10, marginBottom: 8 },
+  tabBtn: { flexGrow: 1, minHeight: 44, justifyContent: 'center', paddingVertical: 8, borderRadius: 12, backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#dbeafe', alignItems: 'center' },
   tabBtnActive: { backgroundColor: '#0369a1', borderColor: '#0369a1' },
   tabBtnText: { fontSize: 11.5, fontWeight: '600', color: '#334155' },
   tabBtnTextActive: { color: '#ffffff', fontWeight: '700' },

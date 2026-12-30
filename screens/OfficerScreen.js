@@ -14,16 +14,16 @@ import { View, ScrollView, SafeAreaView, Switch } from '../components/ui/Primiti
 import { TouchableOpacity } from '../components/ui/Touch';
 import { Text, TextInput } from '../components/ui/Typography';
 import { GRADIENTS, Gradient } from '../components/ui/Decor';
-import Svg, { Path } from 'react-native-svg';
 import TabHeader from '../components/ui/TabHeader';
-import { toggleThemeMode, useThemeMode } from '../components/ui/theme';
+import FarmHeader, { HomeHero } from '../components/ui/FarmHeader';
+import { RiceStage, WeaveBand } from '../components/ui/FarmArt';
 import SearchResults from '../components/ui/SearchResults';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { USERS } from '../data/users';
 import { AUDIT_EVIDENCE, ICS_RULES, MEMBER_STATUS, STORAGE_CHECKS } from '../data/icsRules';
 import { EvidenceSlot, RiskAssessment, riskProblem, riskSummary } from '../components/audit/AuditParts';
 import { pickPhoto } from '../lib/pickPhoto';
-import { buildAfl, findFarmer, loadNetworkState, massBalance } from '../services/farmerNetworkService';
+import { buildAfl, findFarmer, loadNetworkStateFor, massBalance } from '../services/farmerNetworkService';
 import * as ImagePicker from 'expo-image-picker';
 import DailyLogScreen from './DailyLogScreen';
 import FarmerNetworkScreen from './FarmerNetworkScreen';
@@ -272,8 +272,8 @@ if (Platform.OS !== 'web') {
 
 // ชื่อหัวจอของแต่ละแท็บ
 const OFFICER_TAB_TITLES = {
-  notifications: 'ศูนย์การแจ้งเตือน',
-  news: 'ราคาและข่าวสาร',
+  notifications: 'แจ้งเตือน',
+  news: 'ราคาและข่าว',
   settings: 'บัญชีและตั้งค่า',
   chat: 'ผู้ช่วย AI สำหรับเจ้าหน้าที่',
 };
@@ -294,7 +294,6 @@ const TOUR_STEPS = [
 export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout, onRefresh, onSaveLogForFarmer, onUpdateLog, onDeleteLog, onDeleteActivityField, onSwitchRole }) {
   const [currentPage, setCurrentPage] = useState('home');
   const dualRole = isDualRole(user); // ควบกรรมการวิสาหกิจ: ระบบเบิกอยู่ในหน้าของบทบาทนั้น
-  const themeMode = useThemeMode();
   const [searchQuery, setSearchQuery] = useState('');
   const [activityStatusFilter, setActivityStatusFilter] = useState('all');
   const [homeTab, setHomeTab] = useState('dash'); // 'dash' หน้าหลักแบบย่อ | 'map' แผนที่ | 'farmers' รายชื่อเกษตรกร
@@ -504,9 +503,9 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
   const [netState, setNetState] = useState(null);
   useEffect(() => {
     let active = true;
-    loadNetworkState().then((loaded) => { if (active) setNetState(loaded); }).catch(() => {});
+    loadNetworkStateFor(user).then((loaded) => { if (active) setNetState(loaded); }).catch(() => {});
     return () => { active = false; };
-  }, [selectedFarmer?.id]);
+  }, [selectedFarmer?.id, user, bottomTab]);
   const memberOf = (farmerId) => findFarmer(netState, farmerId);
   const selectedMember = memberOf(selectedFarmer?.id);
   // กฎตรวจข้ามหมู่บ้าน: ห้ามตรวจแปลงในหมู่บ้านของตัวเองหรือแปลงของตัวเอง (ผลประโยชน์ทับซ้อน)
@@ -1410,12 +1409,12 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
         {currentPage === 'home' ? (
           bottomTab === 'network' ? (
             <View style={{ flex: 1 }}>
-              <TabHeader title="เครือข่ายและสมาชิกกลุ่ม" subtitle={user?.name || 'เจ้าหน้าที่'} />
+              <TabHeader title="เครือข่ายสมาชิก" />
               <FarmerNetworkScreen user={user} />
             </View>
           ) : bottomTab !== 'home' ? (
             <View style={{ flex: 1 }}>
-              <TabHeader title={OFFICER_TAB_TITLES[bottomTab] || 'แปลงใจ'} subtitle={user?.name || 'เจ้าหน้าที่'} />
+              <TabHeader title={OFFICER_TAB_TITLES[bottomTab] || 'แปลงใจ'} />
               {dualRole && bottomTab === 'settings' && (
                 <RoleSwitch view="officer" onChange={onSwitchRole} badge={pendingSupply} style={{ marginHorizontal: 14 }} />
               )}
@@ -1432,13 +1431,10 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
             <>
             {homeTab === 'dash' ? (
               // หน้าหลักตามดีไซน์: หัวคลื่นสีฟ้า ป้ายสถานะ คำทักทาย และช่องค้นหาเกษตรกร
-              <View style={qx.top}>
-                <Svg style={qx.wave} width="100%" height="100%" viewBox="0 0 390 250" preserveAspectRatio="none" pointerEvents="none">
-                  <Path d="M0 0 H390 V204 C330 250 250 190 180 226 C110 258 50 236 0 248 Z" fill={themeMode === 'dark' ? '#0f3147' : '#94e4ff'} />
-                </Svg>
+              <HomeHero>
                 <View style={qx.topRow}>
-                  <View style={qx.badge}><Text style={qx.badgeText}>FIELD OFFICER · ● ออนไลน์</Text></View>
-                  <View style={{ flex: 1 }} />
+                  <View style={qx.badge}><Text style={qx.badgeText} numberOfLines={1}>FIELD OFFICER · ● ออนไลน์</Text></View>
+                  <View style={{ flexGrow: 1 }} />
                   <TouchableOpacity style={qx.roundBtn} onPress={() => setBottomTab('notifications')} accessibilityLabel="แจ้งเตือน">
                     <Text style={{ fontSize: 20 }}>🔔</Text>
                   </TouchableOpacity>
@@ -1460,28 +1456,14 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                     onChangeText={setSearchQuery}
                   />
                 </View>
-              </View>
+              </HomeHero>
             ) : (
             <>
-            <View style={[q.header, themeMode === 'dark' && q.headerDark]}>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={q.hello} numberOfLines={1}>สวัสดีครับ</Text>
-                <Text style={q.name} numberOfLines={1}>{user?.name || 'เจ้าหน้าที่สมศรี'}</Text>
-              </View>
-              <TouchableOpacity
-                style={q.iconBtn}
-                onPress={toggleThemeMode}
-                accessibilityLabel={themeMode === 'dark' ? 'เปลี่ยนเป็นธีมสว่าง' : 'เปลี่ยนเป็นธีมมืด'}
-              >
-                <Text style={{ fontSize: 20 }}>{themeMode === 'dark' ? '☀️' : '🌙'}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={q.iconBtn} onPress={() => setBottomTab('notifications')} accessibilityLabel="แจ้งเตือน">
-                <Text style={{ fontSize: 20 }}>🔔</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={q.avatar} onPress={() => setBottomTab('settings')} accessibilityLabel="บัญชีและตั้งค่า">
-                <Text style={q.avatarText}>{(user?.name || 'ส').replace(/^เจ้าหน้าที่/, '').charAt(0) || 'ส'}</Text>
-              </TouchableOpacity>
-            </View>
+            <FarmHeader
+              title={homeTab === 'map' ? 'แผนที่พิกัดแปลง' : 'รายชื่อเกษตรกร'}
+              onBack={() => setHomeTab('dash')}
+              backLabel="หน้าหลัก"
+            />
             <View style={q.searchPill}>
               <Text style={{ fontSize: 16, marginRight: 8 }}>🔍</Text>
               <TextInput
@@ -1496,24 +1478,14 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
             )}
             <SearchResults query={searchQuery} items={searchItems} accent="#1565c0" onPick={() => setSearchQuery('')} />
             <ScrollView ref={tourScrollRef} contentContainerStyle={o.minimalScrollContent} showsVerticalScrollIndicator={false}>
-              {homeTab !== 'dash' && (
-                <View style={o.subHeaderRow}>
-                  <TouchableOpacity style={o.auditBackPill} onPress={() => setHomeTab('dash')}>
-                    <Text style={o.auditBackPillText}>❮ หน้าหลัก</Text>
-                  </TouchableOpacity>
-                  <Text style={o.networkTitle} numberOfLines={1}>
-                    {homeTab === 'map' ? '🗺️ แผนที่พิกัดแปลง' : '👨‍🌾 รายชื่อเกษตรกร'}
-                  </Text>
-                </View>
-              )}
-
               {homeTab === 'dash' && (
               <>
               {/* 🟢 งานหลักวันนี้ */}
               <TouchableOpacity ref={(node) => { tourRefs.current.farmers = node; }} style={qx.cta} onPress={() => setHomeTab('farmers')} accessibilityLabel="รายชื่อเกษตรกรและการตรวจแปลง">
+                <View style={qx.ctaArt}><RiceStage stage={4} size={96} /></View>
                 <Text style={qx.ctaKicker}>งานหลักวันนี้</Text>
                 <Text style={qx.ctaTitle}>รายชื่อเกษตรกร & ตรวจแปลง</Text>
-                <Text style={qx.ctaSub} numberOfLines={1}>{farmersList.length} ราย · ความครบถ้วนของบันทึก · ลงตรวจแปลง ICS</Text>
+                <Text style={qx.ctaSub}>{farmersList.length} ราย · ความครบถ้วนของบันทึก · ลงตรวจแปลง ICS</Text>
                 <View style={qx.ctaBtn}><Text style={qx.ctaBtnText}>เริ่มตรวจแปลง →</Text></View>
               </TouchableOpacity>
 
@@ -1532,6 +1504,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
               </View>
 
               {/* 🟢 เมนูไอคอน 5 ช่อง */}
+              <View style={{ marginHorizontal: 16 }}><WeaveBand /></View>
               <View style={qx.grid}>
                 {[
                   { key: 'pdf', icon: '📄', label: 'ออก PDF', color: '#c4ebfa', onPress: handleExportPDF },
@@ -1544,7 +1517,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                     <View style={[qx.tileIcon, { backgroundColor: item.color }]}>
                       <Text style={{ fontSize: 22 }}>{item.icon}</Text>
                     </View>
-                    <Text style={qx.tileLabel} numberOfLines={1}>{item.label}</Text>
+                    <Text style={qx.tileLabel} numberOfLines={2}>{item.label}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
@@ -1583,7 +1556,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                       <View style={[o.miniIconBadge, { backgroundColor: '#e0f2fe' }]}>
                         <Text style={{ fontSize: 14 }}>👨‍🌾</Text>
                       </View>
-                      <View>
+                      <View style={{ flex: 1 }}>
                         <Text style={o.minimalCardTitle}>รายชื่อเกษตรกร</Text>
                         <Text style={o.minimalCardSub}>ตรวจสอบความครบถ้วนและลงตรวจแปลง</Text>
                       </View>
@@ -1859,38 +1832,21 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
         ) : (
           /* 🟢 หน้าลงตรวจแปลง: เมนูแนวตั้ง 4 รายการ (ICS, GIS, AI สแกน, IoT) สไตล์มินิมอลธีมสีเขียว */
           <View style={{ flex: 1, backgroundColor: '#eff7ff' }}>
-            <View style={o.auditTopHeader}>
-              <TouchableOpacity
-                onPress={() => {
-                  if (auditTab === 'ai' && aiCrop) {
-                    setAiCrop(null);
-                  } else if (auditTab) {
-                    setAuditTab(null);
-                    setAiCrop(null);
-                  } else {
-                    setCurrentPage('home');
-                  }
-                }}
-                style={o.auditBackPill}
-              >
-                <Text style={o.auditBackPillText}>
-                  {auditTab === 'ai' && aiCrop
-                    ? '❮ เลือกพืช'
-                    : auditTab
-                      ? '❮ เลือกหมวด'
-                      : '❮ หน้าหลัก'}
-                </Text>
-              </TouchableOpacity>
-
-              <View style={{ flex: 1, marginLeft: 10 }}>
-                <Text style={o.auditHeaderTitle} numberOfLines={1}>
-                  ตรวจแปลง · คุณ{selectedFarmer?.name}
-                </Text>
-                <Text style={o.auditHeaderSub} numberOfLines={1}>
-                  ID: {selectedFarmer?.id} · โทร {selectedFarmer?.login || '-'}
-                </Text>
-              </View>
-            </View>
+            <FarmHeader
+              title={`ตรวจแปลง คุณ${selectedFarmer?.name || ''}`}
+              subtitle={`โทร ${selectedFarmer?.login || '-'}`}
+              backLabel={auditTab === 'ai' && aiCrop ? 'เลือกพืช' : auditTab ? 'เลือกหมวด' : 'หน้าหลัก'}
+              onBack={() => {
+                if (auditTab === 'ai' && aiCrop) {
+                  setAiCrop(null);
+                } else if (auditTab) {
+                  setAuditTab(null);
+                  setAiCrop(null);
+                } else {
+                  setCurrentPage('home');
+                }
+              }}
+            />
 
             <ScrollView contentContainerStyle={o.minimalScrollContent} showsVerticalScrollIndicator={false}>
               {/* รายการแนวตั้งให้เลือก 4 หมวด */}
@@ -2542,7 +2498,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                 )}
               </ScrollView>
 
-              <TouchableOpacity style={{ backgroundColor: '#0369a1', padding: 14, alignItems: 'center' }} onPress={() => setShowManageModal(false)}>
+              <TouchableOpacity style={{ backgroundColor: '#0369a1', margin: 12, padding: 14, borderRadius: 999, alignItems: 'center' }} onPress={() => setShowManageModal(false)}>
                 <Text style={{ color: '#fff', fontWeight: 'bold' }}>ปิดหน้าต่าง</Text>
               </TouchableOpacity>
             </View>
@@ -3108,7 +3064,7 @@ const o = StyleSheet.create({
 
   sensorPanelGreen: {
     overflow: 'hidden',
-    backgroundColor: '#1565c0',
+    backgroundColor: '#0f3147',
     borderRadius: 22,
     padding: 12,
   },
@@ -3155,10 +3111,8 @@ const corners = (tl, tr, br, bl) => ({
 
 // หน้าหลักเจ้าหน้าที่ตามดีไซน์ (หัวคลื่นฟ้า งานหลักสีกรมท่า ตัวเลข 3 ช่อง เมนู 5 ช่อง)
 const qx = StyleSheet.create({
-  top: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 44, position: 'relative', overflow: 'hidden' },
-  wave: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   topRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  badge: { backgroundColor: '#c8f1ff', borderRadius: 999, paddingVertical: 4, paddingHorizontal: 12 },
+  badge: { flexShrink: 1, backgroundColor: '#c8f1ff', borderRadius: 999, paddingVertical: 4, paddingHorizontal: 12 },
   badgeText: { fontSize: 11, fontWeight: '700', color: '#0f3147', letterSpacing: 0.5 },
   roundBtn: { width: 46, height: 46, borderRadius: 23, backgroundColor: '#f2fbff', alignItems: 'center', justifyContent: 'center' },
   hello: { fontSize: 26, fontWeight: '700', color: '#0f3147', lineHeight: 34, marginTop: 8 },
@@ -3166,10 +3120,11 @@ const qx = StyleSheet.create({
   meta: { fontSize: 13, color: '#0f3147', marginTop: 2 },
   search: { flexDirection: 'row', alignItems: 'center', marginTop: 14, backgroundColor: '#f2fbff', borderRadius: 999, paddingHorizontal: 16, height: 48 },
 
-  cta: { marginHorizontal: 16, backgroundColor: '#0f3147', ...corners(34, 34, 34, 12), paddingVertical: 16, paddingHorizontal: 18 },
+  cta: { marginHorizontal: 16, backgroundColor: '#0f3147', ...corners(34, 34, 34, 12), paddingVertical: 16, paddingHorizontal: 18, overflow: 'hidden' },
+  ctaArt: { position: 'absolute', right: 10, bottom: 0 },
   ctaKicker: { fontSize: 13, color: '#f2fbff', opacity: 0.85 },
   ctaTitle: { fontSize: 20, fontWeight: '700', color: '#f2fbff', marginTop: 2 },
-  ctaSub: { fontSize: 12.5, color: '#f2fbff', opacity: 0.8, marginTop: 2 },
+  ctaSub: { marginRight: 84, fontSize: 12.5, color: '#f2fbff', opacity: 0.8, marginTop: 2 },
   ctaBtn: { alignSelf: 'flex-start', marginTop: 10, backgroundColor: '#e8a65d', borderRadius: 999, paddingVertical: 7, paddingHorizontal: 16 },
   ctaBtnText: { fontSize: 14, fontWeight: '700', color: '#0f3147' },
 
@@ -3180,7 +3135,7 @@ const qx = StyleSheet.create({
 
   grid: { flexDirection: 'row', marginHorizontal: 12 },
   tile: { flex: 1, alignItems: 'center', paddingHorizontal: 3 },
-  tileIcon: { alignSelf: 'stretch', height: 50, ...corners(18, 18, 18, 18), alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
+  tileIcon: { alignSelf: 'stretch', height: 60, ...corners(24, 24, 24, 9), alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
   tileLabel: { fontSize: 12, color: '#0f3147', textAlign: 'center' },
 
   listRow: { marginHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#ffffff', ...corners(26, 26, 26, 26), paddingVertical: 12, paddingHorizontal: 16 },
@@ -3190,14 +3145,8 @@ const qx = StyleSheet.create({
 });
 
 const q = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18, paddingTop: 14, paddingBottom: 18, marginBottom: 10, backgroundColor: '#94e4ff', borderBottomLeftRadius: 32, borderBottomRightRadius: 32 },
-  // ธีมมืด: หัวจอสีกรมท่าเข้ม
-  headerDark: { backgroundColor: '#0f3147', borderBottomWidth: 2, borderBottomColor: '#5fb7d8' },
-  hello: { fontSize: 14, color: '#5b6b80' },
-  name: { fontSize: 22, fontWeight: '800', color: '#0f172a' },
-  iconBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 8px rgba(21,101,192,0.10)' },
   avatar: { width: 46, height: 46, borderRadius: 23, backgroundColor: '#0f3147', alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: '#ffffff' },
   avatarText: { color: '#ffffff', fontSize: 19, fontWeight: '800' },
-  searchPill: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 18, marginBottom: 6, backgroundColor: '#ffffff', borderRadius: 18, paddingHorizontal: 14, height: 48, boxShadow: '0 2px 10px rgba(21,101,192,0.08)' },
+  searchPill: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 16, marginTop: 12, marginBottom: 4, backgroundColor: '#ffffff', borderRadius: 18, paddingHorizontal: 14, height: 48, borderWidth: 1, borderColor: '#cde2ee' },
   searchInput: { flex: 1, fontSize: 15, color: '#0f172a', paddingVertical: 0 },
 });

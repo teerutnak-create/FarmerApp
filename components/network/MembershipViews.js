@@ -1,7 +1,7 @@
 // หน้าจอขั้นตอนรับสมาชิกใหม่ 5 ขั้น: ฟอร์มใบสมัคร + การ์ดติดตามใบสมัคร
 // งานที่ทำในแอป: ยื่นใบสมัคร, ลงตรวจแปลง/ประเมินความเสี่ยง
 // งานนอกแอป (ประชุม ลงนาม รับเงิน เซ็นสัญญา อบรม): มาติ๊กว่าทำแล้ว + วันที่ + รูปหลักฐาน
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Image, StyleSheet } from 'react-native';
 import { View } from '../ui/Primitives';
 import { TouchableOpacity } from '../ui/Touch';
@@ -20,6 +20,7 @@ import {
   resetApplicantPin,
   submitApplication,
 } from '../../services/farmerNetworkService';
+import { loadApplicationFiles } from '../../services/groupNetworkService';
 import { currentGps, pickPhoto } from '../../lib/pickPhoto';
 import { notify } from '../../utils/notify';
 
@@ -87,8 +88,8 @@ export const APPLICANT_STATUS = {
 
 const credentialText = (res) => res.ownAccount
   ? `รหัสผู้สมัคร: ${res.memberCode}\n\nผู้สมัครใช้บัญชีเดิมของตัวเองล็อกอินได้เลย และจะเห็นสถานะใบสมัครในแอป · รหัสนี้จะใช้เป็นรหัสสมาชิกเมื่อได้รับอนุมัติ`
-  : `รหัสผู้สมัคร: ${res.login}\n` +
-  `เข้าสู่ระบบด้วยรหัสนี้${res.phoneLogin ? ` หรือเบอร์ ${res.phoneLogin}` : ''}\n` +
+  : `รหัสผู้สมัคร: ${res.memberCode || res.login}\n` +
+  `เข้าสู่ระบบด้วย${res.memberCode && res.login !== res.memberCode ? `เบอร์ ${res.login}` : 'รหัสนี้'}${res.phoneLogin ? ` หรือเบอร์ ${res.phoneLogin}` : ''}\n` +
   `รหัสผ่านชั่วคราว: ${res.pin}\n\n` +
   'แจ้งให้ผู้สมัครทราบ · รหัสผ่านแสดงครั้งนี้ครั้งเดียว · รหัสผู้สมัครจะใช้เป็นรหัสสมาชิกเมื่อได้รับอนุมัติ';
 
@@ -173,7 +174,7 @@ export function ApplicationForm({ state, user, prefill, fromRequest = null, onDo
       <PhotoSlot label="สำเนาบัตรประชาชน" required photo={form.docs.idCard} onPick={() => attach('idCard')} />
       <PhotoSlot label={form.landType === 'lease' ? 'สัญญาเช่าที่ดิน' : 'สำเนาโฉนดที่ดิน'} required photo={form.docs.land} onPick={() => attach('land')} />
       <PhotoSlot label="ใบสมัครกระดาษที่ลงลายมือชื่อแล้ว" photo={form.docs.signedForm} onPick={() => attach('signedForm')} />
-      <Text style={m.privacy}>🔒 รูปเอกสารเห็นได้เฉพาะเจ้าหน้าที่ของกลุ่ม · ไม่ถามข้อมูลสุขภาพ ศาสนา หรือข้อมูลส่วนตัวอื่นที่ไม่เกี่ยวกับการผลิต</Text>
+      <Text style={m.privacy}>🔒 รูปเอกสารเห็นได้เฉพาะเจ้าหน้าที่ที่รับใบสมัครนี้ และเจ้าหน้าที่ที่เป็นกรรมการของกลุ่ม · ไม่ถามข้อมูลสุขภาพ ศาสนา หรือข้อมูลส่วนตัวอื่นที่ไม่เกี่ยวกับการผลิต</Text>
 
       <TouchableOpacity style={m.consent} onPress={() => set('consent', !form.consent)}>
         <Text style={m.consentText}>{form.consent ? '☑' : '☐'} ผู้สมัครเห็นชอบวัตถุประสงค์ของกลุ่ม และยินดีปฏิบัติตามระเบียบและกฎเกษตรอินทรีย์</Text>
@@ -211,6 +212,51 @@ function DoneLine({ label, stamp }) {
   return <Text style={m.doneLine}>✓ {label} · {formatThaiDay(stamp.at)} · โดย {stamp.by}</Text>;
 }
 
+const FILE_LABELS = [
+  ['idCard', 'บัตรประชาชน'], ['land', 'เอกสารที่ดิน'], ['signedForm', 'ใบสมัครลงชื่อ'], ['visit', 'ลงตรวจแปลง'],
+  ['meeting', 'มติที่ประชุม'], ['chair', 'ประธานลงนาม'], ['fee', 'รับเงิน'], ['contract', 'สัญญา'],
+];
+
+// รูปเอกสารและหลักฐานจากฐานข้อมูล · โหลดเมื่อกดดูเท่านั้น (รูปใหญ่และเป็นข้อมูลส่วนตัว)
+function RemoteFiles({ appId, currentStep, startOpen }) {
+  const [open, setOpen] = useState(startOpen);
+  const [files, setFiles] = useState(null);
+  const [error, setError] = useState('');
+  const [large, setLarge] = useState(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    let active = true;
+    loadApplicationFiles(appId)
+      .then((loaded) => { if (active) { setFiles(loaded); setError(''); } })
+      .catch((err) => { if (active) setError(err.message); });
+    return () => { active = false; };
+  }, [appId, currentStep, open]);
+  const shown = FILE_LABELS.filter(([key]) => files?.[key]);
+  return (
+    <View style={m.panel}>
+      <TouchableOpacity onPress={() => setOpen(!open)}>
+        <Text style={m.panelTitle}>{open ? '▲ ซ่อนรูปเอกสารและหลักฐาน' : '📎 ดูรูปเอกสารและหลักฐาน'}</Text>
+      </TouchableOpacity>
+      {open && error ? <Text style={m.warnText}>{error}</Text> : null}
+      {open && !error && !files ? <Text style={m.note}>กำลังโหลดรูป...</Text> : null}
+      {open && files && !shown.length ? (
+        <Text style={m.note}>ไม่มีรูปที่คุณเปิดดูได้ · รูปบัตรประชาชนและโฉนดเปิดได้เฉพาะเจ้าหน้าที่ที่รับใบสมัครนี้ และเจ้าหน้าที่ที่เป็นกรรมการ</Text>
+      ) : null}
+      {open && shown.length > 0 && (
+        <View style={[m.docRow, { flexWrap: 'wrap' }]}>
+          {shown.map(([key, label]) => (
+            <TouchableOpacity key={key} style={m.docItem} onPress={() => setLarge(large === key ? null : key)} accessibilityLabel={`ขยายรูป${label}`}>
+              <Image source={{ uri: files[key] }} style={m.docThumb} />
+              <Text style={m.docLabel}>{label}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
+      {open && large && files?.[large] ? <Image source={{ uri: files[large] }} style={m.docLarge} resizeMode="contain" /> : null}
+    </View>
+  );
+}
+
 export function ApplicationCard({ app, state, user, run }) {
   const isOfficer = user?.role === 'officer';
   const [risk, setRisk] = useState({});
@@ -238,6 +284,8 @@ export function ApplicationCard({ app, state, user, run }) {
       run(() => Promise.reject(error));
     }
   };
+  // รูปที่แนบใช้กับขั้นนั้นขั้นเดียว ไม่ติดไปขั้นถัดไป
+  const runWithProof = async (action) => { if (await run(action)) setProof(null); };
   const reject = () => run(() => rejectApplication(state, user, app.id, note || 'ที่ประชุมไม่อนุมัติ'));
 
   return (
@@ -286,17 +334,19 @@ export function ApplicationCard({ app, state, user, run }) {
       <DoneLine label="เซ็นสัญญาการผลิต" stamp={s.contract} />
       <DoneLine label={`อบรมสมาชิกใหม่${s.training?.topic ? ` (${s.training.topic})` : ''}`} stamp={s.training} />
 
+      {isOfficer && app.remote && <RemoteFiles appId={app.id} currentStep={JSON.stringify(s)} startOpen={app.current === 1} />}
+
       {isOfficer && app.current === 1 && (
         <View style={m.panel}>
           <Text style={m.panelTitle}>ขั้น 1 · ทีมเอกสารตรวจใบสมัคร</Text>
-          <View style={m.docRow}>
+          {!app.remote && <View style={m.docRow}>
             {[['idCard', 'บัตรประชาชน'], ['land', a.landType === 'lease' ? 'สัญญาเช่า' : 'โฉนด'], ['signedForm', 'ใบสมัครลงชื่อ']].map(([key, label]) => (
               <View key={key} style={m.docItem}>
                 {a.docs?.[key]?.uri ? <Image source={{ uri: a.docs[key].uri }} style={m.docThumb} /> : <View style={[m.docThumb, m.thumbEmpty]}><Text style={m.thumbIcon}>—</Text></View>}
                 <Text style={m.docLabel}>{label}</Text>
               </View>
             ))}
-          </View>
+          </View>}
           <TouchableOpacity style={m.primaryBtn} onPress={() => run(() => confirmDocuments(state, user, app.id))}>
             <Text style={m.primaryText}>✓ เอกสารครบ ส่งต่อลงตรวจแปลง</Text>
           </TouchableOpacity>
@@ -339,19 +389,19 @@ export function ApplicationCard({ app, state, user, run }) {
           <PhotoSlot label="รูปบันทึกการประชุม / หนังสือลงนาม (ถ้ามี)" photo={proof} onPick={() => grabPhoto(setProof)} />
           {!s.approval?.meeting && (
             <View style={m.btnRow}>
-              <TouchableOpacity style={m.primaryBtn} onPress={() => run(() => recordApprovalPart(state, user, app.id, 'meeting', { photo: proof }))}>
+              <TouchableOpacity style={m.primaryBtn} onPress={() => runWithProof(() => recordApprovalPart(state, user, app.id, 'meeting', { photo: proof }))}>
                 <Text style={m.primaryText}>✓ ที่ประชุมมีมติอนุมัติ</Text>
               </TouchableOpacity>
               <TouchableOpacity style={m.ghostBtn} onPress={reject}><Text style={m.ghostText}>✗ ไม่อนุมัติ</Text></TouchableOpacity>
             </View>
           )}
           {s.approval?.meeting && !s.approval?.chair && (
-            <TouchableOpacity style={m.primaryBtn} onPress={() => run(() => recordApprovalPart(state, user, app.id, 'chair', { photo: proof }))}>
+            <TouchableOpacity style={m.primaryBtn} onPress={() => runWithProof(() => recordApprovalPart(state, user, app.id, 'chair', { photo: proof }))}>
               <Text style={m.primaryText}>✓ ประธานกรรมการลงนามรับเข้าแล้ว</Text>
             </TouchableOpacity>
           )}
           {s.approval?.meeting && !s.approval?.fee && (
-            <TouchableOpacity style={[m.primaryBtn, { marginTop: 8 }]} onPress={() => run(() => recordApprovalPart(state, user, app.id, 'fee', { photo: proof }))}>
+            <TouchableOpacity style={[m.primaryBtn, { marginTop: 8 }]} onPress={() => runWithProof(() => recordApprovalPart(state, user, app.id, 'fee', { photo: proof }))}>
               <Text style={m.primaryText}>✓ รับค่าสมัคร + ค่าหุ้นแล้ว ({RULES_NUMBERS.applicationFee + RULES_NUMBERS.minShares * RULES_NUMBERS.sharePrice} บาท)</Text>
             </TouchableOpacity>
           )}
@@ -363,7 +413,7 @@ export function ApplicationCard({ app, state, user, run }) {
           <Text style={m.panelTitle}>ขั้น 4 · เซ็นสัญญาการผลิต (ต้นฉบับ + สำเนา)</Text>
           <Text style={m.note}>สัญญาระบุ: กลุ่มเป็นผู้ยื่นรับรอง CERES · งดเคมี ไม่ปนผลผลิต · จดบันทึกและเก็บใบเสร็จ · ยินยอมให้ CERES เข้าตรวจ</Text>
           <PhotoSlot label="รูปสัญญาที่เซ็นแล้ว" photo={proof} onPick={() => grabPhoto(setProof)} />
-          <TouchableOpacity style={m.primaryBtn} onPress={() => run(() => recordContract(state, user, app.id, { photo: proof }))}>
+          <TouchableOpacity style={m.primaryBtn} onPress={() => runWithProof(() => recordContract(state, user, app.id, { photo: proof }))}>
             <Text style={m.primaryText}>✓ เซ็นสัญญาแล้ว</Text>
           </TouchableOpacity>
         </View>
@@ -468,6 +518,7 @@ const m = StyleSheet.create({
   checkText: { flex: 1, fontSize: 14, color: '#1d2a22' },
   docRow: { flexDirection: 'row', gap: 8 },
   docItem: { alignItems: 'center', gap: 2 },
+  docLarge: { width: '100%', height: 320, borderRadius: 12, backgroundColor: '#eef3ef', marginTop: 8 },
   docThumb: { width: 70, height: 70, borderRadius: 10, backgroundColor: '#eef3ef' },
   docLabel: { fontSize: 11, color: '#5b6b61' },
 });

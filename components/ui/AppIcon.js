@@ -1,365 +1,216 @@
-// ชุดไอคอนของแอป วาดด้วยเส้นเวกเตอร์ (เบากว่าไฟล์รูป และคมทุกขนาด)
-// แต่ละไอคอนใช้พื้นที่ 24x24 เป็นรายการของ [เส้นทาง, สีพื้น, สีเส้น]
+// ชุดไอคอนของแอป: ลายเส้นจาก Lucide ชุดเดียว เส้นหนาเท่ากัน และใช้สีเดียวกับข้อความ
+// คีย์เป็นอีโมจิที่เขียนไว้ในข้อความของหน้าจอ (Typography แปลงให้เอง) · นำเข้าทีละไอคอนเพื่อไม่ให้แอปบวม
 import { memo } from 'react';
-import Svg, { Path } from 'react-native-svg';
+import AlarmClockIcon from 'lucide-react-native/icons/alarm-clock';
+import ArrowUpRightIcon from 'lucide-react-native/icons/arrow-up-right';
+import AwardIcon from 'lucide-react-native/icons/award';
+import BanIcon from 'lucide-react-native/icons/ban';
+import BanknoteIcon from 'lucide-react-native/icons/banknote';
+import BeanIcon from 'lucide-react-native/icons/bean';
+import BellIcon from 'lucide-react-native/icons/bell';
+import BotIcon from 'lucide-react-native/icons/bot';
+import CakeIcon from 'lucide-react-native/icons/cake';
+import CalendarDaysIcon from 'lucide-react-native/icons/calendar-days';
+import CameraIcon from 'lucide-react-native/icons/camera';
+import ChartColumnIcon from 'lucide-react-native/icons/chart-column';
+import CircleIcon from 'lucide-react-native/icons/circle';
+import CircleCheckIcon from 'lucide-react-native/icons/circle-check';
+import CirclePlusIcon from 'lucide-react-native/icons/circle-plus';
+import CircleXIcon from 'lucide-react-native/icons/circle-x';
+import ClapperboardIcon from 'lucide-react-native/icons/clapperboard';
+import ClipboardListIcon from 'lucide-react-native/icons/clipboard-list';
+import ClockIcon from 'lucide-react-native/icons/clock';
+import CloudRainIcon from 'lucide-react-native/icons/cloud-rain';
+import CloudSunIcon from 'lucide-react-native/icons/cloud-sun';
+import CoinsIcon from 'lucide-react-native/icons/coins';
+import CompassIcon from 'lucide-react-native/icons/compass';
+import CreditCardIcon from 'lucide-react-native/icons/credit-card';
+import DropletsIcon from 'lucide-react-native/icons/droplets';
+import EyeIcon from 'lucide-react-native/icons/eye';
+import FileTextIcon from 'lucide-react-native/icons/file-text';
+import FlaskConicalIcon from 'lucide-react-native/icons/flask-conical';
+import GlobeIcon from 'lucide-react-native/icons/globe';
+import GraduationCapIcon from 'lucide-react-native/icons/graduation-cap';
+import HandshakeIcon from 'lucide-react-native/icons/handshake';
+import HourglassIcon from 'lucide-react-native/icons/hourglass';
+import HouseIcon from 'lucide-react-native/icons/house';
+import IdCardIcon from 'lucide-react-native/icons/id-card';
+import ImageIcon from 'lucide-react-native/icons/image';
+import InboxIcon from 'lucide-react-native/icons/inbox';
+import KeyRoundIcon from 'lucide-react-native/icons/key-round';
+import LeafIcon from 'lucide-react-native/icons/leaf';
+import LightbulbIcon from 'lucide-react-native/icons/lightbulb';
+import LockIcon from 'lucide-react-native/icons/lock';
+import LogOutIcon from 'lucide-react-native/icons/log-out';
+import MapIcon from 'lucide-react-native/icons/map';
+import MapPinIcon from 'lucide-react-native/icons/map-pin';
+import MegaphoneIcon from 'lucide-react-native/icons/megaphone';
+import MessageCircleIcon from 'lucide-react-native/icons/message-circle';
+import MicIcon from 'lucide-react-native/icons/mic';
+import MicroscopeIcon from 'lucide-react-native/icons/microscope';
+import MoonIcon from 'lucide-react-native/icons/moon';
+import NotebookPenIcon from 'lucide-react-native/icons/notebook-pen';
+import PackageIcon from 'lucide-react-native/icons/package';
+import PaperclipIcon from 'lucide-react-native/icons/paperclip';
+import PartyPopperIcon from 'lucide-react-native/icons/party-popper';
+import PauseIcon from 'lucide-react-native/icons/pause';
+import PencilIcon from 'lucide-react-native/icons/pencil';
+import PhoneIcon from 'lucide-react-native/icons/phone';
+import PinIcon from 'lucide-react-native/icons/pin';
+import PointerIcon from 'lucide-react-native/icons/pointer';
+import PlayIcon from 'lucide-react-native/icons/play';
+import ReceiptTextIcon from 'lucide-react-native/icons/receipt-text';
+import RecycleIcon from 'lucide-react-native/icons/recycle';
+import RefreshCwIcon from 'lucide-react-native/icons/refresh-cw';
+import SatelliteIcon from 'lucide-react-native/icons/satellite';
+import SatelliteDishIcon from 'lucide-react-native/icons/satellite-dish';
+import SaveIcon from 'lucide-react-native/icons/save';
+import ScaleIcon from 'lucide-react-native/icons/scale';
+import ScrollTextIcon from 'lucide-react-native/icons/scroll-text';
+import SearchIcon from 'lucide-react-native/icons/search';
+import SendIcon from 'lucide-react-native/icons/send';
+import SettingsIcon from 'lucide-react-native/icons/settings';
+import ShieldCheckIcon from 'lucide-react-native/icons/shield-check';
+import ShoppingBasketIcon from 'lucide-react-native/icons/shopping-basket';
+import SmartphoneIcon from 'lucide-react-native/icons/smartphone';
+import SproutIcon from 'lucide-react-native/icons/sprout';
+import SquareIcon from 'lucide-react-native/icons/square';
+import SquareCheckIcon from 'lucide-react-native/icons/square-check';
+import SunIcon from 'lucide-react-native/icons/sun';
+import TimerIcon from 'lucide-react-native/icons/timer';
+import TractorIcon from 'lucide-react-native/icons/tractor';
+import Trash2Icon from 'lucide-react-native/icons/trash-2';
+import TrendingUpIcon from 'lucide-react-native/icons/trending-up';
+import TriangleAlertIcon from 'lucide-react-native/icons/triangle-alert';
+import Undo2Icon from 'lucide-react-native/icons/undo-2';
+import UserRoundIcon from 'lucide-react-native/icons/user-round';
+import UsersIcon from 'lucide-react-native/icons/users';
+import VideoIcon from 'lucide-react-native/icons/video';
+import Volume2Icon from 'lucide-react-native/icons/volume-2';
+import VolumeXIcon from 'lucide-react-native/icons/volume-x';
+import WheatIcon from 'lucide-react-native/icons/wheat';
+import { useThemeMode } from './theme';
 
-const INK = '#2f5b45';
-const WHITE = '#ffffff';
-const LEAF = '#7ccf6b';
-const LEAF_DARK = '#4aab4f';
-const MINT = '#c9f0c0';
-const SUN = '#ffd45c';
-const GOLD = '#f2ae2e';
-const SKY = '#8fd3f4';
-const BLUE = '#4fb0e8';
-const PINK = '#ffa9b4';
-const RED = '#f4707a';
-const BROWN = '#c99662';
-const CREAM = '#fff3d1';
-const LILAC = '#c9b6f5';
-const GRAY = '#dbe6df';
+// สีที่มีความหมาย ใช้เฉพาะไอคอนบอกสถานะ
+const STATUS = {
+  light: { ok: '#176239', warn: '#7a4a00', danger: '#a01c1c', none: '#839188' },
+  dark: { ok: '#7fd1a5', warn: '#f0c069', danger: '#f2a29c', none: '#8fa398' },
+};
 
-const circle = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${r * 2} 0a${r} ${r} 0 1 0 ${-r * 2} 0z`;
-const rect = (x, y, w, h, r) =>
-  `M${x + r} ${y}h${w - r * 2}a${r} ${r} 0 0 1 ${r} ${r}v${h - r * 2}a${r} ${r} 0 0 1 ${-r} ${r}h${-(w - r * 2)}a${r} ${r} 0 0 1 ${-r} ${-r}v${-(h - r * 2)}a${r} ${r} 0 0 1 ${r} ${-r}z`;
-
-const sprout = [
-  ['M12 21v-8', 'none', INK],
-  ['M12 14C12 9 8.5 7 4 7.5 4 12 7 14.5 12 14z', LEAF],
-  ['M12 12c0-5 3.5-8 8-7.5 0 4.5-3 8-8 7.5z', MINT],
-  ['M7 21h10', 'none', BROWN],
-];
-const camera = [
-  [rect(2.5, 7, 19, 13, 3.5), SKY],
-  ['M8 7l1.500-2.500h5L16 7', WHITE],
-  [circle(12, 13.500, 4.200), WHITE],
-  [circle(12, 13.500, 2), BLUE],
-  [circle(18.200, 10, 1), SUN, 'none'],
-];
-const calendar = [
-  [rect(3, 5, 18, 16, 3.5), WHITE],
-  ['M3 10V8.500A3.500 3.500 0 0 1 6.500 5h11A3.500 3.500 0 0 1 21 8.500V10z', PINK],
-  ['M8 3v4M16 3v4', 'none'],
-  [circle(8, 14, 1.100), LEAF, 'none'],
-  [circle(12, 14, 1.100), LEAF, 'none'],
-  [circle(16, 14, 1.100), GOLD, 'none'],
-  [circle(8, 17.500, 1.100), LEAF, 'none'],
-  [circle(12, 17.500, 1.100), LEAF, 'none'],
-];
-const clock = [
-  [circle(12, 12, 9), CREAM],
-  ['M12 7v5l3.500 2', 'none'],
-];
-const pencil = [
-  ['M4 20l1.200-4.800L15.500 4.900a2.200 2.200 0 0 1 3.100 0l.500.500a2.200 2.200 0 0 1 0 3.100L8.800 18.800z', SUN],
-  ['M14 6.500l3.500 3.500', 'none'],
-  ['M4 20l1.200-4.800 3.600 3.600z', BROWN],
-];
-const sun = [
-  ['M12 2.500v2.500M12 19v2.500M2.500 12H5M19 12h2.500M5.300 5.300L7 7M17 17l1.700 1.700M18.700 5.300L17 7M7 17l-1.700 1.700', 'none', GOLD],
-  [circle(12, 12, 5), SUN],
-];
-
+// ชื่อ: [ไอคอน, สถานะ, ทึบ]
 const ICONS = {
-  '🌾': [
-    ['M12 22V9', 'none', LEAF_DARK],
-    ['M12 20c-1-4-4-5.500-7-5.500 .5 3.500 3 5.500 7 5.500zM12 20c1-4 4-5.500 7-5.500-.5 3.500-3 5.500-7 5.500z', LEAF],
-    ['M12 2c2 1.500 2 4 0 6-2-2-2-4.500 0-6z', SUN],
-    ['M11.500 11C8.500 11 7 9 7 6.500c2.500 0 4.500 1.500 4.500 4.500zM12.500 11c3 0 4.500-2 4.500-4.500-2.500 0-4.500 1.500-4.500 4.500z', SUN],
-    ['M11.500 15.500C8.500 15.500 7 13.500 7 11c2.500 0 4.500 1.500 4.500 4.500zM12.500 15.500c3 0 4.500-2 4.500-4.500-2.500 0-4.500 1.500-4.500 4.500z', GOLD],
-  ],
-  '🫘': [
-    ['M5 8c2-5 9-5 9 0 0 3-3 3-3 5.500 0 3-3 4-5 2s-3-4.500-1-7.500z', LEAF],
-    ['M13 14c1.500-3.500 7-3.500 7 .500 0 2.500-2 2-2.500 4-.500 2.500-3 3-4.500 1.500s-1-4 0-6z', SUN],
-    ['M8 9.500c.5-1 1.500-1.800 2.500-1.800', 'none', WHITE],
-  ],
-  '🌱': sprout,
-  '🌿': sprout,
-  '📝': [
-    [rect(4, 3, 13, 18, 3), WHITE],
-    ['M7.500 8h6M7.500 11.500h6M7.500 15h3', 'none', LEAF_DARK],
-    ['M13 19l.700-3 5.600-5.600a1.700 1.700 0 0 1 2.400 2.400L16 18.300z', SUN],
-  ],
-  '📷': camera,
-  '🤖': [
-    ['M12 6V3.500', 'none'],
-    [circle(12, 3, 1.400), PINK],
-    [rect(4, 6.500, 16, 13.500, 5), MINT],
-    [rect(1.800, 11, 2.200, 5, 1), LEAF],
-    [rect(20, 11, 2.200, 5, 1), LEAF],
-    [circle(9, 12.500, 1.600), INK, 'none'],
-    [circle(15, 12.500, 1.600), INK, 'none'],
-    ['M9.500 16c1.500 1.300 3.500 1.300 5 0', 'none'],
-  ],
-  '🗺': [
-    ['M3 6.500l5.500-2.500 7 2.500L21 4v13.500L15.500 20l-7-2.500L3 20z', MINT],
-    ['M8.500 4v13.500M15.500 6.500V20', 'none', LEAF_DARK],
-    ['M12 5.500a3 3 0 0 1 3 3c0 2.200-3 5.500-3 5.500s-3-3.300-3-5.500a3 3 0 0 1 3-3z', RED],
-    [circle(12, 8.500, 1), WHITE, 'none'],
-  ],
-  '📦': [
-    ['M3.500 8l8.500-4.500L20.500 8v9L12 21.500 3.500 17z', BROWN],
-    ['M3.500 8l8.500 4.500L20.500 8 12 3.500z', CREAM],
-    ['M12 12.500v9M8 5.700l8.500 4.500v3', 'none'],
-  ],
-  '🗓': calendar,
-  '📅': calendar,
-  '📊': [
-    [rect(3, 3, 18, 18, 4), WHITE],
-    [rect(6, 12, 3, 6, 1), LEAF, 'none'],
-    [rect(10.500, 7, 3, 11, 1), BLUE, 'none'],
-    [rect(15, 10, 3, 8, 1), GOLD, 'none'],
-  ],
-  '👤': [
-    [circle(12, 8, 4.500), CREAM],
-    ['M3.500 21c.5-5 4-7 8.500-7s8 2 8.500 7z', LEAF],
-  ],
-  '👨‍🌾': [
-    ['M4 22c.5-5 3.500-6.500 8-6.500s7.500 1.500 8 6.500z', LEAF],
-    [circle(12, 11.500, 4.800), CREAM],
-    ['M7 8.500c.5-4 2.500-5.500 5-5.500s4.500 1.500 5 5.500z', SUN],
-    ['M2.500 9c5-1.800 14-1.800 19 0-5 1.200-14 1.200-19 0z', GOLD],
-    [circle(10.200, 12, .8), INK, 'none'],
-    [circle(13.800, 12, .8), INK, 'none'],
-    ['M10.500 14c1 .800 2 .800 3 0', 'none'],
-  ],
-  '🔍': [
-    [circle(10.500, 10.500, 6.500), SKY],
-    ['M15.500 15.500L21 21', 'none'],
-    ['M7.500 9c.5-1.300 1.500-2 2.800-2', 'none', WHITE],
-  ],
-  '🚪': [
-    [rect(5, 3, 12, 18, 2), BROWN],
-    [circle(13.500, 12.500, 1.100), SUN, 'none'],
-    ['M13 12h8m-3-3l3 3-3 3', 'none'],
-    ['M3 21h16', 'none'],
-  ],
-  '📍': [
-    ['M12 2.500a7 7 0 0 1 7 7c0 5-7 12-7 12s-7-7-7-12a7 7 0 0 1 7-7z', RED],
-    [circle(12, 9.500, 2.600), WHITE],
-  ],
-  '💧': [
-    ['M12 2.500c3.500 4.500 7 8.500 7 12a7 7 0 0 1-14 0c0-3.500 3.500-7.500 7-12z', SKY],
-    ['M8.500 15c.2 1.800 1.300 3 3 3.300', 'none', WHITE],
-  ],
-  '💾': [
-    ['M4 6a2 2 0 0 1 2-2h10.500L20 7.500V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z', SKY],
-    [rect(7.500, 4, 8, 5, 1), WHITE],
-    [rect(7, 12.500, 10, 7.500, 1.500), CREAM],
-    ['M9.500 15.500h5', 'none'],
-  ],
-  '🎥': [
-    [rect(2.500, 7, 13, 11, 3), LILAC],
-    ['M15.500 11l6-3.500v10l-6-3.500z', PINK],
-    [circle(7, 11, 1.500), WHITE],
-  ],
-  '🎬': [
-    [rect(3, 9, 18, 12, 3), WHITE],
-    ['M3 9l1-4.500 16.500 1V9z', INK],
-    ['M8 5l2.500 3.800M14 5.400L16.500 9', 'none', WHITE],
-    ['M10 12.500l5 2.800-5 2.800z', LEAF_DARK, 'none'],
-  ],
-  '⏱': clock,
-  '🕒': clock,
-  '⏰': [
-    [circle(12, 13, 8), PINK],
-    ['M12 9v4.500l3 1.500M3.500 6.500L7 3.500M20.500 6.500L17 3.500', 'none'],
-  ],
-  '⏳': [
-    ['M6 3h12M6 21h12', 'none'],
-    ['M7.500 3c0 5 3 6.500 4.500 9 1.500-2.500 4.500-4 4.500-9zM7.500 21c0-5 3-6.500 4.500-9 1.500 2.500 4.500 4 4.500 9z', CREAM],
-    ['M9 20c.5-2 2-3 3-3s2.500 1 3 3z', GOLD, 'none'],
-  ],
-  '▶': [
-    [circle(12, 12, 9.500), MINT],
-    ['M9.800 8l7 4-7 4z', LEAF_DARK],
-  ],
-  '⏸': [
-    [circle(12, 12, 9.500), CREAM],
-    ['M9.500 8.500v7M14.500 8.500v7', 'none'],
-  ],
-  '⏹': [
-    [circle(12, 12, 9.500), WHITE],
-    [rect(8, 8, 8, 8, 2), RED],
-  ],
-  '🗑': [
-    ['M6 8h12l-1 11.500a2 2 0 0 1-2 1.800H9a2 2 0 0 1-2-1.800z', PINK],
-    ['M4 7h16M9 7V4.500h6V7M10 11v6M14 11v6', 'none'],
-  ],
-  '➕': [
-    [circle(12, 12, 9.500), WHITE],
-    ['M12 7.500v9M7.500 12h9', 'none', LEAF_DARK],
-  ],
-  '🎙': [
-    [rect(8.500, 2.500, 7, 12, 3.500), PINK],
-    ['M5 11.500a7 7 0 0 0 14 0M12 18.500V21.500M8.500 21.500h7', 'none'],
-    ['M10.500 6.500h3M10.500 9.500h3', 'none', WHITE],
-  ],
-  '🔴': [
-    [circle(12, 12, 9), WHITE],
-    [circle(12, 12, 5), RED, 'none'],
-  ],
-  '💰': [
-    ['M9 7L7.500 3.500h9L15 7c4 2.500 5.500 6 5.500 8.500 0 4-3.500 5.500-8.500 5.500s-8.500-1.500-8.500-5.500C3.500 13 5 9.500 9 7z', SUN],
-    ['M9 7h6', 'none'],
-    ['M14.500 12c-.5-1-1.500-1.200-2.500-1.200-1.500 0-2.500.7-2.500 1.800 0 2.700 5 1.300 5 4 0 1.100-1 1.800-2.500 1.800-1 0-2-.4-2.500-1.400M12 9.500v10', 'none'],
-  ],
-  '💵': [
-    [rect(2.500, 6, 19, 12, 3), MINT],
-    [circle(12, 12, 3.200), SUN],
-    [circle(6, 12, .9), LEAF_DARK, 'none'],
-    [circle(18, 12, .9), LEAF_DARK, 'none'],
-  ],
-  '🌤': [
-    [circle(15.500, 8.500, 5), SUN],
-    ['M6.500 19.500a4 4 0 0 1-.5-8 5 5 0 0 1 9.500 1 3.500 3.500 0 0 1-.5 7z', WHITE],
-  ],
-  '☀': sun,
-  '🌙': [
-    ['M20 14.500A8.500 8.500 0 1 1 9.500 3.500 6.800 6.800 0 0 0 20 14.500z', LILAC],
-    ['M17.500 4v3M16 5.500h3', 'none', GOLD],
-  ],
-  '🌧': [
-    ['M6.500 15a4.500 4.500 0 0 1-.5-9 6 6 0 0 1 11.500 1.500A3.800 3.800 0 0 1 17 15z', GRAY],
-    ['M8 18l-1 3M12.500 18l-1 3M17 18l-1 3', 'none', BLUE],
-  ],
-  '📣': [
-    ['M3 10v4a1.500 1.500 0 0 0 1.500 1.500H7L17 20V4L7 8.500H4.500A1.500 1.500 0 0 0 3 10z', PINK],
-    ['M7 15.500l1.500 5.500h2.500l-1-5', CREAM],
-    ['M20 9.500v5', 'none', GOLD],
-  ],
-  '🧪': [
-    ['M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.800 3h10.400a2 2 0 0 0 1.800-3l-5-9V3', WHITE],
-    ['M7.500 14.500h9l2 3.800a1.200 1.200 0 0 1-1 1.700h-11a1.200 1.200 0 0 1-1-1.700z', LEAF, 'none'],
-    [circle(11, 17, 1), WHITE, 'none'],
-  ],
-  '🏠': [
-    ['M5 10.500V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8.500L12 5z', CREAM],
-    ['M2.500 11.500L12 3.500l9.500 8', 'none', RED],
-    [rect(9.500, 13.500, 5, 7.500, 1.500), LEAF],
-  ],
-  '💬': [
-    ['M4 5.500A2.500 2.500 0 0 1 6.500 3h11A2.500 2.500 0 0 1 20 5.500v8a2.500 2.500 0 0 1-2.500 2.500H11l-5 4.500V16a2.500 2.500 0 0 1-2-2.500z', SKY],
-    [circle(8.500, 9.500, 1.200), WHITE, 'none'],
-    [circle(12, 9.500, 1.200), WHITE, 'none'],
-    [circle(15.500, 9.500, 1.200), WHITE, 'none'],
-  ],
-  '🔔': [
-    ['M6 16v-5.500a6 6 0 0 1 12 0V16l2 2.500H4z', SUN],
-    ['M10 21c.5 1 3.500 1 4 0M12 4.500V2.500', 'none'],
-  ],
-  '📈': [
-    [rect(3, 3, 18, 18, 4), WHITE],
-    ['M6.500 16l4-4.500 3 2.500 4.500-6', 'none', LEAF_DARK],
-    ['M14.500 7.800H18v3.500', 'none', LEAF_DARK],
-  ],
-  '⚙': [
-    ['M10.300 2.800h3.400l.5 2.500 2 1.100 2.400-.8 1.700 2.900-1.900 1.700v2.400l1.900 1.700-1.700 2.900-2.400-.8-2 1.100-.5 2.500h-3.400l-.5-2.500-2-1.100-2.400.8-1.700-2.9 1.900-1.700v-2.4L3.700 8.500l1.700-2.900 2.400.8 2-1.100z', GRAY],
-    [circle(12, 11.400, 3), WHITE],
-  ],
-  '🛡': [
-    ['M12 2.500l8 3v6c0 5-3.500 8.500-8 10-4.500-1.500-8-5-8-10v-6z', MINT],
-    ['M8.500 12l2.500 2.500 4.500-5', 'none', LEAF_DARK],
-  ],
-  '🎂': [
-    ['M4 13a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8H4z', PINK],
-    ['M4 15c2 2 3.500 2 5.300 0 2 2 3.500 2 5.400 0 1.800 2 3.300 2 5.300 0', 'none', WHITE],
-    ['M12 11V7.500', 'none'],
-    ['M12 3c1.500 1.800 1.500 3.500 0 3.500s-1.500-1.700 0-3.500z', SUN],
-  ],
-  '🏞': [
-    [rect(3, 4, 18, 16, 3.500), SKY],
-    [circle(16, 9, 2.200), SUN, 'none'],
-    ['M3 17l5.500-6 4.500 5 3-2.500 5 4.500c-.4 1.200-1.500 2-3 2H6a3 3 0 0 1-3-3z', LEAF],
-  ],
-  '📋': [
-    [rect(4.500, 4.500, 15, 17, 3), CREAM],
-    [rect(8.500, 2.500, 7, 4.500, 1.500), BROWN],
-    ['M8 12l1.500 1.500 2.500-3M8 17l1.500 1.500 2.500-3', 'none', LEAF_DARK],
-    ['M14 12.500h2.500M14 17.500h2.500', 'none'],
-  ],
-  '🔬': [
-    ['M5 21h14M8 17.500h8', 'none'],
-    ['M13 6.500a6 6 0 0 1 1 11', 'none'],
-    ['M8.500 4.500l3-1.500 4 8-3 1.500z', SKY],
-    [circle(11, 14.500, 1.800), SUN],
-  ],
-  '📡': [
-    ['M4 8a10 10 0 0 0 12 12z', SKY],
-    ['M10 14l5-5', 'none'],
-    [circle(15.500, 8.500, 1.700), PINK],
-    ['M14 3a7 7 0 0 1 7 7', 'none', LEAF_DARK],
-  ],
-  '📄': [
-    ['M5 5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z', WHITE],
-    ['M14 3v5h5', MINT],
-    ['M8.500 12.500h7M8.500 16h5', 'none', LEAF_DARK],
-  ],
-  '🔄': [
-    [circle(12, 12, 9.500), CREAM],
-    ['M7 11a5 5 0 0 1 8.500-2.500L17 10M17 6.500V10h-3.500M17 13a5 5 0 0 1-8.500 2.500L7 14M7 17.500V14h3.500', 'none'],
-  ],
-  '✏': pencil,
-  '👁': [
-    ['M2 12c3-5 6.500-7 10-7s7 2 10 7c-3 5-6.500 7-10 7s-7-2-10-7z', WHITE],
-    [circle(12, 12, 3.500), BLUE],
-    [circle(13, 11, 1), WHITE, 'none'],
-  ],
-  '🏅': [
-    ['M7 3h4l2 6H9zM17 3h-4l-2 6h4z', SKY],
-    [circle(12, 15, 6), SUN],
-    ['M12 11.800l1 2.100 2.200.3-1.600 1.500.4 2.300-2-1.100-2 1.100.4-2.300-1.600-1.500 2.200-.3z', WHITE, 'none'],
-  ],
-  '🌐': [
-    [circle(12, 12, 9.500), SKY],
-    ['M2.500 12h19M12 2.500c-6 6-6 13 0 19 6-6 6-13 0-19z', 'none'],
-  ],
-  '📌': [
-    ['M9 3h6l-1 6 4 4H6l4-4z', RED],
-    ['M12 13v8', 'none'],
-  ],
-  '💡': [
-    ['M12 2.500a6.500 6.500 0 0 1 4 11.600c-.8.8-1 1.500-1 2.900H9c0-1.400-.2-2.100-1-2.900a6.500 6.500 0 0 1 4-11.600z', SUN],
-    ['M9.500 19.500h5M10.500 22h3', 'none'],
-  ],
-  '⚠': [
-    ['M10.300 4.500a2 2 0 0 1 3.400 0l8 13.500a2 2 0 0 1-1.700 3H4a2 2 0 0 1-1.7-3z', SUN],
-    ['M12 9v5M12 17.500v.1', 'none'],
-  ],
-  '✅': [
-    [circle(12, 12, 9.500), LEAF],
-    ['M7.500 12.500l3 3 6-6.500', 'none', WHITE],
-  ],
-  '❌': [
-    [circle(12, 12, 9.500), PINK],
-    ['M8.500 8.500l7 7M15.500 8.500l-7 7', 'none', WHITE],
-  ],
-  '🔊': [
-    ['M3 9.500h3.500L12 5v14l-5.500-4.500H3z', MINT],
-    ['M15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11', 'none'],
-  ],
+  '🌾': [WheatIcon],
+  '🫘': [BeanIcon],
+  '🌱': [SproutIcon],
+  '🌿': [LeafIcon],
+  '📝': [NotebookPenIcon],
+  '📷': [CameraIcon],
+  '🤖': [BotIcon],
+  '🗺': [MapIcon],
+  '📦': [PackageIcon],
+  '🗓': [CalendarDaysIcon],
+  '📅': [CalendarDaysIcon],
+  '📊': [ChartColumnIcon],
+  '👤': [UserRoundIcon],
+  '👨‍🌾': [UserRoundIcon],
+  '🧑‍🌾': [UserRoundIcon],
+  '👥': [UsersIcon],
+  '🔍': [SearchIcon],
+  '🚪': [LogOutIcon],
+  '📍': [MapPinIcon],
+  '💧': [DropletsIcon],
+  '💾': [SaveIcon],
+  '🎥': [VideoIcon],
+  '🎬': [ClapperboardIcon],
+  '⏱': [TimerIcon],
+  '🕒': [ClockIcon],
+  '⏰': [AlarmClockIcon],
+  '⏳': [HourglassIcon],
+  '▶': [PlayIcon],
+  '⏸': [PauseIcon],
+  '⏹': [SquareIcon],
+  '🗑': [Trash2Icon],
+  '➕': [CirclePlusIcon],
+  '🎙': [MicIcon],
+  '💰': [CoinsIcon],
+  '💵': [BanknoteIcon],
+  '🌤': [CloudSunIcon],
+  '⛅': [CloudSunIcon],
+  '🌦': [CloudSunIcon],
+  '☀': [SunIcon],
+  '🌙': [MoonIcon],
+  '🌧': [CloudRainIcon],
+  '📣': [MegaphoneIcon],
+  '🧪': [FlaskConicalIcon],
+  '🏠': [HouseIcon],
+  '💬': [MessageCircleIcon],
+  '🔔': [BellIcon],
+  '📈': [TrendingUpIcon],
+  '⚙': [SettingsIcon],
+  '🛡': [ShieldCheckIcon],
+  '🎂': [CakeIcon],
+  '🏞': [ImageIcon],
+  '🖼': [ImageIcon],
+  '📋': [ClipboardListIcon],
+  '🔬': [MicroscopeIcon],
+  '📡': [SatelliteDishIcon],
+  '🛰': [SatelliteIcon],
+  '📄': [FileTextIcon],
+  '📑': [FileTextIcon],
+  '🔄': [RefreshCwIcon],
+  '✏': [PencilIcon],
+  '👁': [EyeIcon],
+  '🏅': [AwardIcon],
+  '🌐': [GlobeIcon],
+  '📌': [PinIcon],
+  '💡': [LightbulbIcon],
+  '🔊': [Volume2Icon],
+  '🔇': [VolumeXIcon],
+  '🤝': [HandshakeIcon],
+  '🧾': [ReceiptTextIcon],
+  '📜': [ScrollTextIcon],
+  '🪪': [IdCardIcon],
+  '📨': [SendIcon],
+  '☑': [SquareCheckIcon],
+  '📎': [PaperclipIcon],
+  '🔒': [LockIcon],
+  '🔑': [KeyRoundIcon],
+  '💳': [CreditCardIcon],
+  '🚜': [TractorIcon],
+  '👉': [PointerIcon],
+  '🎓': [GraduationCapIcon],
+  '↗': [ArrowUpRightIcon],
+  '♻': [RecycleIcon],
+  '📥': [InboxIcon],
+  '📞': [PhoneIcon],
+  '⚖': [ScaleIcon],
+  '🧭': [CompassIcon],
+  '🧺': [ShoppingBasketIcon],
+  '↩': [Undo2Icon],
+  '🎉': [PartyPopperIcon],
+  '📱': [SmartphoneIcon],
+  '⚠': [TriangleAlertIcon, 'warn'],
+  '🚨': [TriangleAlertIcon, 'danger'],
+  '✅': [CircleCheckIcon, 'ok'],
+  '❌': [CircleXIcon, 'danger'],
+  '⛔': [BanIcon, 'danger'],
+  '🔴': [CircleIcon, 'danger', true],
+  '🟡': [CircleIcon, 'warn', true],
+  '🟢': [CircleIcon, 'ok', true],
+  '⚪': [CircleIcon, 'none', true],
 };
 
 export const ICON_NAMES = Object.keys(ICONS);
 
-function AppIcon({ name, size = 24 }) {
-  const shapes = ICONS[name.replace(/️/g, '')];
-  if (!shapes) return null;
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24">
-      {shapes.map(([d, fill, stroke = INK], index) => (
-        <Path
-          key={index}
-          d={d}
-          fill={fill}
-          stroke={stroke}
-          strokeWidth={1.4}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      ))}
-    </Svg>
-  );
+function AppIcon({ name, size = 24, color = '#1d6b4e' }) {
+  const mode = useThemeMode();
+  const entry = ICONS[name.replace(/\uFE0F/g, '')];
+  if (!entry) return null;
+  const [Icon, status, solid] = entry;
+  // บนปุ่มสีเข้ม (ตัวอักษรขาว) ไอคอนสถานะใช้สีขาวตามข้อความ
+  const onDark = /^#f{3}(f{3})?$/i.test(color);
+  const tone = status && !onDark ? STATUS[mode === 'dark' ? 'dark' : 'light'][status] : color;
+  return <Icon size={size} color={tone} strokeWidth={1.75} fill={solid ? tone : 'none'} />;
 }
 
 export default memo(AppIcon);

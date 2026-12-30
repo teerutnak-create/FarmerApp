@@ -1,10 +1,25 @@
-// ต้นแบบ "เครือข่ายเกษตรกร + รับสมาชิกใหม่": เก็บสถานะในเครื่องนี้เท่านั้น
-// เมื่อย้ายไปใช้ Supabase ให้เปลี่ยนเฉพาะไฟล์นี้ หน้าจอเรียกฟังก์ชันเดิมได้
+// เครือข่ายเกษตรกร + รับสมาชิกใหม่ + กองกลาง
+// บัญชีจริง: อ่าน/เขียนที่ Supabase ผ่าน groupNetworkService · บัญชีทดลอง: เก็บในเครื่องนี้เท่านั้น
+// ทั้งสองแบบใช้ state รูปแบบเดียวกัน หน้าจอเรียกฟังก์ชันชุดเดิม
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DEFAULT_MEMBER_IDS, NETWORK_FARMERS, POOL_SEASON_YEAR } from '../data/farmerNetwork';
 import { MAX_YIELD_KG_PER_RAI, RISK_CHECKS, RULES_NUMBERS, STATUS_ORDER } from '../data/icsRules';
 import { createApplicantAccount, removeApplicantAccount, resetApplicantAccountPin } from './localAuthService';
-import { syncMemberAdd, syncMemberRemove, syncMemberStatus } from './groupMemberService';
+import { getMyMembership, syncMemberRemove, syncMemberStatus } from './groupMemberService';
+import {
+  dbAdvance,
+  dbCancelJoinRequest,
+  dbDeclineJoinRequest,
+  dbDeleteSale,
+  dbRecordDelivery,
+  dbRecordSale,
+  dbSendJoinRequest,
+  dbSubmitApplication,
+  dbVoidDelivery,
+  isMissingSchema,
+  isRealUser,
+  loadGroupNetwork,
+} from './groupNetworkService';
 
 const STORAGE_KEY = 'plangjai_farmer_network_v2';
 
@@ -38,6 +53,45 @@ export const loadNetworkState = async () => {
   } catch {
     return initialState();
   }
+};
+
+// ข้อมูลเครือข่ายของผู้ใช้คนนี้ · บัญชีจริงยึดฐานข้อมูลทั้งหมด ไม่ปนกับข้อมูลตัวอย่างในเครื่อง
+// โหลดไม่ได้ = โยน error ให้หน้าจอคงค่าเดิม ไม่เดาจากข้อมูลในเครื่อง
+export const loadNetworkStateFor = async (user) => {
+  if (isRealUser(user)) {
+    try {
+      return await loadGroupNetwork();
+    } catch (error) {
+      if (!isMissingSchema(error)) throw error;
+    }
+    // ยังไม่ได้รันไฟล์ SQL ของระบบนี้: ดูได้แบบเดิมไปก่อน (needsSql ให้หน้าจอแจ้ง)
+    return { ...(await loadLegacyState(user)), needsSql: true };
+  }
+  return loadNetworkState();
+};
+
+// ทำรายการของบัญชีจริงที่ฐานข้อมูล แล้วโหลดข้อมูลล่าสุดกลับมาแสดง
+const viaDb = async (actor, action) => {
+  await action();
+  return loadNetworkStateFor(actor);
+};
+
+const loadLegacyState = async (user) => {
+  const state = await loadNetworkState();
+  if (user?.role !== 'farmer') return state;
+  const mine = await getMyMembership(user);
+  if (mine === undefined) return state;
+  const others = state.memberIds.filter((id) => id !== user.id);
+  if (!mine) return { ...state, memberIds: others };
+  const info = state.memberInfo[user.id] || {};
+  return {
+    ...state,
+    memberIds: [...others, user.id],
+    memberInfo: {
+      ...state.memberInfo,
+      [user.id]: { ...info, memberCode: mine.member_code || info.memberCode || null, status: mine.status || info.status || null },
+    },
+  };
 };
 
 const save = async (state) => {
@@ -94,12 +148,14 @@ export const listMembers = (state) => (state?.memberIds || []).map((id) => findF
 export const summarizeFarmer = (farmer) => {
   const lots = farmer?.lots || [];
   const totalKg = lots.reduce((sum, lot) => sum + lot.kg, 0);
-  const avgKgPerRai = lots.length
-    ? Math.round(lots.reduce((sum, lot) => sum + lot.kgPerRai, 0) / lots.length)
-    : 0;
-  const avgMoisture = lots.length
-    ? Math.round((lots.reduce((sum, lot) => sum + lot.moisture, 0) / lots.length) * 10) / 10
-    : 0;
+  const average = (values, digits) => {
+    const known = values.filter((value) => value !== null && value !== undefined);
+    if (!known.length) return 0;
+    const scale = 10 ** digits;
+    return Math.round((known.reduce((sum, value) => sum + value, 0) / known.length) * scale) / scale;
+  };
+  const avgKgPerRai = average(lots.map((lot) => lot.kgPerRai), 0);
+  const avgMoisture = average(lots.map((lot) => lot.moisture), 1);
   return { lotCount: lots.length, totalKg, avgKgPerRai, avgMoisture };
 };
 
@@ -111,8 +167,8 @@ export const summarizeGroup = (state) => {
     organicCount: members.filter((farmer) => farmer.status === 'O').length,
     conversionCount: members.filter((farmer) => ['T1', 'T2', 'T3'].includes(farmer.status)).length,
     awaitingStatus: members.filter((farmer) => !farmer.status).length,
-    districtCount: new Set(members.map((farmer) => `${farmer.place?.district}|${farmer.place?.province}`)).size,
-    provinceCount: new Set(members.map((farmer) => farmer.place?.province)).size,
+    districtCount: new Set(members.filter((farmer) => farmer.place?.province).map((farmer) => `${farmer.place.district}|${farmer.place.province}`)).size,
+    provinceCount: new Set(members.map((farmer) => farmer.place?.province).filter(Boolean)).size,
   };
 };
 
@@ -138,7 +194,7 @@ export const setMemberStatus = async (state, actor, memberId, status, { noConfli
   if (!state.memberIds.includes(memberId)) throw new Error('ไม่พบสมาชิกรายนี้ในกลุ่ม');
   if (!noConflict) throw new Error('ผู้ทบทวนต้องยืนยันว่าไม่มีผลประโยชน์ทับซ้อนก่อนบันทึกสถานะ');
   if (status === 'O' && !cbApproved) throw new Error('สถานะ O ใช้ได้เมื่อหน่วยรับรอง (CB) อนุมัติแล้วเท่านั้น');
-  await syncMemberStatus(actor, memberId, status);
+  if (isRealUser(actor)) return viaDb(actor, () => syncMemberStatus(actor, memberId, status));
   const farmer = findFarmer(state, memberId);
   const entry = { status, at: todayIso(), by: actor.name || 'คณะกรรมการพิจารณาสถานะ', note: note || (status === 'O' ? 'CB อนุมัติแล้ว' : '') };
   return save({
@@ -157,7 +213,7 @@ export const setMemberStatus = async (state, actor, memberId, status, { noConfli
 // นำสมาชิกออกจากกลุ่มได้เฉพาะเจ้าหน้าที่
 export const removeMember = async (state, actor, memberId) => {
   requireOfficer(actor, 'นำสมาชิกออกจากกลุ่ม');
-  await syncMemberRemove(actor, memberId, 'นำออกจากหน้าเครือข่าย');
+  if (isRealUser(actor)) return viaDb(actor, () => syncMemberRemove(actor, memberId, 'นำออกจากหน้าเครือข่าย'));
   return save({ ...state, memberIds: state.memberIds.filter((id) => id !== memberId) });
 };
 
@@ -209,12 +265,25 @@ export const splitRevenue = (rows, totalBaht) => {
 // บันทึกการขาย: เฉพาะเจ้าหน้าที่
 export const recordSale = async (state, actor, sale) => {
   requireOfficer(actor, 'บันทึกราคาขาย');
-  const record = { id: `sale-${Date.now()}`, createdAt: new Date().toISOString(), recordedBy: actor.name || 'เจ้าหน้าที่', ...sale };
+  if (isRealUser(actor)) return viaDb(actor, () => dbRecordSale(sale, POOL_SEASON_YEAR));
+  const record = { id: `sale-${Date.now()}`, createdAt: new Date().toISOString(), recordedBy: actor.name || 'เจ้าหน้าที่', ...sale, receipt: { uri: sale.receipt?.uri, name: sale.receipt?.name } };
   return save({ ...state, sales: [record, ...state.sales] });
 };
 
-export const deleteSale = (state, actor, saleId) => {
-  if (!isOfficer(actor)) return Promise.reject(new Error('เฉพาะเจ้าหน้าที่เท่านั้นที่ลบรายการขายได้'));
+// บันทึกน้ำหนักที่สมาชิกส่งเข้ากองกลาง (บัญชีจริงเท่านั้น บัญชีทดลองใช้ผลผลิตตัวอย่าง)
+export const recordDelivery = async (state, actor, { farmerId, crop, kg, moisture = null }) => {
+  requireOfficer(actor, 'บันทึกน้ำหนักเข้ากอง');
+  return viaDb(actor, () => dbRecordDelivery({ farmerId, crop, kg, moisture, seasonYear: POOL_SEASON_YEAR }));
+};
+
+export const voidDelivery = async (state, actor, deliveryId) => {
+  requireOfficer(actor, 'ลบน้ำหนักที่บันทึก');
+  return viaDb(actor, () => dbVoidDelivery(deliveryId));
+};
+
+export const deleteSale = async (state, actor, saleId) => {
+  requireOfficer(actor, 'ลบรายการขาย');
+  if (isRealUser(actor)) return viaDb(actor, () => dbDeleteSale(saleId));
   return save({ ...state, sales: state.sales.filter((sale) => sale.id !== saleId) });
 };
 
@@ -272,6 +341,18 @@ export const submitApplication = async (state, actor, { applicantId = null, appl
     ((applicantId && app.applicantId === applicantId) || (applicant.phone && app.applicant.phone === applicant.phone))
   );
   if (duplicate) throw new Error('มีใบสมัครของผู้สมัครรายนี้ที่ยังดำเนินการอยู่แล้ว');
+  if (isRealUser(actor)) {
+    // แนบเพิ่มภายหลังไม่ได้ ถ้าปล่อยผ่านจะติดอยู่ที่ขั้นตรวจเอกสาร
+    if (!applicant.docs?.idCard || !applicant.docs?.land) throw new Error('กรุณาแนบรูปสำเนาบัตรประชาชน และสำเนาโฉนดหรือสัญญาเช่าที่ดิน');
+    const result = await dbSubmitApplication({
+      applicant: { ...applicant, rai: Number(applicant.rai), age: check.age },
+      warnings: check.warnings,
+      requestId: request?.id || null,
+    });
+    // ใบสมัครบันทึกแล้ว ถ้าโหลดใหม่ไม่สำเร็จต้องไม่ทำให้รหัสผ่านที่ออกหายไป
+    const next = await loadNetworkStateFor(actor).catch(() => state);
+    return { state: next, ...result };
+  }
   const stampNow = Date.now();
   const personId = applicantId || `cand-${stampNow}`;
   const memberCode = nextMemberCode(state);
@@ -329,6 +410,9 @@ export const sendJoinRequest = async (state, actor, { groupId, village = '', sub
   if (!String(subdistrict).trim() || !String(province).trim()) throw new Error('กรุณากรอกตำบลและจังหวัดของแปลง');
   const contact = String(phone || actor.phone || '').trim();
   if (!contact) throw new Error('กรุณากรอกเบอร์โทรให้เจ้าหน้าที่ติดต่อกลับ');
+  if (isRealUser(actor)) {
+    return viaDb(actor, () => dbSendJoinRequest({ groupId, village, subdistrict, district, province, crops, rai, phone: contact, note }));
+  }
   const request = {
     id: `req-${Date.now()}`,
     accountId: actor.id,
@@ -350,11 +434,13 @@ export const cancelJoinRequest = async (state, actor, requestId) => {
   if (!req) return state;
   if (req.accountId !== actor?.id) throw new Error('ยกเลิกได้เฉพาะคำขอของตัวเอง');
   if (req.status !== 'pending') throw new Error('เจ้าหน้าที่ดำเนินการกับคำขอนี้แล้ว');
+  if (isRealUser(actor)) return viaDb(actor, () => dbCancelJoinRequest(requestId));
   return save({ ...state, joinRequests: state.joinRequests.filter((item) => item.id !== requestId) });
 };
 
 export const declineJoinRequest = async (state, actor, requestId, reason) => {
   requireOfficer(actor, 'ตอบคำขอเข้าร่วมกลุ่ม');
+  if (isRealUser(actor)) return viaDb(actor, () => dbDeclineJoinRequest(requestId, reason));
   return save({
     ...state,
     joinRequests: state.joinRequests.map((item) => (item.id === requestId && item.status === 'pending'
@@ -365,7 +451,9 @@ export const declineJoinRequest = async (state, actor, requestId, reason) => {
 
 // ใบสมัครล่าสุดของผู้ใช้คนนี้ (ให้ผู้สมัครดูความคืบหน้าของตัวเอง)
 export const findMyApplication = (state, userId) =>
-  (state?.applications || []).find((app) => app.applicantId === userId) || null;
+  (state?.applications || []).find((app) => app.applicantId === userId
+    // เคยรับเป็นสมาชิกแล้วแต่ถูกนำออก: ใบเก่าไม่นับ ให้ส่งคำขอใหม่ได้
+    && !(app.current === 'member' && !isGroupMember(state, userId))) || null;
 
 const updateApplication = (state, appId, change) => {
   const app = state.applications.find((item) => item.id === appId);
@@ -389,6 +477,7 @@ const nextMemberCode = (state) => {
 // ขั้น 1: ทีมเอกสารตรวจความครบถ้วนของใบสมัครและเอกสาร
 export const confirmDocuments = async (state, actor, appId) => {
   requireOfficer(actor, 'ตรวจเอกสารใบสมัคร');
+  if (isRealUser(actor)) return viaDb(actor, () => dbAdvance(appId, 'docs'));
   return save(updateApplication(state, appId, (app) => {
     if (app.current !== 1) return app;
     const docs = app.applicant.docs || {};
@@ -403,6 +492,7 @@ export const recordFieldVisit = async (state, actor, appId, { risk = {}, gps = n
   if (!gps && !photo) throw new Error('ต้องบันทึกพิกัด GPS หรือแนบรูปหลักฐานการลงพื้นที่อย่างน้อย 1 อย่าง');
   const allPassed = RISK_CHECKS.every((item) => risk[item.id]);
   if (passed && !allPassed) throw new Error('ยังมีข้อประเมินความเสี่ยงที่ไม่ผ่าน บันทึกเป็น "ผ่าน" ไม่ได้');
+  if (isRealUser(actor)) return viaDb(actor, () => dbAdvance(appId, passed ? 'visit' : 'visit_fail', { risk, gps, note }, photo));
   return save(updateApplication(state, appId, (app) => {
     if (app.current !== 2) return app;
     const visit = stamp(actor, { risk, gps, photo, note, passed: Boolean(passed) });
@@ -416,6 +506,7 @@ export const recordFieldVisit = async (state, actor, appId, { risk = {}, gps = n
 export const recordApprovalPart = async (state, actor, appId, part, { photo = null } = {}) => {
   requireOfficer(actor, 'บันทึกผลการอนุมัติ');
   if (!['meeting', 'chair', 'fee'].includes(part)) throw new Error('ขั้นตอนไม่ถูกต้อง');
+  if (isRealUser(actor)) return viaDb(actor, () => dbAdvance(appId, part, {}, photo));
   return save(updateApplication(state, appId, (app) => {
     if (app.current !== 3) return app;
     const approval = { ...(app.steps.approval || {}) };
@@ -429,6 +520,7 @@ export const recordApprovalPart = async (state, actor, appId, part, { photo = nu
 // ขั้น 4: เซ็นสัญญาการผลิตแล้ว (ใช้รหัสเดิมที่ออกตอนรับใบสมัคร)
 export const recordContract = async (state, actor, appId, { photo = null } = {}) => {
   requireOfficer(actor, 'บันทึกการเซ็นสัญญา');
+  if (isRealUser(actor)) return viaDb(actor, () => dbAdvance(appId, 'contract', {}, photo));
   return save(updateApplication(state, appId, (app) => {
     if (app.current !== 4) return app;
     return { ...app, current: 5, steps: { ...app.steps, contract: stamp(actor, { photo }) } };
@@ -438,6 +530,7 @@ export const recordContract = async (state, actor, appId, { photo = null } = {})
 // ขั้น 5: อบรมแล้ว → เป็นสมาชิก รอคณะกรรมการพิจารณาสถานะ (C/T1/T2/T3/O)
 export const recordTraining = async (state, actor, appId, { topic = '' } = {}) => {
   requireOfficer(actor, 'บันทึกการอบรม');
+  if (isRealUser(actor)) return viaDb(actor, () => dbAdvance(appId, 'training', { topic }));
   const app = state.applications.find((item) => item.id === appId);
   if (!app || app.current !== 5) return state;
   const training = stamp(actor, { topic: topic || 'ระบบ ICS · กฎการทำอินทรีย์ · มาตรฐานที่ขอรับรอง' });
@@ -459,8 +552,6 @@ export const recordTraining = async (state, actor, appId, { topic = '' } = {}) =
       lots: [],
     }];
   }
-  // บัญชีจริง: ลงทะเบียนสมาชิกในฐานข้อมูลด้วย (ระบบเบิกสินค้าและเครื่องอื่นจะเห็นทันที)
-  await syncMemberAdd(actor, memberId, { memberCode: app.memberCode || contract.memberCode });
   return save({
     ...state,
     customFarmers,
@@ -477,6 +568,7 @@ export const recordTraining = async (state, actor, appId, { topic = '' } = {}) =
 
 export const rejectApplication = async (state, actor, appId, reason) => {
   requireOfficer(actor, 'แจ้งผลไม่ผ่านการพิจารณา');
+  if (isRealUser(actor)) return viaDb(actor, () => dbAdvance(appId, 'reject', { reason }));
   return save(updateApplication(state, appId, (app) => ({
     ...app, current: 'rejected', rejectedAt: todayIso(), rejectedReason: reason || 'ไม่ผ่านการพิจารณา',
   })));
@@ -488,6 +580,7 @@ export const cancelApplication = async (state, actor, appId) => {
   if (!app) return state;
   requireOfficer(actor, 'ยกเลิกใบสมัคร');
   if (!(app.current === 1 || app.current === 2)) throw new Error('ใบสมัครเข้าสู่การพิจารณาของกรรมการแล้ว ยกเลิกไม่ได้ ให้บันทึกเป็นไม่ผ่านการพิจารณาแทน');
+  if (isRealUser(actor)) return viaDb(actor, () => dbAdvance(appId, 'cancel'));
   if (app.account) await removeApplicantAccount(app.applicantId);
   return save({ ...state, applications: state.applications.filter((item) => item.id !== appId) });
 };

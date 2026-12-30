@@ -355,7 +355,7 @@ export function StockAdminView({ catalog, accent, onReceive, onEditItem }) {
 
 export function CatalogItemModal({ item, accent, onClose, onSave }) {
   const [name, setName] = useState(item?.name || '');
-  const [category, setCategory] = useState(item?.category || 'ปุ๋ย');
+  const [category, setCategory] = useState(item?.category || 'สารชีวภัณฑ์');
   const [unit, setUnit] = useState(item?.unit || '');
   const [price, setPrice] = useState(item ? String(item.unit_price) : '');
   const [active, setActive] = useState(item ? item.active !== false : true);
@@ -385,7 +385,7 @@ export function CatalogItemModal({ item, accent, onClose, onSave }) {
       }
     >
       <Text style={fs.label}>ชื่อสินค้า *</Text>
-      <TextInput style={sp.input} value={name} onChangeText={setName} placeholder="เช่น ปุ๋ยอินทรีย์อัดเม็ด (50 กก.)" />
+      <TextInput style={sp.input} value={name} onChangeText={setName} placeholder="เช่น ปุ๋ยชีวภาพไรโซเบียม" />
       <Text style={fs.label}>หมวด</Text>
       <View style={fs.chips}>
         {SUPPLY_CATEGORIES.map((c) => (

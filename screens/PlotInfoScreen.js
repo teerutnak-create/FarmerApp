@@ -99,16 +99,6 @@ export default function PlotInfoScreen({ onSave, onClose, initialData = null }) 
       <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
 
       {/* แถบส่วนหัว */}
-      <View style={styles.topBar}>
-        <TouchableOpacity onPress={onClose} style={styles.backBtn} activeOpacity={0.7}>
-          <Text style={styles.backBtnText}>← ย้อนกลับ</Text>
-        </TouchableOpacity>
-        <Text style={styles.topTitle}>
-          {initialData ? 'แก้ไขข้อมูลแปลงนา' : 'บันทึกข้อมูลแปลงนา'}
-        </Text>
-        <View style={{ width: 60 }} />
-      </View>
-
       <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
         
         {/* ข้อ 1: เลือกแปลงนา */}

@@ -79,7 +79,12 @@ export function ThemeProvider({ children }) {
 
 // ล็อกให้ส่วนนี้เป็นธีมสว่างเสมอ (เช่น หน้าล็อกอิน)
 export function ThemeLock({ mode = 'light', children }) {
-  return <ThemeContext.Provider value={mode}>{children}</ThemeContext.Provider>;
+  // ไม่รับสีพื้นหลังจากหน้าด้านนอก (ซึ่งอาจเป็นธีมมืด) ไม่อย่างนั้นตัวหนังสือจะถูกเปลี่ยนเป็นสีขาว
+  return (
+    <ThemeContext.Provider value={mode}>
+      <BackgroundContext.Provider value={null}>{children}</BackgroundContext.Provider>
+    </ThemeContext.Provider>
+  );
 }
 
 export const useThemeMode = () => useContext(ThemeContext);
@@ -90,7 +95,7 @@ const CARD_DARK = '#16291f';
 // สีพื้นหลังหน้าจอทั้งหน้าที่ใช้ในแอป (จะเป็นสีมืดที่สุด)
 const PAGE_COLORS = new Set([
   '#f4f1ea', '#f5f8f4', '#f3faec', '#eff7ff', '#f4f7f2', '#f0f4f0', '#f1f8e9', '#f0f9ff', '#f1faf4', '#f4f9f5', '#f0fdf4', '#f6f3ec',
-  '#eaf6ef', '#e8f5fb', '#fbf5e6',
+  '#fbf8ec', '#f5f9fb', '#fcf7f3', '#f6f8f5', '#f5f8fa', '#faf7f0', '#eaf6ef', '#e8f5fb', '#fbf5e6',
 ]);
 
 const parseColor = (color) => {
@@ -155,21 +160,34 @@ const hslToHex = (h, s, l) => {
   return `#${hex(r)}${hex(g)}${hex(b)}`;
 };
 
-// ---------- ธีมสีของแอป (เกษตรกร = เขียวมิ้นต์, เจ้าหน้าที่ ICS = ฟ้า, กรรมการวิสาหกิจ = เหลืองรวงข้าว) ----------
+// ---------- ธีมสีของแอป "ทุ่งรวงทอง" (เกษตรกร = เขียวนา, เจ้าหน้าที่ ICS = น้ำเงินน้ำนา, กรรมการวิสาหกิจ = ม่วงเปลือกมังคุด) ----------
 // สีเขียว/ฟ้าเดิมที่เขียนไว้ในหน้าจอ จะถูกแปลงเป็นโทนของธีมนี้ตามความสว่าง
+// accent = ปุ่มหลัก (ตัวอักษรขาว), accentDark = ปุ่มหลักในธีมมืด, tint = พื้นของสิ่งที่เลือก, leaf = เส้นขอบสีธีม
 export const BRAND = {
   farmer: {
-    page: '#eaf6ef', tint: '#d2f3e2', soft: '#bff3d9', accent: '#54ffb1',
-    leaf: '#36d695', mid: '#1d6b4e', deep: '#0e3b2c', onAccent: '#0e3b2c',
+    page: '#fbf8ec', tint: '#ddf1dc', soft: '#c9e6bd', accent: '#17693a', accentDark: '#23804b',
+    leaf: '#6f9f6a', mid: '#1a6e3e', deep: '#17301f', onAccent: '#ffffff',
   },
   officer: {
-    page: '#e8f5fb', tint: '#dbeff8', soft: '#c4ebfa', accent: '#94e4ff',
-    leaf: '#5fb7d8', mid: '#2a6f91', deep: '#0f3147', onAccent: '#0f3147',
+    page: '#f5f9fb', tint: '#dcedf7', soft: '#c3e0ef', accent: '#175f93', accentDark: '#2873a8',
+    leaf: '#6495b5', mid: '#1c669a', deep: '#0f2e45', onAccent: '#ffffff',
   },
   committee: {
-    page: '#fbf5e6', tint: '#f8ecc9', soft: '#f3dc9b', accent: '#ffc94d',
-    leaf: '#d9a11e', mid: '#76520f', deep: '#3d2a08', onAccent: '#3d2a08',
+    page: '#fcf7f3', tint: '#f7e3ec', soft: '#efc9da', accent: '#8e2f63', accentDark: '#a3457a',
+    leaf: '#b47a98', mid: '#8a3463', deep: '#3e1230', onAccent: '#ffffff',
   },
+};
+
+// ปุ่มหลักของหน้า (สีรวงทอง) ใช้หน้าละปุ่มเดียว: พื้นเหลืองกลืนกับพื้นครีม จึงต้องมีขอบเข้มเสมอ
+export const ACTION = '#ffc222';
+const ON_ACTION = BRAND.farmer.deep;
+export const ACTION_BUTTON = { backgroundColor: ACTION, borderWidth: 1.5, borderColor: '#9a6500', boxShadow: '0 4px 0 #9a6500' };
+
+// สีชุดเดิมที่ยังเขียนไว้ในบางหน้า -> ช่องสีชุดใหม่
+const LEGACY = {
+  '#54ffb1': 'accent', '#36d695': 'leaf', '#bff3d9': 'soft', '#d2f3e2': 'tint', '#eaf6ef': 'page', '#f1fff7': 'page',
+  '#f6f8f5': 'page', '#e3f1e8': 'tint', '#cfe6d8': 'soft', '#1b6b45': 'accent', '#267a54': 'accentDark',
+  '#6b9c85': 'leaf', '#1d6b4e': 'mid', '#0e3b2c': 'deep',
 };
 
 const GREEN_PAGES = new Set([
@@ -197,13 +215,17 @@ export const brandColor = (color, kind, role = 'farmer') => {
   const key = `${role}|${kind}|${color}`;
   if (brandCache.has(key)) return brandCache.get(key);
   let result = color;
-  const lower = typeof color === 'string' ? color.trim().toLowerCase() : '';
-  const rgb = parseColor(color);
+  let lower = typeof color === 'string' ? color.trim().toLowerCase() : '';
+  if (LEGACY[lower]) {
+    result = BRAND.farmer[LEGACY[lower]];
+    lower = result;
+  }
+  const rgb = parseColor(lower || color);
   const roleBrand = role === 'farmer' ? null : BRAND[role]; // null = ใช้สีตามที่เขียนไว้
   if (BRAND_VALUES.has(lower)) {
     // สีธีมเกษตรกรที่เขียนไว้ตรงๆ ใต้หน้าเจ้าหน้าที่ ให้ใช้สีตำแหน่งเดียวกันของธีมฟ้า
     const slot = roleBrand && Object.keys(BRAND.farmer).find((k) => BRAND.farmer[k] === lower);
-    result = slot ? roleBrand[slot] : color;
+    result = slot ? roleBrand[slot] : result;
   }
   else if (kind === 'bg' && GREEN_PAGES.has(lower)) result = (roleBrand || BRAND.farmer).page;
   else if (kind === 'bg' && BLUE_PAGES.has(lower)) result = (roleBrand || BRAND.officer).page;
@@ -242,6 +264,7 @@ const luminance = (color) => {
   return 0.2126 * f(rgb.r) + 0.7152 * f(rgb.g) + 0.0722 * f(rgb.b);
 };
 
+const MUTED = '#5b6960';
 const contrastCache = new Map();
 
 // ถ้าสีตัวอักษรกลืนกับพื้นหลัง (เช่น ตัวขาวบนปุ่มมิ้นต์) เปลี่ยนเป็นสีเข้ม/สว่างของธีมให้อ่านออก
@@ -250,18 +273,24 @@ export const readableOn = (color, background) => {
   const key = `${color}|${background}`;
   if (contrastCache.has(key)) return contrastCache.get(key);
   let result = color;
+  if (background.toLowerCase() === ACTION) {
+    contrastCache.set(key, ON_ACTION); // บนปุ่มเหลืองใช้ตัวเขียวเข้มเสมอ รวมถึงธีมมืด
+    return ON_ACTION;
+  }
   const bgRgb = parseColor(background);
   const fg = luminance(color);
   const bg = luminance(background);
   if (bgRgb && bgRgb.a >= 0.95 && fg !== null && bg !== null) {
     const ratio = (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
-    if (ratio < 2.2) {
-      if (bg > 0.4) {
+    if (bg > 0.4) {
+      if (ratio < 2.2) {
         const fam = familyOf(...rgbToHsl(bgRgb));
-        result = fam ? fam.deep : '#1d2a22';
-      } else {
-        result = '#ffffff';
+        result = fam ? fam.deep : MUTED;
+      } else if (ratio < 4.5 && rgbToHsl(parseColor(color))[1] < 0.2) {
+        result = MUTED; // เทาจางเกินไปบนพื้นสว่าง
       }
+    } else if (ratio < 3) {
+      result = '#ffffff';
     }
   }
   contrastCache.set(key, result);
@@ -344,6 +373,8 @@ const ROLE_DARK = {
 export const themeColor = (color, kind, dark, role = 'farmer') => {
   const branded = brandColor(color, kind, role);
   if (!dark) return branded;
+  const family = kind === 'bg' && Object.values(BRAND).find((item) => item.accent === branded);
+  if (family) return family.accentDark;
   const mapped = mapColor(branded, kind);
   return ROLE_DARK[role]?.[mapped] || mapped;
 };

@@ -35,7 +35,6 @@ const isImageRequest = (text) =>
 // tabs: ส่งมาเองได้ถ้าบทบาทนั้นใช้เมนูต่างออกไป (กรรมการวิสาหกิจ)
 export function SharedBottomNav({ activeTab, onSelectTab, unreadCount = 0, role = 'farmer', tabs: customTabs }) {
   const st = role === 'officer' ? officerSt : farmerSt;
-  const dark = useThemeMode() === 'dark';
   const tabs = customTabs || [
     { key: 'home', icon: '🏠', label: 'หน้าหลัก' },
     { key: 'network', icon: '🤝', label: 'เครือข่าย' },
@@ -45,7 +44,7 @@ export function SharedBottomNav({ activeTab, onSelectTab, unreadCount = 0, role 
   ];
 
   return (
-    <View style={[st.bottomNav, dark && st.bottomNavDark]}>
+    <View style={st.bottomNav} accessibilityRole="tablist">
       {tabs.map((tab) => {
         const isActive = activeTab === tab.key;
         return (
@@ -53,10 +52,13 @@ export function SharedBottomNav({ activeTab, onSelectTab, unreadCount = 0, role 
             key={tab.key}
             style={st.bottomNavItem}
             onPress={() => onSelectTab(tab.key)}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: isActive }}
+            accessibilityLabel={tab.badge > 0 ? `${tab.label} ${tab.badge} รายการใหม่` : tab.label}
           >
-            <View style={[st.bottomNavPill, isActive && st.bottomNavPillActive, isActive && dark && st.bottomNavPillActiveDark]}>
-              <View style={[st.bottomNavIconWrap, isActive && st.bottomNavIconWrapActive]}>
-                <Text style={[st.bottomNavIcon, isActive && st.bottomNavActive]}>
+            <View style={[st.bottomNavPill, isActive && st.bottomNavPillActive]}>
+              <View style={st.bottomNavIconWrap}>
+                <Text style={[st.bottomNavIcon, isActive && st.bottomNavTextActive]}>
                   {tab.icon}
                 </Text>
                 {tab.badge > 0 && !isActive && (
@@ -65,7 +67,7 @@ export function SharedBottomNav({ activeTab, onSelectTab, unreadCount = 0, role 
                   </View>
                 )}
               </View>
-              <Text style={[st.bottomNavText, isActive && st.bottomNavTextActive, isActive && dark && st.bottomNavTextActiveDark]} numberOfLines={1}>
+              <Text style={[st.bottomNavText, isActive && st.bottomNavTextActive]} numberOfLines={1}>
                 {tab.label}
               </Text>
             </View>
@@ -476,7 +478,7 @@ export function SharedTabContent({
     }
   };
 
-  const fs = (size) => (largeText && Platform.OS !== 'web' ? size + 3 : size);
+  const fs = (size) => size; // ขยายตัวอักษรที่ components/ui/Typography.js แล้ว
 
   // --- แท็บ 1: แชท / ปรึกษา ---
   if (activeTab === 'chat') {
@@ -865,45 +867,40 @@ export function SharedTabContent({
 }
 
 const farmerSt = StyleSheet.create({
-  // แถบล่างสีธีม มุมบนโค้ง แท็บที่เลือกอยู่เป็นแคปซูลสีเข้ม
+  // แถบล่างสีขาว แท็บที่เลือกอยู่เป็นพื้นอ่อนสีธีม
   bottomNav: {
-    boxShadow: '0 -4px 16px rgba(14, 59, 44, 0.12)',
     flexDirection: 'row',
-    backgroundColor: '#54ffb1',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    backgroundColor: '#ffffff',
+    borderTopWidth: 1,
+    borderTopColor: '#e3ddc4',
     paddingTop: 8,
-    paddingBottom: 10,
-    paddingHorizontal: 6,
+    paddingBottom: 8,
+    paddingHorizontal: 4,
   },
-  bottomNavPill: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6, paddingVertical: 4, minWidth: 60, borderRadius: 999 },
-  bottomNavPillActive: { backgroundColor: '#0e3b2c' },
-  // ธีมมืด: แถบสีเข้ม แท็บที่เลือกเป็นแคปซูลสีธีม
-  bottomNavDark: { backgroundColor: '#0e3b2c', boxShadow: '0 -4px 16px rgba(0, 0, 0, 0.35)', borderTopWidth: 1, borderTopColor: '#1d6b4e' },
-  bottomNavPillActiveDark: { backgroundColor: '#54ffb1' },
-  bottomNavTextActiveDark: { color: '#0e3b2c' },
-  bottomNavItem: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  bottomNavIconWrap: { width: 44, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  bottomNavIconWrapActive: {},
-  bottomNavIcon: { fontSize: 21, opacity: 0.75 },
-  bottomNavActive: { opacity: 1 },
-  bottomNavText: { fontSize: 11, color: '#0e3b2c', marginTop: 2, fontWeight: '600' },
-  bottomNavTextActive: { color: '#54ffb1', fontWeight: 'bold' },
+  bottomNavItem: { flex: 1 },
+  bottomNavPill: {
+    alignItems: 'center', justifyContent: 'center', minHeight: 60, borderRadius: 16,
+  },
+  bottomNavPillActive: { backgroundColor: '#e3f1e8' },
+  bottomNavIconWrap: { width: 44, height: 30, alignItems: 'center', justifyContent: 'center' },
+  bottomNavIcon: { fontSize: 21, color: '#4d5c54' },
+  bottomNavText: { fontSize: 12, color: '#4d5c54', marginTop: 2, fontWeight: '500' },
+  bottomNavTextActive: { color: '#1d6b4e' },
   badgeDot: {
     position: 'absolute',
     top: -3,
     right: 2,
     backgroundColor: '#ef4444',
-    borderRadius: 8,
-    minWidth: 16,
-    height: 16,
+    borderRadius: 10,
+    minWidth: 20,
+    height: 20,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 3,
   },
   badgeText: { color: '#fff', fontSize: 9, fontWeight: 'bold' },
 
-  scrollPad: { padding: 14, gap: 12, paddingBottom: 24 },
+  scrollPad: { padding: 16, gap: 12, paddingBottom: 88 },
   card: { boxShadow: '0 8px 20px rgba(34, 94, 52, 0.10)', borderColor: '#dcebdf', borderWidth: 1, borderBottomWidth: 3, borderBottomColor: '#c6dfcc', backgroundColor: '#ffffff', borderRadius: 22, padding: 16,},
   sectionTitle: { fontSize: 14, fontWeight: 'bold', color: '#1d2a22', marginBottom: 10 },
 
@@ -975,10 +972,6 @@ const farmerSt = StyleSheet.create({
 
 // โทนฟ้าของเจ้าหน้าที่: ใช้โครงเดียวกับเกษตรกร เปลี่ยนเฉพาะสี
 const OFFICER_COLORS = {
-  bottomNavPillActive: { backgroundColor: '#0f3147' },
-  bottomNavText: { color: '#0f3147' },
-  bottomNavTextActive: { color: '#94e4ff', fontWeight: 'bold' },
-  bottomNav: { backgroundColor: '#94e4ff', boxShadow: '0 -4px 16px rgba(15, 49, 71, 0.12)' },
   card: { borderColor: '#d9e8f8', borderBottomColor: '#c2d9f2' },
   alertCard: { borderColor: '#d9e8f8', borderBottomColor: '#c2d9f2' },
   sectionTitle: { color: '#0c4a6e' },

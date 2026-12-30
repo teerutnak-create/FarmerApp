@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Alert, Image, Modal, Platform, StyleSheet } from 'react-native';
 import { ScrollView, View } from '../components/ui/Primitives';
 import { TouchableOpacity } from '../components/ui/Touch';
+import { RiceStage } from '../components/ui/FarmArt';
 import { Text, TextInput } from '../components/ui/Typography';
 import { notify } from '../utils/notify';
 import { describeActivities, describeInput, inputSourceLabel, logInputs, logReceiptNos } from '../lib/logDetails';
@@ -260,7 +261,7 @@ export default function FarmerHistoryScreen({ logs = [], onEdit, onUpdate, onDel
       <ScrollView contentContainerStyle={s.list} showsVerticalScrollIndicator={false}>
         {items.length === 0 ? (
           <View style={s.emptyCard}>
-            <Text style={s.emptyIcon}>📭</Text>
+            <RiceStage stage={2} size={96} faded />
             <Text style={s.emptyTitle}>ยังไม่มีรายการบันทึกในหมวดนี้</Text>
             <Text style={s.emptySub}>เมื่อบันทึกข้อมูลจากหน้าหลัก รายการจะแสดงที่นี่</Text>
           </View>
