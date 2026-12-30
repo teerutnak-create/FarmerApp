@@ -26,7 +26,7 @@ const SEED_TREATMENT_OPTIONS = ['ไม่คลุก', 'คลุกยา'];
 const GMO_OPTIONS = ['ไม่ใช่ GMO', 'ไม่แน่ใจ'];
 const MACHINERY_OPTIONS = ['ไม่ใช้', 'รถไถ', 'รถดำนา/หยอด', 'เครื่องพ่น', 'โดรน', 'รถเกี่ยว'];
 
-export default function DailyLogScreen({ onSave, onClose, isOfficer = false, targetFarmer = null, initialData = null, user = null }) {
+export default function DailyLogScreen({ onSave, onClose, isOfficer = false, targetFarmer = null, initialData = null, user = null, supplyMember = true }) {
   const themeMode = useThemeMode();
   const brandRole = useBrandRole();
   // 🟢 ธีมสีสลับตาม Role
@@ -864,7 +864,8 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
 
           <Text style={[styles.label, styles.labelRow]}>แหล่งที่มา/ผู้ขาย:</Text>
           <View style={styles.chipGroup}>
-            {INPUT_SOURCES.map((o) => (
+            {/* คนที่ยังไม่เป็นสมาชิกไม่เห็นตัวเลือกของกลุ่ม (ยกเว้นบันทึกเก่าที่เลือกไว้แล้ว) */}
+            {INPUT_SOURCES.filter((o) => supplyMember || o !== 'กลุ่ม/สหกรณ์' || inputSource === o).map((o) => (
               <TouchableOpacity
                 key={o}
                 style={[styles.bigChip, inputSource === o && { backgroundColor: themeActiveBg, borderColor: themeActiveBorder }]}

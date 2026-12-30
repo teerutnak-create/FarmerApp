@@ -472,6 +472,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
       <DailyLogScreen
         initialData={editingLog}
         user={user}
+        supplyMember={supplyMember}
         onSave={handleSaveSubForm}
         onClose={closeSubForm}
       />,
@@ -1201,6 +1202,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
       {SHOW_TEST_TOOLS && isHomeScreen && user?.role !== 'officer' && (
         <TestCheatButton
           user={user}
+          supplyMember={supplyMember}
           onDone={async () => {
             setNetState(await loadNetworkState());
             if (onRefresh) onRefresh();
