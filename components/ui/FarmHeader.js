@@ -1,11 +1,13 @@
-// หัวจอ "ผืนนาแปลงใจ" ที่ใช้ทุกหน้า: ฉากทุ่งนา ขอบล่างเป็นคลื่น สีเปลี่ยนตามบทบาทและธีมมืดเอง
-// - HomeHero: หัวหน้าหลัก ใส่คำทักทาย/ช่องค้นหาเป็นลูก
-// - FarmHeader: หัวแท็บและหน้าย่อย (ใส่ onBack = มีปุ่มกลับ และหัวเตี้ยลง)
+// หัวจอที่ใช้ทุกหน้า
+// - HomeHero: หัวหน้าหลัก ฉากทุ่งนาเต็มความกว้าง ใส่ชื่อ/ช่องค้นหาเป็นลูก
+// - FarmHeader: หัวแท็บและหน้าย่อย แถบเรียบ (ใส่ onBack = มีปุ่มกลับทางซ้าย)
 import { StyleSheet, View as RNView, useWindowDimensions } from 'react-native';
+import ChevronLeft from 'lucide-react-native/icons/chevron-left';
 import { View } from './Primitives';
 import { TouchableOpacity } from './Touch';
 import { Text } from './Typography';
 import { BasketArt, FarmScene, HutArt, RiceStage, WaveEdge, useSkyColor } from './FarmArt';
+import { useThemedColor } from './theme';
 
 const ART = {
   rice: <RiceStage stage={4} size={104} />,
@@ -35,24 +37,21 @@ export function HomeHero({ children, art = 'hut' }) {
   );
 }
 
-export default function FarmHeader({ title, subtitle, onBack, backLabel = 'กลับ', right, art }) {
+export default function FarmHeader({ title, subtitle, onBack, backLabel = 'กลับ', right }) {
+  const backColor = useThemedColor('#1d6b4e');
   return (
-    <View style={[s.header, onBack && s.headerSub, onBack && subtitle && s.headerSubTall]}>
-      <View style={s.fill}><FarmScene viewBox={onBack ? '20 170 430 200' : '420 165 430 200'} /></View>
-      {art && !right ? <View style={s.art}>{ART[art]}</View> : null}
-      <View style={s.edge}><WaveEdge height={onBack ? 20 : 26} /></View>
-      <View style={s.row}>
-        {onBack ? (
-          <TouchableOpacity style={s.back} onPress={onBack} accessibilityRole="button" accessibilityLabel={backLabel}>
-            <Text style={s.backText}>‹ {backLabel}</Text>
-          </TouchableOpacity>
-        ) : null}
-        <View style={[s.texts, art && !right && s.textsWithArt]}>
-          <Text style={onBack ? s.titleSub : s.title} numberOfLines={2} accessibilityRole="header">{title}</Text>
-          {subtitle ? <Text style={s.subtitle} numberOfLines={1}>{subtitle}</Text> : null}
-        </View>
-        {right}
+    <View style={s.header}>
+      {onBack ? (
+        <TouchableOpacity style={s.back} onPress={onBack} accessibilityRole="button" accessibilityLabel={backLabel}>
+          <ChevronLeft size={22} color={backColor} strokeWidth={2} />
+          <Text style={s.backText}>{backLabel}</Text>
+        </TouchableOpacity>
+      ) : null}
+      <View style={s.texts}>
+        <Text style={s.title} numberOfLines={2} accessibilityRole="header">{title}</Text>
+        {subtitle ? <Text style={s.subtitle} numberOfLines={1}>{subtitle}</Text> : null}
       </View>
+      {right}
     </View>
   );
 }
@@ -61,21 +60,18 @@ const DEEP = '#0e3b2c';
 const s = StyleSheet.create({
   fill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, pointerEvents: 'none' },
   edge: { position: 'absolute', left: 0, right: 0, bottom: -1, pointerEvents: 'none' },
-  art: { position: 'absolute', right: 14, bottom: 12, pointerEvents: 'none' },
 
   hero: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 116, overflow: 'hidden' },
   heroScene: { position: 'absolute', left: 0, right: 0, bottom: 0, pointerEvents: 'none' },
   heroArt: { position: 'absolute', right: 18, bottom: 14, pointerEvents: 'none' },
 
-  header: { minHeight: 132, paddingHorizontal: 18, paddingTop: 18, paddingBottom: 44, overflow: 'hidden' },
-  headerSub: { minHeight: 0, paddingTop: 12, paddingBottom: 30, paddingHorizontal: 14 },
-  headerSubTall: { paddingBottom: 38 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  header: {
+    flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingHorizontal: 16, paddingVertical: 8,
+    backgroundColor: '#ffffff', borderBottomWidth: 1, borderBottomColor: '#e3ebe4',
+  },
   texts: { flex: 1, minWidth: 0 },
-  textsWithArt: { paddingRight: 104 },
-  title: { fontSize: 26, lineHeight: 35, fontWeight: '700', color: DEEP },
-  titleSub: { fontSize: 19, lineHeight: 27, fontWeight: '700', color: DEEP },
-  subtitle: { fontSize: 15, fontWeight: '600', color: DEEP },
-  back: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 999, backgroundColor: '#ffffff' },
-  backText: { fontSize: 16, fontWeight: '700', color: DEEP },
+  title: { fontSize: 20, lineHeight: 28, fontWeight: '700', color: DEEP },
+  subtitle: { fontSize: 14, color: '#4d5c54' },
+  back: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 48, paddingRight: 4, marginLeft: -6 },
+  backText: { fontSize: 16, fontWeight: '600', color: '#1d6b4e' },
 });

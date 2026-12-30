@@ -86,7 +86,7 @@ export default function TestCheatButton({ user, supplyMember = false, onDone }) 
 
   return (
     <>
-      <View pointerEvents="box-none" style={st.position}>
+      <View style={st.position}>
         <TouchableOpacity style={st.fab} onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel="เมนูทดสอบ">
           <Text style={st.fabText}>🧪 ทดสอบ</Text>
         </TouchableOpacity>
@@ -138,7 +138,7 @@ export default function TestCheatButton({ user, supplyMember = false, onDone }) 
 }
 
 const st = StyleSheet.create({
-  position: { position: 'absolute', left: 16, bottom: 96, zIndex: 999, elevation: 9 },
+  position: { alignItems: 'flex-start' }, // อยู่ท้ายหน้าหลัก ไม่ลอยทับเนื้อหา
   fab: {
     backgroundColor: '#fef3c7', borderColor: '#f59e0b', borderWidth: 1.5, borderRadius: 999,
     paddingHorizontal: 12, paddingVertical: 8,

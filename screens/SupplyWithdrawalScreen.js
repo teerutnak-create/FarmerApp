@@ -529,7 +529,7 @@ export default function SupplyWithdrawalScreen({ user, role = 'farmer', farmers 
 
 const st = StyleSheet.create({
   container: { flex: 1 },
-  addBtn: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 999, backgroundColor: '#ffffff' },
+  addBtn: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 999, backgroundColor: '#e3f1e8' },
   addText: { color: '#0e3b2c', fontWeight: '700', fontSize: 15 },
   tabsScroll: { flexGrow: 0, flexShrink: 0 },
   tabs: { paddingHorizontal: 12, paddingVertical: 8, gap: 6 },

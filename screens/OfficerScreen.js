@@ -1409,12 +1409,12 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
         {currentPage === 'home' ? (
           bottomTab === 'network' ? (
             <View style={{ flex: 1 }}>
-              <TabHeader title="เครือข่ายสมาชิก" subtitle={user?.name || 'เจ้าหน้าที่'} />
+              <TabHeader title="เครือข่ายสมาชิก" />
               <FarmerNetworkScreen user={user} />
             </View>
           ) : bottomTab !== 'home' ? (
             <View style={{ flex: 1 }}>
-              <TabHeader title={OFFICER_TAB_TITLES[bottomTab] || 'แปลงใจ'} subtitle={user?.name || 'เจ้าหน้าที่'} />
+              <TabHeader title={OFFICER_TAB_TITLES[bottomTab] || 'แปลงใจ'} />
               {dualRole && bottomTab === 'settings' && (
                 <RoleSwitch view="officer" onChange={onSwitchRole} badge={pendingSupply} style={{ marginHorizontal: 14 }} />
               )}
@@ -3147,6 +3147,6 @@ const qx = StyleSheet.create({
 const q = StyleSheet.create({
   avatar: { width: 46, height: 46, borderRadius: 23, backgroundColor: '#0f3147', alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: '#ffffff' },
   avatarText: { color: '#ffffff', fontSize: 19, fontWeight: '800' },
-  searchPill: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 18, marginBottom: 6, backgroundColor: '#ffffff', borderRadius: 18, paddingHorizontal: 14, height: 48, boxShadow: '0 2px 10px rgba(21,101,192,0.08)' },
+  searchPill: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 16, marginTop: 12, marginBottom: 4, backgroundColor: '#ffffff', borderRadius: 18, paddingHorizontal: 14, height: 48, borderWidth: 1, borderColor: '#cde2ee' },
   searchInput: { flex: 1, fontSize: 15, color: '#0f172a', paddingVertical: 0 },
 });

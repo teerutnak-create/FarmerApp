@@ -58,7 +58,7 @@ export function SharedBottomNav({ activeTab, onSelectTab, unreadCount = 0, role 
           >
             <View style={[st.bottomNavPill, isActive && st.bottomNavPillActive]}>
               <View style={st.bottomNavIconWrap}>
-                <Text style={st.bottomNavIcon}>
+                <Text style={[st.bottomNavIcon, isActive && st.bottomNavTextActive]}>
                   {tab.icon}
                 </Text>
                 {tab.badge > 0 && !isActive && (
@@ -478,7 +478,7 @@ export function SharedTabContent({
     }
   };
 
-  const fs = (size) => (largeText && Platform.OS !== 'web' ? size + 3 : size);
+  const fs = (size) => size; // ขยายตัวอักษรที่ components/ui/Typography.js แล้ว
 
   // --- แท็บ 1: แชท / ปรึกษา ---
   if (activeTab === 'chat') {
@@ -867,27 +867,25 @@ export function SharedTabContent({
 }
 
 const farmerSt = StyleSheet.create({
-  // แถบล่างสีขาว มุมบนโค้ง แท็บที่เลือกอยู่เป็นใบไม้สีธีม
+  // แถบล่างสีขาว แท็บที่เลือกอยู่เป็นพื้นอ่อนสีธีม
   bottomNav: {
-    boxShadow: '0 -4px 16px rgba(14, 59, 44, 0.10)',
     flexDirection: 'row',
     backgroundColor: '#ffffff',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    borderTopWidth: 1,
+    borderTopColor: '#e3ebe4',
     paddingTop: 8,
-    paddingBottom: 10,
+    paddingBottom: 8,
     paddingHorizontal: 4,
   },
   bottomNavItem: { flex: 1 },
   bottomNavPill: {
-    alignItems: 'center', justifyContent: 'center', minHeight: 62,
-    borderTopLeftRadius: 24, borderTopRightRadius: 24, borderBottomRightRadius: 24, borderBottomLeftRadius: 8,
+    alignItems: 'center', justifyContent: 'center', minHeight: 60, borderRadius: 12,
   },
-  bottomNavPillActive: { backgroundColor: '#54ffb1' },
+  bottomNavPillActive: { backgroundColor: '#e3f1e8' },
   bottomNavIconWrap: { width: 44, height: 30, alignItems: 'center', justifyContent: 'center' },
-  bottomNavIcon: { fontSize: 21 },
-  bottomNavText: { fontSize: 11, color: '#0e3b2c', marginTop: 2, fontWeight: '700' },
-  bottomNavTextActive: { color: '#0e3b2c' },
+  bottomNavIcon: { fontSize: 21, color: '#4d5c54' },
+  bottomNavText: { fontSize: 12, color: '#4d5c54', marginTop: 2, fontWeight: '500' },
+  bottomNavTextActive: { color: '#1d6b4e' },
   badgeDot: {
     position: 'absolute',
     top: -3,
@@ -902,7 +900,7 @@ const farmerSt = StyleSheet.create({
   },
   badgeText: { color: '#fff', fontSize: 9, fontWeight: 'bold' },
 
-  scrollPad: { padding: 14, gap: 12, paddingBottom: 24 },
+  scrollPad: { padding: 16, gap: 12, paddingBottom: 88 },
   card: { boxShadow: '0 8px 20px rgba(34, 94, 52, 0.10)', borderColor: '#dcebdf', borderWidth: 1, borderBottomWidth: 3, borderBottomColor: '#c6dfcc', backgroundColor: '#ffffff', borderRadius: 22, padding: 16,},
   sectionTitle: { fontSize: 14, fontWeight: 'bold', color: '#1d2a22', marginBottom: 10 },
 

@@ -115,6 +115,9 @@ const calculateAge = (dobString, defaultAge) => {
   return age > 0 ? age : 0;
 };
 
+// เรื่องที่ไม่ใช่แค่ลืมบันทึก ต้องลงมือแก้
+const URGENT_ISSUES = new Set(['active-chem', 'high-risk-events']);
+
 // ชื่อหัวจอของแต่ละแท็บ
 const MORE_FOCUS_TITLES = {
   moisture: 'วัดความชื้นดิน',
@@ -335,7 +338,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
   useEffect(() => {
     if (!tour || tour.opened) return undefined;
     const { key, tab } = TOUR_STEPS[tour.i];
-    const target = tab !== undefined || key === 'chat' ? 'nav' : key;
+    const target = tab !== undefined ? 'nav' : key;
     const timers = [];
     const later = (fn, ms) => timers.push(setTimeout(fn, ms));
     const measure = (scrolled) => {
@@ -347,8 +350,6 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
           const item = (width - 12) / 5;
           return setTourRect({ x: x + 6 + tab * item, y: y + 8, width: item, height: height - 18 });
         }
-        // ปุ่มหุ่นยนต์ลอยอยู่มุมขวาล่าง: ห่างขอบขวา 16 ขอบล่าง 88 ขนาด 48
-        if (key === 'chat') return setTourRect({ x: x + width - 64, y: y + height - 136, width: 48, height: 48 });
         const limit = Dimensions.get('window').height;
         if (!scrolled && y + height > limit - 220) {
           tourScrollRef.current?.scrollTo({ y: y - limit * 0.3, animated: false });
@@ -713,15 +714,16 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
     : myApplication
       ? `ผู้สมัคร ${myApplication.memberCode}`
       : 'สถานะในกลุ่ม';
+  const todoTitle = gapRisk.issues.some((issue) => URGENT_ISSUES.has(issue.key)) ? 'สิ่งที่ต้องดูแล' : 'สิ่งที่ยังต้องบันทึก';
   const tileOf = (key, extra = {}) => ({ ...quickMenuItems.find((item) => item.key === key), ...extra });
   const homeTiles = [
-    // เครือข่าย และ ราคา/ข่าว อยู่ในแถบเมนูด้านล่างแล้ว จึงไม่ซ้ำที่นี่ · สีเลื่อนทแยงให้แต่ละคอลัมน์ไม่ซ้ำกัน
-    tileOf('gapRisk', { color: gapRisk.shouldAlert ? '#fee2e2' : '#bff3d9' }),
-    tileOf('plot', { color: '#f2d58f' }),
-    tileOf('yield', { color: '#efb8a0' }),
-    tileOf('annual', { color: '#efb8a0' }),
-    tileOf('community', { color: '#bff3d9', label: 'แดชบอร์ดกลุ่ม' }),
-    { key: 'history', icon: '📋', label: 'ประวัติ', color: '#f2d58f', onPress: () => setPage('history') },
+    // เครือข่าย และ ราคา/ข่าว อยู่ในแถบเมนูด้านล่างแล้ว จึงไม่ซ้ำที่นี่
+    tileOf('gapRisk'),
+    tileOf('plot'),
+    tileOf('yield'),
+    tileOf('annual'),
+    tileOf('community', { label: 'แดชบอร์ดกลุ่ม' }),
+    { key: 'history', icon: '📋', label: 'ประวัติ', onPress: () => setPage('history') },
   ];
 
   return (
@@ -734,7 +736,6 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
           <View style={hm.topRow}>
             <TouchableOpacity style={{ flex: 1, minWidth: 0 }} onPress={goHomeDaily} accessibilityLabel="กลับหน้าหลัก">
               <Text style={hm.meta} numberOfLines={2}>{homeMetaLine}</Text>
-              <Text style={hm.hello}>สวัสดีครับ</Text>
               <Text style={hm.name} numberOfLines={1}>คุณ{user?.name || 'เกษตรกร'}</Text>
             </TouchableOpacity>
             <TouchableOpacity
@@ -751,6 +752,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
               <Text style={h.avatarText}>{(user?.name || '').replace(/^(คุณ|นางสาว|นาย|นาง|ลุง|ป้า|ยาย|ตา)/, '').charAt(0) || 'ก'}</Text>
             </TouchableOpacity>
           </View>
+          <View style={hm.searchRow}>
           <View style={hm.search}>
             <Text style={h.searchIcon}>🔍</Text>
             <TextInput
@@ -761,26 +763,21 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
               onChangeText={setSearchQuery}
             />
           </View>
+          <TouchableOpacity ref={(node) => { tourRefs.current.chat = node; }} style={hm.aiBtn} onPress={openAssistantChat} accessibilityRole="button" accessibilityLabel="เปิดห้องปรึกษา AI">
+            <Text style={hm.aiIcon}>🤖</Text>
+          </TouchableOpacity>
+          </View>
         </HomeHero>
       ) : (
       <>
       <TabHeader
         title={showMore && bottomTab === 'home' && moreFocus ? MORE_FOCUS_TITLES[moreFocus] : FARMER_TAB_TITLES[showMore && bottomTab === 'home' ? 'more' : bottomTab] || 'แปลงใจ'}
-        subtitle={`คุณ${user?.name || 'เกษตรกร'}`}
+        onBack={showMore && bottomTab === 'home' ? goHomeDaily : undefined}
+        backLabel="หน้าหลัก"
         right={(
-          <>
-            <TouchableOpacity
-              style={hm.roundBtn}
-              onPress={() => { setPage('home'); setShowMore(false); setBottomTab('notifications'); }}
-              accessibilityLabel="แจ้งเตือน"
-            >
-              <Text style={h.iconText}>🔔</Text>
-              {unreadReminderCount > 0 && <View style={h.bellDot} />}
-            </TouchableOpacity>
-            <TouchableOpacity style={h.avatar} onPress={() => setShowProfileModal(true)} accessibilityLabel="โปรไฟล์ของฉัน">
-              <Text style={h.avatarText}>{(user?.name || '').replace(/^(คุณ|นางสาว|นาย|นาง|ลุง|ป้า|ยาย|ตา)/, '').charAt(0) || 'ก'}</Text>
-            </TouchableOpacity>
-          </>
+          <TouchableOpacity style={h.avatar} onPress={() => setShowProfileModal(true)} accessibilityLabel="โปรไฟล์ของฉัน">
+            <Text style={h.avatarText}>{(user?.name || '').replace(/^(คุณ|นางสาว|นาย|นาง|ลุง|ป้า|ยาย|ตา)/, '').charAt(0) || 'ก'}</Text>
+          </TouchableOpacity>
         )}
       />
       </>
@@ -817,17 +814,17 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
               <Text style={hm.cardHint} numberOfLines={1}>{liveRicePrice ? 'บาท/100 กก. • ขายส่ง' : 'กรมการค้าภายใน'}</Text>
             </TouchableOpacity>
             <TouchableOpacity
-              style={hm.moistCard}
+              style={hm.priceCard}
               onPress={() => openMore('moisture')}
               accessibilityLabel="วัดความชื้นดิน"
             >
-              <Text style={[hm.cardLabel, hm.onDeep]} numberOfLines={1}>ความชื้นดิน</Text>
-              <Text style={[hm.cardValue, hm.onDeep]} numberOfLines={1}>
+              <Text style={hm.cardLabel} numberOfLines={1}>ความชื้นดิน</Text>
+              <Text style={hm.cardValue} numberOfLines={1}>
                 {isLiveMoisture
                   ? sensorConnected && moisture ? `${moisture}%` : 'รอเซนเซอร์'
                   : moisture ? `${moisture}%` : 'กรอกเอง'}
               </Text>
-              <Text style={[hm.cardHint, hm.onDeep]} numberOfLines={1}>
+              <Text style={hm.cardHint} numberOfLines={1}>
                 {isLiveMoisture ? (sensorConnected ? 'อ่านสดจากเซนเซอร์' : 'ยังไม่เชื่อมต่อ') : 'กรอกเอง'}
               </Text>
             </TouchableOpacity>
@@ -876,82 +873,65 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
             <View style={hm.ctaArrow}><Text style={hm.ctaArrowText}>→</Text></View>
           </TouchableOpacity>
 
+          {/* 🟢 สิ่งที่ยังขาด (คะแนนความเสี่ยง GAP ดูได้ในหน้าของมันเอง) */}
+          {gapRisk.issues.length > 0 && (
+            <TouchableOpacity style={hm.todoCard} onPress={() => setPage('gapRisk')} accessibilityLabel={`${todoTitle} ${gapRisk.issues.length} เรื่อง`}>
+              <View style={hm.todoHead}>
+                <Text style={hm.todoTitle}>{todoTitle}</Text>
+                <Text style={hm.todoCount}>{gapRisk.issues.length} เรื่อง ›</Text>
+              </View>
+              {gapRisk.issues.slice(0, 3).map((issue) => (
+                <View key={issue.key} style={hm.todoRow}>
+                  <View style={[hm.todoDot, URGENT_ISSUES.has(issue.key) && hm.todoDotUrgent]} />
+                  <Text style={hm.todoText} numberOfLines={2}>{issue.title.replace(/^ยังไม่มี(บันทึก|ข้อมูลการ|ข้อมูล)?/, '')}</Text>
+                </View>
+              ))}
+            </TouchableOpacity>
+          )}
+
           {/* 🟢 เมนูไอคอน 3 × 2 */}
           <WeaveBand />
           <View style={hm.grid}>
             {homeTiles.map((tile) => (
               <TouchableOpacity key={tile.key} ref={(node) => { tourRefs.current[tile.key] = node; }} style={hm.tile} onPress={tile.onPress} accessibilityLabel={tile.label}>
-                <View style={[hm.tileIcon, { backgroundColor: tile.color }]}>
-                  <Text style={{ fontSize: 24 }}>{tile.icon}</Text>
-                </View>
+                <Text style={hm.tileIcon}>{tile.icon}</Text>
                 <Text style={hm.tileLabel} numberOfLines={2}>{tile.label}</Text>
               </TouchableOpacity>
             ))}
           </View>
 
-          {gapRisk.shouldAlert && (
-            <TouchableOpacity
-              style={[hm.videoBtn, { backgroundColor: '#fef2f2', borderColor: '#fca5a5', borderWidth: 1.5, marginBottom: 0 }]}
-              onPress={() => setPage('gapRisk')}
-              accessibilityLabel="แจ้งเตือนความเสี่ยง GAP สูง"
-            >
-              <View style={[hm.videoIcon, { backgroundColor: '#fee2e2' }]}><Text style={{ fontSize: 22 }}>🚨</Text></View>
-              <View style={{ flex: 1 }}>
-                <Text style={[hm.videoTitle, { color: '#991b1b' }]}>แจ้งเตือน: เสี่ยงไม่ผ่าน GAP ({gapRisk.score}/100)</Text>
-                <Text style={[hm.videoSub, { color: '#b91c1c' }]}>แตะเพื่อดูสาเหตุและแนวทางแก้ไขทันที</Text>
-              </View>
-              <Text style={[hm.videoArrow, { color: '#b91c1c' }]}>›</Text>
-            </TouchableOpacity>
+          <View style={hm.linkCard}>
+            {[
+              supplyMember && { key: 'withdrawals', icon: '🧺', title: 'เบิกสินค้าจากวิสาหกิจ', sub: 'ดูของในคลัง · ขอเบิก · สลิปและยอดค้าง', onPress: () => setPage('withdrawals') },
+              { key: 'receipts', icon: '🧾', title: 'ใบเสร็จของฉัน', sub: supplyMember ? 'ใบเสร็จการเบิก · รูปใบเสร็จที่ซื้อเอง' : 'รูปใบเสร็จของที่ซื้อจากข้างนอก', onPress: () => setPage('receipts') },
+              { key: 'videos', icon: '🎬', title: 'วิดีโอสอนใช้งาน', sub: 'ดูวิธีบันทึกงานในแปลงทีละขั้น', onPress: () => openMore('videos') },
+            ].filter(Boolean).map((item, index) => (
+              <TouchableOpacity key={item.key} style={[hm.linkRow, index > 0 && hm.linkRowLine]} onPress={item.onPress} accessibilityLabel={item.title}>
+                <Text style={hm.linkIcon}>{item.icon}</Text>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={hm.linkTitle}>{item.title}</Text>
+                  <Text style={hm.linkSub} numberOfLines={1}>{item.sub}</Text>
+                </View>
+                <Text style={hm.linkArrow}>›</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          {SHOW_TEST_TOOLS && user?.role !== 'officer' && (
+            <TestCheatButton
+              user={user}
+              supplyMember={supplyMember}
+              onDone={async () => {
+                setNetState(await loadNetworkStateFor(user));
+                if (onRefresh) onRefresh();
+              }}
+            />
           )}
-          {supplyMember && (
-          <TouchableOpacity
-            style={[hm.videoBtn, { marginBottom: 0 }]}
-            onPress={() => setPage('withdrawals')}
-            accessibilityLabel="เบิกสินค้าจากวิสาหกิจ"
-          >
-            <View style={[hm.videoIcon, { backgroundColor: '#e8f5e9' }]}><Text style={{ fontSize: 22 }}>🧾</Text></View>
-            <View style={{ flex: 1 }}>
-              <Text style={hm.videoTitle}>เบิกสินค้าจากวิสาหกิจ</Text>
-              <Text style={hm.videoSub}>ดูของในคลัง · ขอเบิก · สลิปและยอดค้างของฉัน</Text>
-            </View>
-            <Text style={hm.videoArrow}>›</Text>
-          </TouchableOpacity>
-          )}
-          <TouchableOpacity
-            style={[hm.videoBtn, { marginBottom: 0 }]}
-            onPress={() => setPage('receipts')}
-            accessibilityLabel="ใบเสร็จของฉัน"
-          >
-            <View style={[hm.videoIcon, { backgroundColor: '#fff7e6' }]}><Text style={{ fontSize: 22 }}>🧾</Text></View>
-            <View style={{ flex: 1 }}>
-              <Text style={hm.videoTitle}>ใบเสร็จของฉัน</Text>
-              <Text style={hm.videoSub}>{supplyMember ? 'ใบเสร็จการเบิก · รูปใบเสร็จที่ซื้อจากข้างนอก' : 'รูปใบเสร็จของที่ซื้อจากข้างนอก'}</Text>
-            </View>
-            <Text style={hm.videoArrow}>›</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={hm.videoBtn}
-            onPress={() => openMore('videos')}
-            accessibilityLabel="วิดีโอสอนใช้งาน"
-          >
-            <View style={hm.videoIcon}><Text style={{ fontSize: 22 }}>🎬</Text></View>
-            <View style={{ flex: 1 }}>
-              <Text style={hm.videoTitle}>วิดีโอสอนใช้งาน</Text>
-              <Text style={hm.videoSub}>ดูวิธีบันทึกงานในแปลงทีละขั้น</Text>
-            </View>
-            <Text style={hm.videoArrow}>›</Text>
-          </TouchableOpacity>
           </>
           )}
 
           {showMore && (
           <>
-          <View style={f.moreHeader}>
-            <TouchableOpacity style={f.inlineBackBtn} onPress={goHomeDaily}>
-              <Text style={f.inlineBackBtnText}>❮ หน้าหลัก</Text>
-            </TouchableOpacity>
-            {!moreFocus && <Text style={f.moreTitle}>เมนูเพิ่มเติม</Text>}
-          </View>
           {/* เปิดเป็นหมวดเดียว (ความชื้น/วิดีโอ/แผนรายปี/ภาพรวมกลุ่ม) จะไม่แสดงแท็บสลับหมวด */}
           {!moreFocus && (
           <View style={f.moreTabs}>
@@ -1194,21 +1174,11 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
       />
       </View>
 
-      {bottomTab !== 'chat' && (
-        <FloatingAssistantButton key={tour ? 'tour' : 'normal'} onPress={openAssistantChat} />
+      {/* หน้าหลักมีปุ่มผู้ช่วย AI ข้างช่องค้นหาแล้ว จึงไม่ต้องมีปุ่มลอยทับเมนู */}
+      {bottomTab !== 'chat' && !isHomeScreen && (
+        <FloatingAssistantButton onPress={openAssistantChat} />
       )}
       {tourOverlay}
-
-      {SHOW_TEST_TOOLS && isHomeScreen && user?.role !== 'officer' && (
-        <TestCheatButton
-          user={user}
-          supplyMember={supplyMember}
-          onDone={async () => {
-            setNetState(await loadNetworkStateFor(user));
-            if (onRefresh) onRefresh();
-          }}
-        />
-      )}
 
       {/* Modal Profile */}
       <Modal visible={showProfileModal} animationType="fade" transparent>
@@ -1317,7 +1287,7 @@ const f = StyleSheet.create({
   },
   headerIconText: { fontSize: 16 },
 
-  scrollContent: { padding: 14, paddingBottom: 28, gap: 12 },
+  scrollContent: { padding: 16, paddingBottom: 88, gap: 12 },
 
   // Hero Banner
   heroBanner: {
@@ -1591,71 +1561,70 @@ const f = StyleSheet.create({
   closeModalText: { color: '#ffffff', fontWeight: 'bold', fontSize: 14 },
 });
 
-// มุมแต่ละด้าน (กำหนดเองเพื่อคงรูปทรงตามดีไซน์)
-const corners = (tl, tr, br, bl) => ({
-  borderTopLeftRadius: tl, borderTopRightRadius: tr, borderBottomRightRadius: br, borderBottomLeftRadius: bl,
-});
-
-// หน้าหลักเกษตรกรตามดีไซน์ (หัวคลื่นมิ้นต์ การ์ดคู่ ปุ่มบันทึกสีเข้ม เมนู 4 × 2)
+// หน้าหลักเกษตรกร: ฉากทุ่งนาเป็นจุดเด่นเดียว ที่เหลือเป็นการ์ดขาวเรียบ และปุ่มบันทึกเป็นปุ่มหลักปุ่มเดียว
+const CARD = { backgroundColor: '#ffffff', borderRadius: 16, borderWidth: 1, borderColor: '#e3ebe4' };
 const hm = StyleSheet.create({
   topRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  meta: { fontSize: 13, color: '#0e3b2c' },
-  hello: { fontSize: 26, fontWeight: '700', color: '#0e3b2c', lineHeight: 34, marginTop: 4 },
-  name: { fontSize: 26, fontWeight: '700', color: '#0e3b2c', lineHeight: 34 },
-  roundBtn: { width: 46, height: 46, borderRadius: 23, backgroundColor: '#f1fff7', alignItems: 'center', justifyContent: 'center' },
-  badge: { position: 'absolute', top: -3, right: -3, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: '#0e3b2c', alignItems: 'center', justifyContent: 'center' },
-  badgeText: { color: '#f1fff7', fontSize: 11, fontWeight: '700' },
-  search: { flexDirection: 'row', alignItems: 'center', marginTop: 14, backgroundColor: '#f1fff7', borderRadius: 999, paddingHorizontal: 16, height: 48 },
+  meta: { fontSize: 14, color: '#0e3b2c' },
+  name: { fontSize: 26, fontWeight: '700', color: '#0e3b2c', lineHeight: 36, marginTop: 4 },
+  roundBtn: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center' },
+  badge: { position: 'absolute', top: -3, right: -3, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: '#b3261e', alignItems: 'center', justifyContent: 'center' },
+  badgeText: { color: '#ffffff', fontSize: 9, fontWeight: '700' },
+  searchRow: { flexDirection: 'row', gap: 8, marginTop: 16 },
+  aiBtn: { minWidth: 52, height: 52, borderRadius: 12, backgroundColor: '#1b6b45', alignItems: 'center', justifyContent: 'center' },
+  aiIcon: { fontSize: 22, color: '#ffffff' },
+  search: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', backgroundColor: '#ffffff', borderRadius: 12, paddingHorizontal: 16, height: 52 },
 
-  pairRow: { flexDirection: 'row', gap: 10 },
-  priceCard: { flex: 1, backgroundColor: '#ffffff', ...corners(30, 30, 30, 10), paddingVertical: 12, paddingHorizontal: 14 },
-  moistCard: { flex: 1, backgroundColor: '#1d6b4e', ...corners(30, 30, 10, 30), paddingVertical: 12, paddingHorizontal: 14 },
-  cardLabel: { fontSize: 12, color: '#0e3b2c' },
-  cardValue: { fontSize: 22, fontWeight: '700', color: '#0e3b2c', marginTop: 2 },
-  cardHint: { fontSize: 12, color: '#456e5e' },
-  onDeep: { color: '#f1fff7' },
+  pairRow: { flexDirection: 'row', gap: 12 },
+  priceCard: { ...CARD, flex: 1, padding: 16 },
+  cardLabel: { fontSize: 14, color: '#4d5c54' },
+  cardValue: { fontSize: 20, lineHeight: 28, fontWeight: '700', color: '#1b2a22', marginTop: 4 },
+  cardHint: { fontSize: 12, color: '#4d5c54' },
 
-  memberCard: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#ffffff', ...corners(24, 24, 24, 24), paddingVertical: 12, paddingHorizontal: 16 },
-  memberStatus: { fontSize: 16, fontWeight: '700', color: '#0e3b2c', marginTop: 2 },
-  chip: { backgroundColor: '#d2f3e2', borderRadius: 999, paddingVertical: 5, paddingHorizontal: 12 },
-  chipText: { fontSize: 12, color: '#0e3b2c', fontWeight: '600' },
+  memberCard: { ...CARD, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 },
+  memberStatus: { fontSize: 17, fontWeight: '600', color: '#1b2a22', marginTop: 4 },
+  chip: { minHeight: 32, justifyContent: 'center' },
+  chipText: { fontSize: 14, color: '#1d6b4e', fontWeight: '600' },
 
-  cta: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#0e3b2c', ...corners(30, 30, 30, 30), paddingVertical: 16, paddingHorizontal: 20 },
-  ctaArt: { width: 62, height: 62, borderRadius: 31, backgroundColor: '#1d6b4e', alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' },
-  ctaTitle: { fontSize: 19, fontWeight: '700', color: '#f1fff7' },
-  ctaSub: { fontSize: 13, color: '#f1fff7', opacity: 0.85, marginTop: 2 },
-  ctaArrow: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#54ffb1', alignItems: 'center', justifyContent: 'center' },
-  ctaArrowText: { fontSize: 20, fontWeight: '700', color: '#0e3b2c' },
-
-  grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 10 },
-  tile: { width: '33.333%', alignItems: 'center', paddingHorizontal: 5 },
-  tileIcon: { alignSelf: 'stretch', height: 64, ...corners(26, 26, 26, 10), alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
-  tileLabel: { fontSize: 12, color: '#0e3b2c', textAlign: 'center' },
-
-  videoBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: '#ffffff',
-    ...corners(24, 24, 24, 24),
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderWidth: 1,
-    borderColor: '#d2f3e2',
-    marginBottom: 72, // เว้นที่ให้ปุ่มผู้ช่วย AI ลอยไม่ทับลูกศร
+  // การ์ดเด่นใบเดียวของหน้า จึงคงทรงใบไม้ไว้
+  cta: {
+    flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#1b6b45', paddingVertical: 16, paddingHorizontal: 16,
+    borderTopLeftRadius: 24, borderTopRightRadius: 24, borderBottomRightRadius: 24, borderBottomLeftRadius: 8,
   },
-  videoIcon: { width: 46, height: 46, ...corners(16, 16, 16, 16), backgroundColor: '#d2f3e2', alignItems: 'center', justifyContent: 'center' },
-  videoTitle: { fontSize: 17, fontWeight: '800', color: '#0e3b2c' },
-  videoSub: { fontSize: 12, color: '#1d6b4e', marginTop: 2 },
-  videoArrow: { fontSize: 26, color: '#0e3b2c', fontWeight: '700' },
+  ctaArt: { width: 64, height: 64, borderRadius: 32, backgroundColor: '#0e3b2c', alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' },
+  ctaTitle: { fontSize: 20, lineHeight: 28, fontWeight: '700', color: '#ffffff' },
+  ctaSub: { fontSize: 14, color: '#ffffff', marginTop: 2 },
+  ctaArrow: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center' },
+  ctaArrowText: { fontSize: 20, fontWeight: '700', color: '#1d6b4e' },
+
+  todoCard: { ...CARD, padding: 16, gap: 8 },
+  todoHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  todoTitle: { flex: 1, fontSize: 17, fontWeight: '600', color: '#1b2a22' },
+  todoCount: { fontSize: 14, fontWeight: '600', color: '#8a5300' },
+  todoRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  todoDot: { width: 8, height: 8, borderRadius: 4, borderWidth: 2, borderColor: '#8a5300' },
+  todoDotUrgent: { backgroundColor: '#b3261e', borderColor: '#b3261e' },
+  todoText: { flex: 1, fontSize: 14, color: '#4d5c54' },
+
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  tile: { ...CARD, flexBasis: '30%', flexGrow: 1, minHeight: 96, alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 4, paddingVertical: 12 },
+  tileIcon: { fontSize: 22, color: '#1d6b4e' },
+  tileLabel: { fontSize: 14, fontWeight: '500', color: '#1b2a22', textAlign: 'center' },
+
+  linkCard: { ...CARD, paddingHorizontal: 16 },
+  linkRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16 },
+  linkRowLine: { borderTopWidth: 1, borderTopColor: '#e3ebe4' },
+  linkIcon: { fontSize: 21, color: '#1d6b4e' },
+  linkTitle: { fontSize: 17, fontWeight: '600', color: '#1b2a22' },
+  linkSub: { fontSize: 14, color: '#4d5c54' },
+  linkArrow: { fontSize: 22, color: '#5b6960' },
 });
 
 // สไตล์หน้าหลักแบบใหม่: พื้นขาวสะอาด การ์ดมุมมน เงาอ่อน สีเขียวเป็นหลัก
 const h = StyleSheet.create({
   // ธีมมืด: หัวจอสีเขียวเข้ม ไม่ให้แถบสีสว่างจ้าตา
   iconText: { fontSize: 20 },
-  bellDot: { position: 'absolute', top: 9, right: 10, width: 9, height: 9, borderRadius: 5, backgroundColor: '#ef4444' },
-  avatar: { width: 46, height: 46, borderRadius: 23, backgroundColor: '#0e3b2c', alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: '#ffffff' },
+  avatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#0e3b2c', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#ffffff' },
   avatarText: { color: '#ffffff', fontSize: 19, fontWeight: '800' },
   searchIcon: { fontSize: 16, marginRight: 8 },
   searchInput: { flex: 1, fontSize: 15, color: '#1d2a22', paddingVertical: 0 },

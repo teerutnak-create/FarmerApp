@@ -1,11 +1,11 @@
 // ปุ่มกดของแอป ใช้แทน TouchableOpacity ได้ทันที (props เหมือนเดิมทุกอย่าง)
-// ตอนกดปุ่มจะยุบลงเล็กน้อยและจางลงนิดหนึ่ง แล้วเด้งกลับเบาๆ เหมือนปุ่มบน iPhone
+// ตอนกดปุ่มจะยุบลงเล็กน้อยและจางลงนิดหนึ่ง แล้วคืนตัวโดยไม่เด้ง
 // เบาเครื่อง: ใช้ค่า Animated ตัวเดียวต่อปุ่ม และใช้ native driver บนมือถือ
 import { forwardRef, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Platform, Pressable, StyleSheet } from 'react-native';
-import { BRAND, lastBackground, themeStyle, useBrandRole, useThemeMode } from './theme';
+import { themeStyle, useBrandRole, useThemeMode } from './theme';
 import { WithBackground } from './Primitives';
-import { buttonShape } from './shape';
+import { buttonShape, quietBox } from './shape';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -16,16 +16,9 @@ const PRESS_DIM = 0.14;
 const scaleFor = (width, height) => {
   const size = Math.max(width, height);
   if (size >= 280) return 0.985;
-  if (size >= 120) return 0.96;
-  return 0.92;
+  if (size >= 120) return 0.98;
+  return 0.96;
 };
-
-// ปุ่มหลักสีสด: มีขอบล่างเข้มให้ดูนูนน่ากด (เงาด้านใน จึงไม่ทำให้ขนาดปุ่มเปลี่ยน)
-const EDGE = Object.fromEntries(Object.values(BRAND).map((family) => [family.accent, { boxShadow: `inset 0 -4px 0 ${family.leaf}` }]));
-const raisedEdge = (flat, size) =>
-  size && size.height >= 40 && size.width / size.height >= 1.3 && !flat.boxShadow && !flat.borderBottomWidth
-    ? EDGE[lastBackground(flat)]
-    : null;
 
 // ปุ่มที่เตี้ยกว่า 44: ขยายพื้นที่กดออกด้านบน/ล่างข้างละไม่เกิน 6 (ไม่ให้ทับปุ่มข้างเคียง)
 const easierHit = (size) => {
@@ -50,7 +43,8 @@ export const TouchableOpacity = forwardRef(function TouchableOpacity(
   // ขนาดจริงของปุ่ม ใช้เลือกทรงแคปซูล/วงกลม/การ์ดตามดีไซน์
   const [size, setSize] = useState(null);
   const shape = buttonShape(themed, size);
-  const style = shape ? [themed, shape] : themed;
+  const quiet = quietBox(themed);
+  const style = shape || quiet ? [themed, shape, quiet] : themed;
   const [press] = useState(() => new Animated.Value(0));
   // ระยะที่ปุ่มจะยุบ (ปรับตามขนาดปุ่มเมื่อวัดขนาดได้) เก็บเป็น Animated เพื่อไม่ต้อง render ใหม่
   const [squash] = useState(() => new Animated.Value(reduceMotion ? 0 : 0.04));
@@ -64,7 +58,6 @@ export const TouchableOpacity = forwardRef(function TouchableOpacity(
   );
 
   const flat = StyleSheet.flatten(style) || {};
-  const edge = raisedEdge(flat, size);
   const baseOpacity = flat.opacity ?? 1;
   const dim = activeOpacity !== undefined ? Math.min(0.5, Math.max(0, 1 - activeOpacity)) : PRESS_DIM;
 
@@ -91,7 +84,7 @@ export const TouchableOpacity = forwardRef(function TouchableOpacity(
       hitSlop={easierHit(size)}
       {...props}
       disabled={disabled}
-      style={[style, edge, { opacity, transform: [{ scale }] }]}
+      style={[style, { opacity, transform: [{ scale }] }]}
       onLayout={(event) => {
         const { width, height } = event.nativeEvent.layout;
         squash.setValue(reduceMotion ? 0 : 1 - scaleFor(width, height));
@@ -105,7 +98,7 @@ export const TouchableOpacity = forwardRef(function TouchableOpacity(
         onPressIn?.(event);
       }}
       onPressOut={(event) => {
-        animate(0, 12);
+        animate(0, 0);
         onPressOut?.(event);
       }}
     >

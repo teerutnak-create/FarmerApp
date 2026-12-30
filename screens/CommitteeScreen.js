@@ -172,7 +172,7 @@ export default function CommitteeScreen({ user, allUsers = [], onLogout, onSwitc
         )}
         {tab === 'settings' && (
           <>
-            <TabHeader title="บัญชีและตั้งค่า" subtitle={user?.name} />
+            <TabHeader title="บัญชีและตั้งค่า" />
             {dual && <RoleSwitch view="committee" onChange={onSwitchRole} style={{ marginHorizontal: 14 }} />}
             <SharedTabContent activeTab="settings" user={user} role="committee" onLogout={onLogout} />
           </>
