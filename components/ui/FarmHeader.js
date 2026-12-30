@@ -29,7 +29,7 @@ export function HomeHero({ children, art = 'hut' }) {
   return (
     <View style={s.hero}>
       <RNView style={[s.fill, { backgroundColor: sky }]} />
-      <View style={[s.heroScene, { height: scene.height }]}><FarmScene viewBox={scene.viewBox} buffalo={width > 900 ? undefined : 416} skyTop={92} /></View>
+      <View style={[s.heroScene, { height: scene.height }]}><FarmScene viewBox={scene.viewBox} buffalo={width > 900 ? undefined : 416} skyTop={92} moving /></View>
       <View style={s.heroArt}>{ART[art]}</View>
       <View style={s.edge}><WaveEdge /></View>
       {children}
@@ -67,10 +67,10 @@ const s = StyleSheet.create({
 
   header: {
     flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingHorizontal: 16, paddingVertical: 8,
-    backgroundColor: '#ffffff', borderBottomWidth: 1, borderBottomColor: '#e3ebe4',
+    backgroundColor: '#ffffff', borderBottomWidth: 1, borderBottomColor: '#e3ddc4',
   },
   texts: { flex: 1, minWidth: 0 },
-  title: { fontSize: 20, lineHeight: 28, fontWeight: '700', color: DEEP },
+  title: { fontSize: 20, lineHeight: 30, fontWeight: '700', color: DEEP },
   subtitle: { fontSize: 14, color: '#4d5c54' },
   back: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 48, paddingRight: 4, marginLeft: -6 },
   backText: { fontSize: 16, fontWeight: '600', color: '#1d6b4e' },

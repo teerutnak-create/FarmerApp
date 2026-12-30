@@ -1,5 +1,5 @@
 // Text และ TextInput ของแอป
-// - ใช้ฟอนต์ Anuphan ตามน้ำหนักตัวอักษร (ลำดับความสำคัญมาจากขนาดและสี ไม่ใช่ความหนา)
+// - เนื้อหาใช้ Anuphan หัวข้อ (ตัวหนา ขนาด 18 ขึ้นไป) ใช้ Mitr
 // - อีโมจิในข้อความจะแสดงเป็นไอคอนลายเส้นของแอปแทน โดยตัวข้อความในโค้ดไม่เปลี่ยน
 // - โหมดตัวอักษรขนาดใหญ่ขยายที่นี่ที่เดียว จึงมีผลทั้งบนมือถือและเว็บ
 import { Fragment, createContext, forwardRef, useContext, useSyncExternalStore } from 'react';
@@ -14,6 +14,7 @@ export const FONT = {
   medium: 'Anuphan_500Medium',
   semiBold: 'Anuphan_600SemiBold',
   bold: 'Anuphan_700Bold',
+  heading: 'Mitr_500Medium',
 };
 
 export const FONT_FILES = {
@@ -21,7 +22,12 @@ export const FONT_FILES = {
   [FONT.medium]: require('@expo-google-fonts/anuphan/500Medium/Anuphan_500Medium.ttf'),
   [FONT.semiBold]: require('@expo-google-fonts/anuphan/600SemiBold/Anuphan_600SemiBold.ttf'),
   [FONT.bold]: require('@expo-google-fonts/anuphan/700Bold/Anuphan_700Bold.ttf'),
+  [FONT.heading]: require('@expo-google-fonts/mitr/500Medium/Mitr_500Medium.ttf'),
 };
+
+const isBold = (weight) => weight === 'bold' || Number(weight) >= 600;
+const HEADING_MIN = 18;
+const HEADING_LINE = 1.45; // วรรณยุกต์ซ้อนของ Mitr สูงกว่า Anuphan ถ้าบรรทัดเตี้ยกว่านี้จะถูกตัดบน Android
 
 const familyFor = (weight) => {
   if (weight === 'bold' || Number(weight) >= 700) return FONT.semiBold;
@@ -114,10 +120,13 @@ export const Text = forwardRef(function Text({ style: rawStyle, children, ...pro
   }
 
   // ข้อความซ้อนที่ไม่กำหนดน้ำหนัก ให้ใช้ฟอนต์เดียวกับข้อความแม่
-  const font = flat.fontWeight || !parent ? { fontFamily: familyFor(flat.fontWeight), fontWeight: 'normal' } : null;
+  const heading = isBold(flat.fontWeight) && (flat.fontSize ?? 0) >= HEADING_MIN;
+  const font = flat.fontWeight || !parent ? { fontFamily: heading ? FONT.heading : familyFor(flat.fontWeight), fontWeight: 'normal' } : null;
+  const line = bigger?.lineHeight ?? flat.lineHeight;
+  const tall = heading && line && line < fontSize * HEADING_LINE ? { lineHeight: Math.ceil(fontSize * HEADING_LINE) } : null;
 
   return (
-    <RNText ref={ref} {...props} style={[style, bigger, font]}>
+    <RNText ref={ref} {...props} style={[style, bigger, font, tall]}>
       <InsideText.Provider value={{ fontSize, color }}>
         {renderIcons(children, iconSize(fontSize), iconColor)}
       </InsideText.Provider>
@@ -126,7 +135,7 @@ export const Text = forwardRef(function Text({ style: rawStyle, children, ...pro
 });
 
 // ข้อความตัวอย่างในช่องกรอก: สีเดียวกันทุกหน้า อ่านออกแต่จางกว่าข้อความที่กรอกจริง
-const PLACEHOLDER = { farmer: '#54776a', officer: '#52738a', committee: '#7f6a3f' };
+const PLACEHOLDER = { farmer: '#54705c', officer: '#52738a', committee: '#80607a' };
 
 export const TextInput = forwardRef(function TextInput({ style: rawStyle, placeholderTextColor: _ignored, ...props }, ref) {
   const dark = useThemeMode() === 'dark';

@@ -13,6 +13,7 @@ import SearchResults from '../components/ui/SearchResults';
 import TabHeader from '../components/ui/TabHeader';
 import FarmHeader, { HomeHero } from '../components/ui/FarmHeader';
 import { FarmScene, RiceStage, WeaveBand } from '../components/ui/FarmArt';
+import { ACTION_BUTTON } from '../components/ui/theme';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fetchLiveMoistureStatus } from '../utils/notify';
 import { s } from '../styles';
@@ -351,7 +352,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
           return setTourRect({ x: x + 6 + tab * item, y: y + 8, width: item, height: height - 18 });
         }
         const limit = Dimensions.get('window').height;
-        if (!scrolled && y + height > limit - 220) {
+        if (!scrolled && key !== 'chat' && y + height > limit - 220) {
           tourScrollRef.current?.scrollTo({ y: y - limit * 0.3, animated: false });
           return later(() => measure(true), 250);
         }
@@ -730,7 +731,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
     <SafeAreaView style={f.safeArea}>
       <StatusBar barStyle="dark-content" />
 
-      {/* 🟢 ส่วนหัว: หน้าหลักเป็นหัวคลื่นสีมิ้นต์ตามดีไซน์ แท็บอื่นเป็นหัวแบบย่อ */}
+      {/* 🟢 ส่วนหัว: หน้าหลักเป็นฉากทุ่งนา แท็บอื่นเป็นหัวแบบย่อ */}
       {isHomeScreen ? (
         <HomeHero>
           <View style={hm.topRow}>
@@ -752,7 +753,6 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
               <Text style={h.avatarText}>{(user?.name || '').replace(/^(คุณ|นางสาว|นาย|นาง|ลุง|ป้า|ยาย|ตา)/, '').charAt(0) || 'ก'}</Text>
             </TouchableOpacity>
           </View>
-          <View style={hm.searchRow}>
           <View style={hm.search}>
             <Text style={h.searchIcon}>🔍</Text>
             <TextInput
@@ -762,10 +762,6 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
               value={searchQuery}
               onChangeText={setSearchQuery}
             />
-          </View>
-          <TouchableOpacity ref={(node) => { tourRefs.current.chat = node; }} style={hm.aiBtn} onPress={openAssistantChat} accessibilityRole="button" accessibilityLabel="เปิดห้องปรึกษา AI">
-            <Text style={hm.aiIcon}>🤖</Text>
-          </TouchableOpacity>
           </View>
         </HomeHero>
       ) : (
@@ -833,7 +829,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
           {/* 🟢 สถานะสมาชิก */}
           <TouchableOpacity style={hm.memberCard} onPress={() => setBottomTab('network')} accessibilityLabel="ดูสถานะในเครือข่าย">
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={hm.cardHint} numberOfLines={1}>{homeMemberLine}</Text>
+              <Text style={hm.cardHint} numberOfLines={2}>{homeMemberLine}</Text>
               <Text style={hm.memberStatus} numberOfLines={1}>{farmIcs.icon} {farmIcs.value}</Text>
             </View>
             <View style={hm.chip}><Text style={hm.chipText}>เครือข่าย ›</Text></View>
@@ -878,11 +874,11 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
             <TouchableOpacity style={hm.todoCard} onPress={() => setPage('gapRisk')} accessibilityLabel={`${todoTitle} ${gapRisk.issues.length} เรื่อง`}>
               <View style={hm.todoHead}>
                 <Text style={hm.todoTitle}>{todoTitle}</Text>
-                <Text style={hm.todoCount}>{gapRisk.issues.length} เรื่อง ›</Text>
+                <View style={hm.todoChip}><Text style={hm.todoCount}>⚠️ {gapRisk.issues.length} เรื่อง ›</Text></View>
               </View>
               {gapRisk.issues.slice(0, 3).map((issue) => (
                 <View key={issue.key} style={hm.todoRow}>
-                  <View style={[hm.todoDot, URGENT_ISSUES.has(issue.key) && hm.todoDotUrgent]} />
+                  <Text style={hm.todoIcon}>{URGENT_ISSUES.has(issue.key) ? '🚨' : '📝'}</Text>
                   <Text style={hm.todoText} numberOfLines={2}>{issue.title.replace(/^ยังไม่มี(บันทึก|ข้อมูลการ|ข้อมูล)?/, '')}</Text>
                 </View>
               ))}
@@ -890,10 +886,10 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
           )}
 
           {/* 🟢 เมนูไอคอน 3 × 2 */}
-          <WeaveBand />
+          <WeaveBand color="#d9920f" />
           <View style={hm.grid}>
             {homeTiles.map((tile) => (
-              <TouchableOpacity key={tile.key} ref={(node) => { tourRefs.current[tile.key] = node; }} style={hm.tile} onPress={tile.onPress} accessibilityLabel={tile.label}>
+              <TouchableOpacity key={tile.key} ref={(node) => { tourRefs.current[tile.key] = node; }} style={[hm.tile, { backgroundColor: TILE_BG[tile.key] }]} onPress={tile.onPress} accessibilityLabel={tile.label}>
                 <Text style={hm.tileIcon}>{tile.icon}</Text>
                 <Text style={hm.tileLabel} numberOfLines={2}>{tile.label}</Text>
               </TouchableOpacity>
@@ -1174,9 +1170,9 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
       />
       </View>
 
-      {/* หน้าหลักมีปุ่มผู้ช่วย AI ข้างช่องค้นหาแล้ว จึงไม่ต้องมีปุ่มลอยทับเมนู */}
-      {bottomTab !== 'chat' && !isHomeScreen && (
-        <FloatingAssistantButton onPress={openAssistantChat} />
+      {/* ปุ่มผู้ช่วย AI ลอยอยู่ขอบขวากลางจอ ลากย้ายได้ */}
+      {bottomTab !== 'chat' && (
+        <FloatingAssistantButton middle buttonRef={(node) => { tourRefs.current.chat = node; }} onPress={openAssistantChat} />
       )}
       {tourOverlay}
 
@@ -1561,62 +1557,56 @@ const f = StyleSheet.create({
   closeModalText: { color: '#ffffff', fontWeight: 'bold', fontSize: 14 },
 });
 
-// หน้าหลักเกษตรกร: ฉากทุ่งนาเป็นจุดเด่นเดียว ที่เหลือเป็นการ์ดขาวเรียบ และปุ่มบันทึกเป็นปุ่มหลักปุ่มเดียว
-const CARD = { backgroundColor: '#ffffff', borderRadius: 16, borderWidth: 1, borderColor: '#e3ebe4' };
+// หน้าหลักเกษตรกร ธีมทุ่งรวงทอง: ปุ่มเหลืองคือปุ่มหลักปุ่มเดียว เมนูแยกสีละช่อง ที่เหลือเป็นการ์ดขาว
+const CARD = { backgroundColor: '#ffffff', borderRadius: 18, borderWidth: 1, borderColor: '#e3ddc4' };
+const TILE_BG = { gapRisk: '#ffd9d2', plot: '#d5edc8', yield: '#ffe59a', annual: '#cde8f5', community: '#e9dcf3', history: '#ffddb5' };
 const hm = StyleSheet.create({
   topRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   meta: { fontSize: 14, color: '#0e3b2c' },
-  name: { fontSize: 26, fontWeight: '700', color: '#0e3b2c', lineHeight: 36, marginTop: 4 },
+  name: { fontSize: 26, fontWeight: '700', color: '#0e3b2c', lineHeight: 38, marginTop: 4 },
   roundBtn: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', top: -3, right: -3, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: '#b3261e', alignItems: 'center', justifyContent: 'center' },
   badgeText: { color: '#ffffff', fontSize: 9, fontWeight: '700' },
-  searchRow: { flexDirection: 'row', gap: 8, marginTop: 16 },
-  aiBtn: { minWidth: 52, height: 52, borderRadius: 12, backgroundColor: '#1b6b45', alignItems: 'center', justifyContent: 'center' },
-  aiIcon: { fontSize: 22, color: '#ffffff' },
-  search: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', backgroundColor: '#ffffff', borderRadius: 12, paddingHorizontal: 16, height: 52 },
+  search: { marginTop: 16, flexDirection: 'row', alignItems: 'center', backgroundColor: '#ffffff', borderRadius: 16, paddingHorizontal: 16, height: 52 },
 
   pairRow: { flexDirection: 'row', gap: 12 },
   priceCard: { ...CARD, flex: 1, padding: 16 },
-  cardLabel: { fontSize: 14, color: '#4d5c54' },
-  cardValue: { fontSize: 20, lineHeight: 28, fontWeight: '700', color: '#1b2a22', marginTop: 4 },
-  cardHint: { fontSize: 12, color: '#4d5c54' },
+  cardLabel: { fontSize: 14, color: '#4d5e50' },
+  cardValue: { fontSize: 20, lineHeight: 30, fontWeight: '700', color: '#1d6b4e', marginTop: 2 },
+  cardHint: { fontSize: 14, color: '#4d5e50' },
 
   memberCard: { ...CARD, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 },
-  memberStatus: { fontSize: 17, fontWeight: '600', color: '#1b2a22', marginTop: 4 },
+  memberStatus: { fontSize: 17, fontWeight: '600', color: '#0e3b2c', marginTop: 4 },
   chip: { minHeight: 32, justifyContent: 'center' },
   chipText: { fontSize: 14, color: '#1d6b4e', fontWeight: '600' },
 
-  // การ์ดเด่นใบเดียวของหน้า จึงคงทรงใบไม้ไว้
-  cta: {
-    flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#1b6b45', paddingVertical: 16, paddingHorizontal: 16,
-    borderTopLeftRadius: 24, borderTopRightRadius: 24, borderBottomRightRadius: 24, borderBottomLeftRadius: 8,
-  },
-  ctaArt: { width: 64, height: 64, borderRadius: 32, backgroundColor: '#0e3b2c', alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' },
-  ctaTitle: { fontSize: 20, lineHeight: 28, fontWeight: '700', color: '#ffffff' },
-  ctaSub: { fontSize: 14, color: '#ffffff', marginTop: 2 },
-  ctaArrow: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center' },
-  ctaArrowText: { fontSize: 20, fontWeight: '700', color: '#1d6b4e' },
+  cta: { ...ACTION_BUTTON, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: 18, marginBottom: 4 },
+  ctaArt: { width: 64, height: 64, borderRadius: 32, backgroundColor: '#fff6d6', alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' },
+  ctaTitle: { fontSize: 22, lineHeight: 32, fontWeight: '700', color: '#0e3b2c' },
+  ctaSub: { fontSize: 14, color: '#0e3b2c' },
+  ctaArrow: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#1b6b45', alignItems: 'center', justifyContent: 'center' },
+  ctaArrowText: { fontSize: 20, fontWeight: '500', color: '#ffffff' },
 
   todoCard: { ...CARD, padding: 16, gap: 8 },
   todoHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  todoTitle: { flex: 1, fontSize: 17, fontWeight: '600', color: '#1b2a22' },
-  todoCount: { fontSize: 14, fontWeight: '600', color: '#8a5300' },
+  todoTitle: { flex: 1, fontSize: 19, lineHeight: 28, fontWeight: '600', color: '#0e3b2c' },
+  todoChip: { backgroundColor: '#ffebb0', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 },
+  todoCount: { fontSize: 14, fontWeight: '600', color: '#7a4a00' },
   todoRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  todoDot: { width: 8, height: 8, borderRadius: 4, borderWidth: 2, borderColor: '#8a5300' },
-  todoDotUrgent: { backgroundColor: '#b3261e', borderColor: '#b3261e' },
-  todoText: { flex: 1, fontSize: 14, color: '#4d5c54' },
+  todoIcon: { fontSize: 17, color: '#4d5e50' },
+  todoText: { flex: 1, fontSize: 14, color: '#0e3b2c' },
 
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  tile: { ...CARD, flexBasis: '30%', flexGrow: 1, minHeight: 96, alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 4, paddingVertical: 12 },
-  tileIcon: { fontSize: 22, color: '#1d6b4e' },
-  tileLabel: { fontSize: 14, fontWeight: '500', color: '#1b2a22', textAlign: 'center' },
+  tile: { borderRadius: 18, flexBasis: '30%', flexGrow: 1, minHeight: 96, alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 4, paddingVertical: 12 },
+  tileIcon: { fontSize: 24, color: '#0e3b2c' },
+  tileLabel: { fontSize: 14, fontWeight: '600', color: '#0e3b2c', textAlign: 'center' },
 
   linkCard: { ...CARD, paddingHorizontal: 16 },
   linkRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16 },
-  linkRowLine: { borderTopWidth: 1, borderTopColor: '#e3ebe4' },
+  linkRowLine: { borderTopWidth: 1, borderTopColor: '#e3ddc4' },
   linkIcon: { fontSize: 21, color: '#1d6b4e' },
-  linkTitle: { fontSize: 17, fontWeight: '600', color: '#1b2a22' },
-  linkSub: { fontSize: 14, color: '#4d5c54' },
+  linkTitle: { fontSize: 17, fontWeight: '600', color: '#0e3b2c' },
+  linkSub: { fontSize: 14, color: '#4d5e50' },
   linkArrow: { fontSize: 22, color: '#5b6960' },
 });
 
@@ -1624,12 +1614,12 @@ const hm = StyleSheet.create({
 const h = StyleSheet.create({
   // ธีมมืด: หัวจอสีเขียวเข้ม ไม่ให้แถบสีสว่างจ้าตา
   iconText: { fontSize: 20 },
-  avatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#0e3b2c', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#ffffff' },
+  avatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#1b6b45', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#ffffff' },
   avatarText: { color: '#ffffff', fontSize: 19, fontWeight: '800' },
   searchIcon: { fontSize: 16, marginRight: 8 },
   searchInput: { flex: 1, fontSize: 15, color: '#1d2a22', paddingVertical: 0 },
   applicantCard: { backgroundColor: '#fff7ed', borderRadius: 20, padding: 14, gap: 6, borderWidth: 1.5, borderColor: '#fed7aa', marginBottom: 14 },
   applicantTitle: { fontSize: 16, fontWeight: '800', color: '#7c2d12' },
   applicantStatus: { fontSize: 15, fontWeight: '700', color: '#9a3412' },
-  applicantNote: { fontSize: 12, color: '#7a5b14', lineHeight: 18 },
+  applicantNote: { fontSize: 14, color: '#6b4a10', lineHeight: 22 },
 });

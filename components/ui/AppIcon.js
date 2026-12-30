@@ -93,7 +93,7 @@ import { useThemeMode } from './theme';
 
 // สีที่มีความหมาย ใช้เฉพาะไอคอนบอกสถานะ
 const STATUS = {
-  light: { ok: '#1b6b45', warn: '#8a5300', danger: '#b3261e', none: '#839188' },
+  light: { ok: '#176239', warn: '#7a4a00', danger: '#a01c1c', none: '#839188' },
   dark: { ok: '#7fd1a5', warn: '#f0c069', danger: '#f2a29c', none: '#8fa398' },
 };
 

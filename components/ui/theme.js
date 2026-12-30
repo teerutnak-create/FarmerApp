@@ -95,7 +95,7 @@ const CARD_DARK = '#16291f';
 // สีพื้นหลังหน้าจอทั้งหน้าที่ใช้ในแอป (จะเป็นสีมืดที่สุด)
 const PAGE_COLORS = new Set([
   '#f4f1ea', '#f5f8f4', '#f3faec', '#eff7ff', '#f4f7f2', '#f0f4f0', '#f1f8e9', '#f0f9ff', '#f1faf4', '#f4f9f5', '#f0fdf4', '#f6f3ec',
-  '#f6f8f5', '#f5f8fa', '#faf7f0', '#eaf6ef', '#e8f5fb', '#fbf5e6',
+  '#fbf8ec', '#f5f9fb', '#fcf7f3', '#f6f8f5', '#f5f8fa', '#faf7f0', '#eaf6ef', '#e8f5fb', '#fbf5e6',
 ]);
 
 const parseColor = (color) => {
@@ -160,27 +160,34 @@ const hslToHex = (h, s, l) => {
   return `#${hex(r)}${hex(g)}${hex(b)}`;
 };
 
-// ---------- ธีมสีของแอป (เกษตรกร = เขียวใบข้าว, เจ้าหน้าที่ ICS = น้ำเงินน้ำนา, กรรมการวิสาหกิจ = น้ำตาลรวงข้าว) ----------
+// ---------- ธีมสีของแอป "ทุ่งรวงทอง" (เกษตรกร = เขียวนา, เจ้าหน้าที่ ICS = น้ำเงินน้ำนา, กรรมการวิสาหกิจ = ม่วงเปลือกมังคุด) ----------
 // สีเขียว/ฟ้าเดิมที่เขียนไว้ในหน้าจอ จะถูกแปลงเป็นโทนของธีมนี้ตามความสว่าง
 // accent = ปุ่มหลัก (ตัวอักษรขาว), accentDark = ปุ่มหลักในธีมมืด, tint = พื้นของสิ่งที่เลือก, leaf = เส้นขอบสีธีม
 export const BRAND = {
   farmer: {
-    page: '#f6f8f5', tint: '#e3f1e8', soft: '#cfe6d8', accent: '#1b6b45', accentDark: '#267a54',
-    leaf: '#6b9c85', mid: '#1d6b4e', deep: '#0e3b2c', onAccent: '#ffffff',
+    page: '#fbf8ec', tint: '#ddf1dc', soft: '#c9e6bd', accent: '#17693a', accentDark: '#23804b',
+    leaf: '#6f9f6a', mid: '#1a6e3e', deep: '#17301f', onAccent: '#ffffff',
   },
   officer: {
-    page: '#f5f8fa', tint: '#e3eff6', soft: '#cde2ee', accent: '#1f5f86', accentDark: '#2a7299',
-    leaf: '#6a96ae', mid: '#28688a', deep: '#0f3147', onAccent: '#ffffff',
+    page: '#f5f9fb', tint: '#dcedf7', soft: '#c3e0ef', accent: '#175f93', accentDark: '#2873a8',
+    leaf: '#6495b5', mid: '#1c669a', deep: '#0f2e45', onAccent: '#ffffff',
   },
   committee: {
-    page: '#faf7f0', tint: '#faf0d9', soft: '#f1e0b8', accent: '#8a5a0b', accentDark: '#94661a',
-    leaf: '#ad8c4f', mid: '#76520f', deep: '#3d2a08', onAccent: '#ffffff',
+    page: '#fcf7f3', tint: '#f7e3ec', soft: '#efc9da', accent: '#8e2f63', accentDark: '#a3457a',
+    leaf: '#b47a98', mid: '#8a3463', deep: '#3e1230', onAccent: '#ffffff',
   },
 };
 
-// สีมิ้นต์ชุดเดิมที่ยังเขียนไว้ในบางหน้า -> ช่องสีชุดใหม่
+// ปุ่มหลักของหน้า (สีรวงทอง) ใช้หน้าละปุ่มเดียว: พื้นเหลืองกลืนกับพื้นครีม จึงต้องมีขอบเข้มเสมอ
+export const ACTION = '#ffc222';
+const ON_ACTION = BRAND.farmer.deep;
+export const ACTION_BUTTON = { backgroundColor: ACTION, borderWidth: 1.5, borderColor: '#9a6500', boxShadow: '0 4px 0 #9a6500' };
+
+// สีชุดเดิมที่ยังเขียนไว้ในบางหน้า -> ช่องสีชุดใหม่
 const LEGACY = {
   '#54ffb1': 'accent', '#36d695': 'leaf', '#bff3d9': 'soft', '#d2f3e2': 'tint', '#eaf6ef': 'page', '#f1fff7': 'page',
+  '#f6f8f5': 'page', '#e3f1e8': 'tint', '#cfe6d8': 'soft', '#1b6b45': 'accent', '#267a54': 'accentDark',
+  '#6b9c85': 'leaf', '#1d6b4e': 'mid', '#0e3b2c': 'deep',
 };
 
 const GREEN_PAGES = new Set([
@@ -266,6 +273,10 @@ export const readableOn = (color, background) => {
   const key = `${color}|${background}`;
   if (contrastCache.has(key)) return contrastCache.get(key);
   let result = color;
+  if (background.toLowerCase() === ACTION) {
+    contrastCache.set(key, ON_ACTION); // บนปุ่มเหลืองใช้ตัวเขียวเข้มเสมอ รวมถึงธีมมืด
+    return ON_ACTION;
+  }
   const bgRgb = parseColor(background);
   const fg = luminance(color);
   const bg = luminance(background);

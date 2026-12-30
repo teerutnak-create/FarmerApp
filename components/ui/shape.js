@@ -1,11 +1,12 @@
 // รูปทรงตามดีไซน์ของแอป (ใช้อัตโนมัติผ่าน View / ปุ่ม / ช่องกรอก ของแอป)
-// - ปุ่มและช่องกรอก: มุม 12
+// - ปุ่มและช่องกรอก: มุม 16
 // - ชิปและป้ายเตี้ยๆ: แคปซูล, ปุ่มไอคอนสี่เหลี่ยมเล็ก: วงกลม
-// - การ์ด: มุม 16 ไม่มีเงา (ทรงใบไม้ใช้เฉพาะการ์ดเด่นที่กำหนดมุมเอง)
+// - การ์ด: มุม 18 ไม่มีเงา
 import { StyleSheet } from 'react-native';
+import { ACTION } from './theme';
 
 export const PILL = 999;
-export const RADIUS = { control: 12, card: 16 };
+export const RADIUS = { control: 16, card: 18 };
 const CHIP_MAX = 36; // เตี้ยกว่านี้ถือเป็นชิป/ป้าย
 
 const CORNER_KEYS = [
@@ -29,6 +30,7 @@ const byHeight = (height) => ({ borderRadius: height < CHIP_MAX ? PILL : RADIUS.
 export const quietBox = (style) => {
   const flat = StyleSheet.flatten(style) || {};
   if (!flat.borderRadius && !hasOwnCorners(flat)) return null;
+  if (flat.backgroundColor === ACTION) return null; // ปุ่มหลักสีเหลืองต้องมีขอบล่างหนาให้เห็นชัด
   const line = flat.borderWidth ?? 0;
   const thickEdge = (flat.borderBottomWidth ?? 0) >= 3;
   const cardShadow = flat.boxShadow && line > 0 && flat.position !== 'absolute';
@@ -69,7 +71,7 @@ export const buttonShape = (style, size) => {
   const { width, height } = size;
   if (!width || !height) return null;
   if (height <= 60) {
-    // ปุ่มไอคอน (กำหนดความกว้างไว้) -> วงกลม, ปุ่มข้อความ -> มุม 12, ชิปเตี้ย -> แคปซูล
+    // ปุ่มไอคอน (กำหนดความกว้างไว้) -> วงกลม, ปุ่มข้อความ -> มุม 16, ชิปเตี้ย -> แคปซูล
     return num(flat.width) !== null && width / height < 1.3 ? { borderRadius: Math.round(Math.max(width, height) / 2) } : byHeight(height);
   }
   const radius = num(flat.borderRadius);
@@ -77,7 +79,7 @@ export const buttonShape = (style, size) => {
   return { borderRadius: RADIUS.card };
 };
 
-// ช่องกรอก: มุม 12 ทุกแบบ
+// ช่องกรอก: มุม 16 ทุกแบบ
 export const inputShape = (style) => {
   if (!style) return null;
   const flat = StyleSheet.flatten(style) || {};

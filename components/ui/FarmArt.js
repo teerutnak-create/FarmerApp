@@ -1,18 +1,20 @@
 // ภาพวาด "ผืนนาแปลงใจ" ที่ใช้ทั้งแอป: ฉากทุ่งนา ต้นข้าวบอกสถานะ ของในคลัง และลายทอ
-// เบาเครื่อง: เป็นเวกเตอร์นิ่งทั้งหมด เมล็ดข้าวรวมเป็นเส้นเดียวต่อสี และคำนวณครั้งเดียวตอนโหลดไฟล์
-import { memo, useId } from 'react';
-import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+// สไตล์กระดาษตัด: สีเรียบเป็นชั้นๆ มีขอบกระดาษสีอ่อน ไม่ไล่สีและไม่เรืองแสง
+// เบาเครื่อง: เป็นเวกเตอร์นิ่ง มีเพียงดวงอาทิตย์กับเมฆบนหน้าหลักที่ขยับ (ปิดเมื่อตั้งค่าลดการเคลื่อนไหว)
+import { memo, useEffect, useState } from 'react';
+import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet } from 'react-native';
+import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
 import { STEMS, cubicPoint, cubicSlope } from '../IntroScene';
 import { BRAND, useBrandRole, useThemeMode, useThemedColor } from './theme';
 
 const LIGHT = {
-  page: BRAND.farmer.page, sky: ['#54ffb1', '#b4ffdb', '#fff7cf'], sun: '#ffe66d', halo: '#fff9c4',
-  hills: ['#a9efcb', '#74dfa9', '#3fcf93'], water: ['#e6fff0', '#9cf0c6'], field: ['#22b27b', '#1d6b4e'], ink: '#0e3b2c',
+  page: BRAND.farmer.page, sky: '#a9ddf0', cloud: '#ffffff', sun: '#ffc222', halo: '#ffe59a',
+  hills: ['#bfe3a0', '#8ccb6b', '#4fa64f'], water: ['#eaf8f5', '#d3eeea'], field: ['#3b8f45', '#17693a'], ink: '#17301f',
   roof: ['#e8a33a', '#c07a22'], wall: ['#c99662', '#94663a'],
 };
 const DARK = {
-  page: '#0d1a14', sky: ['#06140f', '#0e3b2c', '#2b8a66'], sun: '#f7ffe3', halo: '#a9f5cf',
-  hills: ['#1f6b51', '#185843', '#124936'], water: ['#58b794', '#1d6b4e'], field: ['#0f4531', '#0b3022'], ink: '#061811',
+  page: '#0d1a14', sky: '#123142', cloud: '#2a5266', sun: '#ffe9a8', halo: '#35586a',
+  hills: ['#1f5a3c', '#194b31', '#143d28'], water: ['#4f8f92', '#2d6670'], field: ['#0f3a23', '#0b2b1a'], ink: '#06140c',
   roof: ['#8a6a2a', '#5d4519'], wall: ['#5f4a32', '#3f301f'],
 };
 // เจ้าหน้าที่ ICS = ทุ่งนายามเช้าโทนฟ้า, กรรมการวิสาหกิจ = ทุ่งรวงทองยามเย็น
@@ -20,29 +22,28 @@ const PALETTES = {
   farmer: { light: LIGHT, dark: DARK },
   officer: {
     light: {
-      ...LIGHT, page: BRAND.officer.page, sky: ['#94e4ff', '#d3f3ff', '#fff7cf'],
-      hills: ['#b5e6f7', '#86cfe8', '#5fb7d8'], water: ['#f0fbff', '#aadff2'], field: ['#3a93b8', '#2a6f91'], ink: '#0f3147',
+      ...LIGHT, page: BRAND.officer.page, sky: '#b9def2',
+      hills: ['#a5d3ea', '#74b7db', '#4796c4'], water: ['#eef8fc', '#d2eaf6'], field: ['#2f7fb0', '#175f93'], ink: '#0f2e45',
     },
     dark: {
-      ...DARK, page: '#0b1722', sky: ['#061019', '#0f3147', '#2f7596'], sun: '#f1fbff', halo: '#a9dff5',
+      ...DARK, page: '#0b1722', sky: '#10293b', cloud: '#28506a', sun: '#ffe9a8', halo: '#2f556e',
       hills: ['#1f5672', '#184860', '#123a50'], water: ['#6ab6d3', '#2a6f91'], field: ['#103a50', '#0b2a3b'], ink: '#050f17',
     },
   },
   committee: {
     light: {
-      ...LIGHT, page: BRAND.committee.page, sky: ['#ffc94d', '#ffe7a8', '#fff7dc'], sun: '#ff9d3c', halo: '#ffe1a0',
-      hills: ['#f6dc8f', '#ecc862', '#dfb03a'], water: ['#fff8e2', '#f6dd94'], field: ['#c08a1a', '#76520f'], ink: '#3d2a08',
+      ...LIGHT, page: BRAND.committee.page, sky: '#f9cdbb', sun: '#ffc222', halo: '#ffe3ac',
+      hills: ['#f3b6a8', '#d987a0', '#b45a86'], water: ['#fff3ea', '#fbdcd0'], field: ['#a3457a', '#8e2f63'], ink: '#3e1230',
       roof: ['#b5651d', '#8a4a12'],
     },
     dark: {
-      ...DARK, page: '#18130a', sky: ['#120d05', '#3d2a08', '#8a6220'], sun: '#fff0c2', halo: '#f1cf83',
-      hills: ['#6b4d18', '#553c12', '#432f0d'], water: ['#d0a84d', '#76520f'], field: ['#3f2c0c', '#2a1d07'], ink: '#100b04',
+      ...DARK, page: '#18130a', sky: '#3a1a30', cloud: '#5f3450', sun: '#ffe9a8', halo: '#6b3c56',
+      hills: ['#6d2f53', '#5a2545', '#481c37'], water: ['#a5678a', '#7a4466'], field: ['#3c152d', '#2a0e1f'], ink: '#150610',
     },
   },
 };
 const usePalette = () => (PALETTES[useBrandRole()] || PALETTES.farmer)[useThemeMode() === 'dark' ? 'dark' : 'light'];
-export const useSkyColor = () => usePalette().sky[0];
-const useSvgId = () => `a${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+export const useSkyColor = () => usePalette().sky;
 
 // ───── ต้นข้าว 4 ระยะ (ต้นเดียวกับฉากเปิดแอป) ─────
 const round = (n) => Math.round(n * 10) / 10;
@@ -148,49 +149,88 @@ function Buffalo({ c, transform }) {
   );
 }
 
-// viewBox เลือกมุมของทุ่ง · buffalo = ตำแหน่งแนวนอนของควาย (ไม่ใส่ = ไม่มี) · skyTop = ความสูงที่ท้องฟ้าเริ่ม (ใช้ต่อกับพื้นสีท้องฟ้าด้านบน) · วางเป็นพื้นหลังเต็มกล่องแม่
-export const FarmScene = memo(function FarmScene({ viewBox = '250 90 430 200', buffalo, skyTop = 0, style }) {
+const HILLS = [
+  'M0 236Q110 160 230 214T450 196Q560 150 680 206T900 190V460H0z',
+  'M0 262Q140 200 300 246T600 232T900 244V460H0z',
+  'M0 286Q200 246 420 274T900 262V460H0z',
+];
+const FULL = { width: '100%', height: '100%', preserveAspectRatio: 'xMidYMid slice' };
+
+// เมฆกระดาษตัด · (x, y) = มุมล่างซ้าย
+const cloudPath = (x, y, k) => `M${x} ${y}a${15 * k} ${15 * k} 0 0 1 ${4 * k} ${-28 * k}a${22 * k} ${22 * k} 0 0 1 ${40 * k} ${-8 * k}a${18 * k} ${18 * k} 0 0 1 ${30 * k} ${36 * k}z`;
+
+// ดวงอาทิตย์ขึ้นหลังเนินครั้งแรกที่เปิดหน้าหลัก แล้วเมฆลอยช้าๆ
+let sunHasRisen = false;
+function useSkyMotion(moving) {
+  const [rise] = useState(() => new Animated.Value(moving && !sunHasRisen ? 0 : 1));
+  const [drift] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    if (!moving) return undefined;
+    let active = true;
+    let loop = null;
+    const useNativeDriver = Platform.OS !== 'web';
+    const firstTime = !sunHasRisen;
+    sunHasRisen = true;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .catch(() => false)
+      .then((reduceMotion) => {
+        if (!active) return;
+        if (reduceMotion) {
+          rise.setValue(1);
+          return;
+        }
+        if (firstTime) Animated.timing(rise, { toValue: 1, duration: 1400, easing: Easing.out(Easing.cubic), useNativeDriver }).start();
+        const step = (toValue) => Animated.timing(drift, { toValue, duration: 14000, easing: Easing.inOut(Easing.sin), useNativeDriver });
+        loop = Animated.loop(Animated.sequence([step(1), step(0)]));
+        loop.start();
+      });
+    return () => {
+      active = false;
+      loop?.stop();
+      rise.stopAnimation();
+      rise.setValue(1);
+    };
+  }, [moving, rise, drift]);
+  return { rise, drift };
+}
+
+// viewBox เลือกมุมของทุ่ง · buffalo = ตำแหน่งแนวนอนของควาย (ไม่ใส่ = ไม่มี) · skyTop = ความสูงที่ท้องฟ้าเริ่ม · moving = ดวงอาทิตย์ขึ้นและเมฆลอย (หน้าหลัก)
+// วางเป็นพื้นหลังเต็มกล่องแม่
+export const FarmScene = memo(function FarmScene({ viewBox = '250 90 430 200', buffalo, skyTop = 0, moving = false, style }) {
   const c = usePalette();
-  const id = useSvgId();
   const dark = useThemeMode() === 'dark';
-  const [sunX, sunY] = skyTop ? [650, skyTop + 86] : [560, 150];
+  const { rise, drift } = useSkyMotion(moving);
+  const [sunX, sunY] = skyTop ? [592, skyTop + 90] : [560, 150];
+  const layer = [StyleSheet.absoluteFill, style];
   return (
-    <Svg style={style} width="100%" height="100%" viewBox={viewBox} preserveAspectRatio="xMidYMid slice">
-      <Defs>
-        <LinearGradient id={`${id}s`} x1="0" y1={skyTop / 460} x2="0" y2="1">
-          <Stop offset="0" stopColor={c.sky[0]} />
-          <Stop offset="0.48" stopColor={c.sky[1]} />
-          <Stop offset="0.72" stopColor={c.sky[2]} />
-        </LinearGradient>
-        <LinearGradient id={`${id}w`} x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor={c.water[0]} />
-          <Stop offset="1" stopColor={c.water[1]} />
-        </LinearGradient>
-        <LinearGradient id={`${id}f`} x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor={c.field[0]} />
-          <Stop offset="1" stopColor={c.field[1]} />
-        </LinearGradient>
-        <RadialGradient id={`${id}h`} cx="50%" cy="50%" r="50%">
-          <Stop offset="0.2" stopColor={c.halo} stopOpacity="0.95" />
-          <Stop offset="1" stopColor={c.halo} stopOpacity="0" />
-        </RadialGradient>
-      </Defs>
-      <Rect x="0" y="0" width="900" height="460" fill={`url(#${id}s)`} />
-      {dark && STARS.map(([x, y], i) => <Circle key={x} cx={x} cy={y} r={1.2 + (i % 3) * 0.7} fill={c.sun} />)}
-      <Circle cx={sunX} cy={sunY} r={skyTop ? 84 : 130} fill={`url(#${id}h)`} />
-      <Circle cx={sunX} cy={sunY} r="42" fill={c.sun} />
-      <Path d="M0 236Q110 160 230 214T450 196Q560 150 680 206T900 190V460H0z" fill={c.hills[0]} />
-      <Path d="M0 262Q140 200 300 246T600 232T900 244V460H0z" fill={c.hills[1]} />
-      <Path d="M0 286Q200 246 420 274T900 262V460H0z" fill={c.hills[2]} />
-      <Path d="M0 306Q230 268 470 296T900 282V326Q640 316 420 336T0 336z" fill={`url(#${id}w)`} />
-      <Path d={FAR_ROW} stroke={c.field[0]} strokeWidth="2.2" fill="none" />
-      <Path d="M0 334Q240 322 470 338T900 322V340Q640 332 430 352T0 350z" fill={c.field[0]} />
-      <Path d="M0 350Q250 338 450 354T900 338V396Q620 380 400 404T0 398z" fill={`url(#${id}w)`} />
-      <Path d={NEAR_ROW} stroke={c.field[1]} strokeWidth="3" fill="none" />
-      {buffalo && <Buffalo c={c} transform={`translate(${buffalo} 340) scale(0.92)`} />}
-      <Path d="M0 394Q230 378 450 402T900 384V460H0z" fill={`url(#${id}f)`} />
-      {dark && FIREFLIES.map(([x, y], i) => <Circle key={x} cx={x} cy={y} r={2 + (i % 2)} fill={c.halo} />)}
-    </Svg>
+    <>
+      <Svg style={layer} {...FULL} viewBox={viewBox}>
+        <Rect x="0" y="0" width="900" height="460" fill={c.sky} />
+        {dark && STARS.map(([x, y], i) => <Circle key={x} cx={x} cy={y} r={1.2 + (i % 3) * 0.7} fill={c.sun} />)}
+      </Svg>
+      <Animated.View style={[layer, { transform: [{ translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [90, 0] }) }] }]}>
+        <Svg {...FULL} viewBox={viewBox}>
+          <Circle cx={sunX} cy={sunY} r="52" fill={c.halo} />
+          <Circle cx={sunX} cy={sunY} r="40" fill={c.sun} />
+        </Svg>
+      </Animated.View>
+      <Animated.View style={[layer, { transform: [{ translateX: drift.interpolate({ inputRange: [0, 1], outputRange: [-10, 14] }) }] }]}>
+        <Svg {...FULL} viewBox={viewBox}>
+          <Path d={`${cloudPath(664, skyTop + 92, 0.9)}${cloudPath(170, skyTop + 70, 1)}`} fill={c.cloud} opacity="0.85" />
+        </Svg>
+      </Animated.View>
+      <Svg style={layer} {...FULL} viewBox={viewBox}>
+        {HILLS.map((d, i) => <Path key={d} d={d} fill={c.hills[i]} stroke={c.water[0]} strokeOpacity={dark ? 0.15 : 0.6} strokeWidth="2" />)}
+        <Path d="M0 306Q230 268 470 296T900 282V326Q640 316 420 336T0 336z" fill={c.water[0]} />
+        <Path d={FAR_ROW} stroke={c.field[0]} strokeWidth="2.2" fill="none" />
+        <Path d="M0 334Q240 322 470 338T900 322V340Q640 332 430 352T0 350z" fill={c.field[0]} />
+        <Path d="M0 350Q250 338 450 354T900 338V396Q620 380 400 404T0 398z" fill={c.water[1]} />
+        <Path d={NEAR_ROW} stroke={c.field[1]} strokeWidth="3" fill="none" />
+        {buffalo && <Buffalo c={c} transform={`translate(${buffalo} 340) scale(0.92)`} />}
+        <Path d="M0 394Q230 378 450 402T900 384V460H0z" fill={c.field[1]} />
+        {dark && FIREFLIES.map(([x, y], i) => <Circle key={x} cx={x} cy={y} r={2 + (i % 2)} fill={c.sun} />)}
+      </Svg>
+    </>
   );
 });
 
