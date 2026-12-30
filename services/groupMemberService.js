@@ -49,16 +49,15 @@ export async function listActiveMembers(user, netState) {
   return data || [];
 }
 
-// ผู้ใช้คนนี้เป็นสมาชิกที่ยังอยู่ในกลุ่มหรือไม่
-export async function isActiveMember(user, netState) {
-  if (!user?.id) return false;
-  if (isDemoActor(user)) return (netState?.memberIds || []).includes(user.id);
+// สมาชิกภาพของตัวเองในฐานข้อมูล: แถวสมาชิก · null = ไม่ได้เป็นสมาชิก · undefined = บัญชีทดลอง (ให้ใช้ข้อมูลในเครื่อง)
+export async function getMyMembership(user) {
+  if (isDemoActor(user) || !isRealAccountId(user.id)) return undefined;
   const { data, error } = await supabase
     .from('group_members')
-    .select('farmer_id')
+    .select('farmer_id, member_code, status')
     .eq('farmer_id', user.id)
     .eq('active', true)
     .maybeSingle();
   if (error) throw new Error(error.message || 'ตรวจสอบสถานะสมาชิกไม่สำเร็จ');
-  return Boolean(data);
+  return data || null;
 }

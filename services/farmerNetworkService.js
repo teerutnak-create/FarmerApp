@@ -4,7 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DEFAULT_MEMBER_IDS, NETWORK_FARMERS, POOL_SEASON_YEAR } from '../data/farmerNetwork';
 import { MAX_YIELD_KG_PER_RAI, RISK_CHECKS, RULES_NUMBERS, STATUS_ORDER } from '../data/icsRules';
 import { createApplicantAccount, removeApplicantAccount, resetApplicantAccountPin } from './localAuthService';
-import { syncMemberAdd, syncMemberRemove, syncMemberStatus } from './groupMemberService';
+import { getMyMembership, syncMemberAdd, syncMemberRemove, syncMemberStatus } from './groupMemberService';
 
 const STORAGE_KEY = 'plangjai_farmer_network_v2';
 
@@ -38,6 +38,27 @@ export const loadNetworkState = async () => {
   } catch {
     return initialState();
   }
+};
+
+// ข้อมูลเครือข่ายสำหรับหน้าจอของเกษตรกร · บัญชีจริงยึดฐานข้อมูลว่าเป็นสมาชิกหรือไม่
+// (ข้อมูลในเครื่องอาจว่างหรือเก่า เช่น เปิดจากเครื่องใหม่ ลิงก์ใหม่ หรือกรรมการเพิ่งเพิ่ม/นำออก)
+// เช็กฐานข้อมูลไม่ได้ = โยน error ให้หน้าจอคงค่าเดิม ไม่เดาจากข้อมูลในเครื่อง
+export const loadNetworkStateFor = async (user) => {
+  const state = await loadNetworkState();
+  if (user?.role !== 'farmer') return state;
+  const mine = await getMyMembership(user);
+  if (mine === undefined) return state;
+  const others = state.memberIds.filter((id) => id !== user.id);
+  if (!mine) return { ...state, memberIds: others };
+  const info = state.memberInfo[user.id] || {};
+  return {
+    ...state,
+    memberIds: [...others, user.id],
+    memberInfo: {
+      ...state.memberInfo,
+      [user.id]: { ...info, memberCode: mine.member_code || info.memberCode || null, status: mine.status || info.status || null },
+    },
+  };
 };
 
 const save = async (state) => {
@@ -365,7 +386,9 @@ export const declineJoinRequest = async (state, actor, requestId, reason) => {
 
 // ใบสมัครล่าสุดของผู้ใช้คนนี้ (ให้ผู้สมัครดูความคืบหน้าของตัวเอง)
 export const findMyApplication = (state, userId) =>
-  (state?.applications || []).find((app) => app.applicantId === userId) || null;
+  (state?.applications || []).find((app) => app.applicantId === userId
+    // เคยรับเป็นสมาชิกแล้วแต่ถูกนำออก: ใบเก่าไม่นับ ให้ส่งคำขอใหม่ได้
+    && !(app.current === 'member' && !isGroupMember(state, userId))) || null;
 
 const updateApplication = (state, appId, change) => {
   const app = state.applications.find((item) => item.id === appId);

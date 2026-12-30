@@ -22,7 +22,6 @@ import PhotoScreen from './PhotoScreen';
 import GapRiskScreen from './GapRiskScreen';
 import SupplyWithdrawalScreen from './SupplyWithdrawalScreen';
 import { analyzeGapRisk } from '../lib/gapRiskAnalysis';
-import { isActiveMember } from '../services/groupMemberService';
 import PlotInfoScreen from './PlotInfoScreen';
 import YieldScreen from './YieldScreen';
 import RiskLogScreen from './RiskLogScreen';
@@ -30,7 +29,7 @@ import AssistantScreen from './AssistantScreen';
 import FarmerNetworkScreen from './FarmerNetworkScreen';
 import FarmerHistoryScreen from './FarmerHistoryScreen';
 import { formatPlace } from '../data/farmerNetwork';
-import { findFarmer, findMyApplication, findMyJoinRequest, isGroupMember, loadNetworkState } from '../services/farmerNetworkService';
+import { findFarmer, findMyApplication, findMyJoinRequest, isGroupMember, loadNetworkStateFor } from '../services/farmerNetworkService';
 import { APPLICANT_STATUS, StepTracker } from '../components/network/MembershipViews';
 
 import { MEMBER_STATUS } from '../data/icsRules';
@@ -154,25 +153,24 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
   const [netState, setNetState] = useState(null);
   useEffect(() => {
     let active = true;
-    loadNetworkState().then((loaded) => { if (active) setNetState(loaded); }).catch(() => {});
+    loadNetworkStateFor(user).then((loaded) => { if (active) setNetState(loaded); }).catch(() => {});
     return () => { active = false; };
-  }, [user?.id, bottomTab]);
-  // ระบบเบิกสินค้าใช้ได้เฉพาะสมาชิกวิสาหกิจ (บัญชีจริงเช็กจากตาราง group_members)
-  const [supplyMember, setSupplyMember] = useState(false);
-  useEffect(() => {
-    let active = true;
-    isActiveMember(user, netState).then((v) => { if (active) setSupplyMember(v); }).catch(() => {});
-    return () => { active = false; };
-  }, [user, netState]);
-  const farmProfile = findFarmer(netState, user?.id);
+  }, [user, bottomTab]);
+  // ป้ายสมาชิกกับเมนูเบิกต้องมาจากค่าเดียวกันเสมอ (บัญชีจริง = ตาราง group_members)
+  const supplyMember = isGroupMember(netState, user?.id);
+  const farmRecord = findFarmer(netState, user?.id);
+  const farmProfile = farmRecord && !supplyMember ? { ...farmRecord, memberCode: null, status: null } : farmRecord;
+  const myMemberInfo = farmProfile || (supplyMember ? netState.memberInfo[user.id] : null);
   const myApplication = findMyApplication(netState, user?.id);
   const myJoinRequest = findMyJoinRequest(netState, user?.id);
-  const noGroupYet = user?.role !== 'officer' && Boolean(netState) && !isGroupMember(netState, user?.id) && !myApplication;
-  const farmIcs = noGroupYet
+  const noGroupYet = user?.role !== 'officer' && Boolean(netState) && !supplyMember && !myApplication;
+  const farmIcs = !netState
+    ? { icon: '⏳', value: 'กำลังตรวจสอบ', profile: 'กำลังตรวจสอบสถานะสมาชิก', color: '#52645a' }
+    : noGroupYet
     ? (myJoinRequest?.status === 'pending'
       ? { icon: '📨', value: 'ส่งคำขอแล้ว', profile: 'ส่งคำขอเข้าร่วมกลุ่มแล้ว · รอเจ้าหน้าที่ติดต่อกลับเพื่อรับใบสมัคร', color: '#b45309' }
       : { icon: '🤝', value: 'ยังไม่มีกลุ่ม', profile: 'ยังไม่ได้อยู่ในกลุ่มวิสาหกิจชุมชน · ส่งคำขอเข้าร่วมกลุ่มได้ที่แท็บเครือข่าย', color: '#52645a' })
-    : icsHomeLabel(farmProfile, myApplication);
+    : icsHomeLabel(supplyMember ? { ...myMemberInfo, memberCode: myMemberInfo?.memberCode || 'สมาชิกกลุ่ม' } : farmProfile, myApplication);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [showDailyTutorials, setShowDailyTutorials] = useState(false);
@@ -708,7 +706,9 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
     ? `${todayForecast.maximumTemperature}°C`
     : '--°C';
   const homeMetaLine = todayForecast ? `${homePlace} · ${homeTemp} · ฝน ${weatherRain ?? 0}%` : `${homePlace} · กำลังดึงข้อมูลอากาศ`;
-  const homeMemberLine = farmProfile
+  const homeMemberLine = supplyMember && !farmProfile
+    ? `สมาชิก ${myMemberInfo?.memberCode || 'วิสาหกิจชุมชน'}`
+    : supplyMember
     ? `สมาชิก ${farmProfile.memberCode || '-'} · ${farmProfile.plots} แปลง ${farmProfile.rai} ไร่`
     : myApplication
       ? `ผู้สมัคร ${myApplication.memberCode}`
@@ -1204,7 +1204,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
           user={user}
           supplyMember={supplyMember}
           onDone={async () => {
-            setNetState(await loadNetworkState());
+            setNetState(await loadNetworkStateFor(user));
             if (onRefresh) onRefresh();
           }}
         />

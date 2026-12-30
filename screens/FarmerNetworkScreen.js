@@ -16,7 +16,7 @@ import {
   findMyJoinRequest,
   isGroupMember,
   listMembers,
-  loadNetworkState,
+  loadNetworkStateFor,
   recordSale,
   removeMember,
   resetNetworkState,
@@ -111,11 +111,11 @@ export default function FarmerNetworkScreen({ user }) {
 
   useEffect(() => {
     let active = true;
-    loadNetworkState()
+    loadNetworkStateFor(user)
       .then((loaded) => { if (active) setState(loaded); })
       .catch((error) => showMessage('โหลดข้อมูลไม่สำเร็จ', error.message));
     return () => { active = false; };
-  }, []);
+  }, [user]);
 
   const run = async (action) => {
     try {
