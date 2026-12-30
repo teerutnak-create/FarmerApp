@@ -23,7 +23,7 @@ import { USERS } from '../data/users';
 import { AUDIT_EVIDENCE, ICS_RULES, MEMBER_STATUS, STORAGE_CHECKS } from '../data/icsRules';
 import { EvidenceSlot, RiskAssessment, riskProblem, riskSummary } from '../components/audit/AuditParts';
 import { pickPhoto } from '../lib/pickPhoto';
-import { buildAfl, findFarmer, loadNetworkState, massBalance } from '../services/farmerNetworkService';
+import { buildAfl, findFarmer, loadNetworkStateFor, massBalance } from '../services/farmerNetworkService';
 import * as ImagePicker from 'expo-image-picker';
 import DailyLogScreen from './DailyLogScreen';
 import FarmerNetworkScreen from './FarmerNetworkScreen';
@@ -503,9 +503,9 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
   const [netState, setNetState] = useState(null);
   useEffect(() => {
     let active = true;
-    loadNetworkState().then((loaded) => { if (active) setNetState(loaded); }).catch(() => {});
+    loadNetworkStateFor(user).then((loaded) => { if (active) setNetState(loaded); }).catch(() => {});
     return () => { active = false; };
-  }, [selectedFarmer?.id]);
+  }, [selectedFarmer?.id, user, bottomTab]);
   const memberOf = (farmerId) => findFarmer(netState, farmerId);
   const selectedMember = memberOf(selectedFarmer?.id);
   // กฎตรวจข้ามหมู่บ้าน: ห้ามตรวจแปลงในหมู่บ้านของตัวเองหรือแปลงของตัวเอง (ผลประโยชน์ทับซ้อน)

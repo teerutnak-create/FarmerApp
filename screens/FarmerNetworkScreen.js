@@ -1,11 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Image, Platform, StyleSheet } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
 import { View, ScrollView } from '../components/ui/Primitives';
 import { TouchableOpacity } from '../components/ui/Touch';
 import { Text, TextInput } from '../components/ui/Typography';
 import { HOME_GROUP, NETWORK_FARMERS, POOLS, POOL_SEASON_YEAR } from '../data/farmerNetwork';
 import { MEMBER_STATUS, STATUS_ORDER } from '../data/icsRules';
+import { pickPhoto } from '../lib/pickPhoto';
+import { NETWORK_SQL_FILE, isRealUser, subscribeGroupNetwork } from '../services/groupNetworkService';
+import { PoolDeliveryCard, SaleReceipt } from '../components/network/PoolViews';
 import { JoinRequestForm, JoinRequestInbox, JoinRequestStatus, requestToPrefill } from '../components/network/JoinRequestViews';
 import { APPLICANT_STATUS, ApplicationCard, ApplicationForm, StepTracker, formatThaiDay } from '../components/network/MembershipViews';
 import {
@@ -109,19 +111,42 @@ export default function FarmerNetworkScreen({ user }) {
   const [statusDraft, setStatusDraft] = useState(null); // { id, status, noConflict, cbApproved }
   const [showAfl, setShowAfl] = useState(false);
 
+  const real = isRealUser(user);
+  const [loadError, setLoadError] = useState('');
+  const busyRef = useRef(false);
+  const [busy, setBusy] = useState(false);
+
+  const refresh = useCallback(
+    () => loadNetworkStateFor(user).then((loaded) => {
+      // กำลังบันทึกอยู่: ผลของรายการนั้นจะพาข้อมูลล่าสุดกลับมาเอง
+      if (!busyRef.current) setState(loaded);
+      setLoadError('');
+    }),
+    [user]
+  );
+
   useEffect(() => {
     let active = true;
-    loadNetworkStateFor(user)
-      .then((loaded) => { if (active) setState(loaded); })
-      .catch((error) => showMessage('โหลดข้อมูลไม่สำเร็จ', error.message));
-    return () => { active = false; };
-  }, [user]);
+    refresh().catch((error) => { if (active) setLoadError(error.message); });
+    // เจ้าหน้าที่เห็นคำขอใหม่ และผู้สมัครเห็นใบสมัครเดินขั้น โดยไม่ต้องเปิดหน้าใหม่
+    const stop = subscribeGroupNetwork(user, () => { if (active) refresh().catch(() => {}); });
+    return () => { active = false; stop(); };
+  }, [refresh, user]);
 
+  // ทำทีละรายการ กันกดซ้ำแล้วบันทึกสองครั้ง · คืน true เมื่อสำเร็จ
   const run = async (action) => {
+    if (busyRef.current) return false;
+    busyRef.current = true;
+    setBusy(true);
     try {
       setState(await action());
+      return true;
     } catch (error) {
       showMessage('ทำรายการไม่สำเร็จ', error.message);
+      return false;
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
     }
   };
 
@@ -152,16 +177,25 @@ export default function FarmerNetworkScreen({ user }) {
     else if (canRequestJoin) setTab('join');
   }, [state, myApp, canRequestJoin]);
   const outsiders = useMemo(() => {
-    if (!state) return [];
+    if (!state || real) return []; // รายชื่อเกษตรกรนอกกลุ่มเป็นข้อมูลตัวอย่าง ใช้กับบัญชีทดลองเท่านั้น
     const q = query.trim().toLowerCase();
     return NETWORK_FARMERS
       .filter((farmer) => !state.memberIds.includes(farmer.id))
       .filter((farmer) => !q || `${farmer.name} ${farmer.area} ${farmer.crops.join(' ')}`.toLowerCase().includes(q))
       .sort((a, b) => a.distanceKm - b.distanceKm);
-  }, [state, query]);
+  }, [state, query, real]);
 
   if (!state) {
-    return <View style={n.loading}><Text style={n.muted}>กำลังโหลด...</Text></View>;
+    return (
+      <View style={n.loading}>
+        <Text style={n.muted}>{loadError ? `โหลดข้อมูลไม่สำเร็จ · ${loadError}` : 'กำลังโหลด...'}</Text>
+        {loadError ? (
+          <TouchableOpacity style={n.historyBtn} onPress={() => { setLoadError(''); refresh().catch((error) => setLoadError(error.message)); }}>
+            <Text style={n.historyBtnText}>ลองใหม่</Text>
+          </TouchableOpacity>
+        ) : null}
+      </View>
+    );
   }
 
   const group = summarizeGroup(state);
@@ -176,15 +210,8 @@ export default function FarmerNetworkScreen({ user }) {
 
   const pickReceipt = async () => {
     try {
-      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!permission.granted) {
-        showMessage('ไม่ได้รับอนุญาต', 'กรุณาอนุญาตให้แอปเข้าถึงรูปภาพเพื่อแนบใบเสร็จ');
-        return;
-      }
-      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.4 });
-      if (result.canceled || !result.assets?.length) return;
-      const asset = result.assets[0];
-      setReceipt({ uri: asset.uri, name: asset.fileName || 'ใบเสร็จ.jpg' });
+      const photo = await pickPhoto();
+      if (photo) setReceipt({ ...photo, name: 'รูปใบเสร็จ' });
     } catch (error) {
       showMessage('แนบใบเสร็จไม่สำเร็จ', error.message);
     }
@@ -224,7 +251,7 @@ export default function FarmerNetworkScreen({ user }) {
       showMessage('ยังไม่ได้แนบใบเสร็จ', 'กรุณาแนบรูปใบเสร็จหรือหลักฐานการขายก่อนบันทึก');
       return;
     }
-    await run(() => recordSale(state, user, { ...calc, receipt }));
+    if (!(await run(() => recordSale(state, user, { ...calc, receipt })))) return;
     setCalc(null);
     setPriceText('');
     setSoldKgText('');
@@ -281,7 +308,7 @@ export default function FarmerNetworkScreen({ user }) {
                   {farmer.distanceKm > 3 ? `🚜 ห่างศูนย์กลุ่มราว ${farmer.distanceKm} กม.` : '🏠 อยู่ในพื้นที่ศูนย์กลุ่ม'}
                 </Text>
               )}
-              <Text style={n.sub} numberOfLines={1}>🌾 {farmer.crops.join(' · ')}</Text>
+              <Text style={n.sub} numberOfLines={1}>🌾 {farmer.crops.join(' · ') || 'ยังไม่มีข้อมูลพืชที่ปลูก'}</Text>
               {track && (
                 <Text style={n.creditLine} numberOfLines={2}>
                   🪪 {track.code} · สมาชิกตั้งแต่ {track.sinceYear} · ตรวจ ICS {track.count} ครั้ง
@@ -293,10 +320,10 @@ export default function FarmerNetworkScreen({ user }) {
             </View>
           </View>
           <View style={n.statRow}>
-            <View style={n.stat}><Text style={n.statNum}>{farmer.rai}</Text><Text style={n.statLabel}>ไร่</Text></View>
-            <View style={n.stat}><Text style={n.statNum}>{stats.avgKgPerRai}</Text><Text style={n.statLabel}>กก./ไร่ เฉลี่ย</Text></View>
+            <View style={n.stat}><Text style={n.statNum}>{farmer.rai || '-'}</Text><Text style={n.statLabel}>ไร่</Text></View>
+            <View style={n.stat}><Text style={n.statNum}>{stats.avgKgPerRai || '-'}</Text><Text style={n.statLabel}>กก./ไร่ เฉลี่ย</Text></View>
             <View style={n.stat}><Text style={n.statNum}>{stats.lotCount}</Text><Text style={n.statLabel}>ล็อต</Text></View>
-            <View style={n.stat}><Text style={n.statNum}>{stats.avgMoisture}%</Text><Text style={n.statLabel}>ความชื้นเฉลี่ย</Text></View>
+            <View style={n.stat}><Text style={n.statNum}>{stats.avgMoisture ? `${stats.avgMoisture}%` : '-'}</Text><Text style={n.statLabel}>ความชื้นเฉลี่ย</Text></View>
           </View>
           <View style={n.expandBtn}>
             <Text style={n.expandBtnText}>{expanded ? '▲ ซ่อนผลผลิตรายล็อต' : '▼ ดูผลผลิตรายล็อต'}</Text>
@@ -356,8 +383,7 @@ export default function FarmerNetworkScreen({ user }) {
                     <TouchableOpacity
                       style={n.inviteBtn}
                       onPress={async () => {
-                        await run(() => setMemberStatus(state, user, farmer.id, draft.status, draft));
-                        setStatusDraft(null);
+                        if (await run(() => setMemberStatus(state, user, farmer.id, draft.status, draft))) setStatusDraft(null);
                       }}
                     >
                       <Text style={n.inviteText}>บันทึกสถานะ {draft.status}</Text>
@@ -398,21 +424,22 @@ export default function FarmerNetworkScreen({ user }) {
 
         {expanded && (
           <View style={n.detailBox}>
+            {farmer.lots.length === 0 && <Text style={n.empty}>ยังไม่มีผลผลิตที่ส่งเข้ากองกลาง</Text>}
             {farmer.lots.map((lot) => (
               <View key={lot.lot} style={n.detailLot}>
                 <Text style={n.detailTitle}>{lot.crop}</Text>
                 <Text style={n.detailSeason}>{lot.season}</Text>
                 {[
                   ['น้ำหนักรวม', `${formatKg(lot.kg)} กก.`],
-                  ['ผลผลิตต่อไร่', `${lot.kgPerRai} กก./ไร่`],
-                  ['ความชื้น', `${lot.moisture}%`],
-                ].map(([label, value]) => (
+                  ['ผลผลิตต่อไร่', lot.kgPerRai ? `${lot.kgPerRai} กก./ไร่` : null],
+                  ['ความชื้น', lot.moisture !== null ? `${lot.moisture}%` : null],
+                ].filter(([, value]) => value).map(([label, value]) => (
                   <View key={label} style={n.detailRow}>
                     <Text style={n.detailLabel}>{label}</Text>
                     <Text style={n.detailValue}>{value}</Text>
                   </View>
                 ))}
-                <Text style={n.detailLotId}>เลขล็อต {lot.lot}</Text>
+                <Text style={n.detailLotId}>{lot.deliveredAt ? `ส่งเข้ากองเมื่อ ${formatThaiDate(lot.deliveredAt)}` : `เลขล็อต ${lot.lot}`}</Text>
               </View>
             ))}
           </View>
@@ -457,16 +484,22 @@ export default function FarmerNetworkScreen({ user }) {
 
   return (
     <ScrollView contentContainerStyle={n.content} keyboardShouldPersistTaps="handled">
-      <View style={n.protoBanner}>
-        <Text style={n.protoText}>🧪 ต้นแบบ: ใช้ข้อมูลตัวอย่าง เก็บในเครื่องนี้เท่านั้น</Text>
-      </View>
+      {(!real || state.needsSql || busy) && (
+        <View style={n.protoBanner}>
+          <Text style={n.protoText}>
+            {busy ? '⏳ กำลังบันทึก...' : state.needsSql
+              ? `⚠️ ฐานข้อมูลยังไม่พร้อม คำขอ ใบสมัคร และกองกลางยังบันทึกไม่ได้ · ให้ผู้ดูแลรันไฟล์ ${NETWORK_SQL_FILE}`
+              : '🧪 บัญชีทดลอง: ใช้ข้อมูลตัวอย่าง เก็บในเครื่องนี้เท่านั้น'}
+          </Text>
+        </View>
+      )}
 
       <View style={n.groupCard}>
         <Text style={n.groupName}>{HOME_GROUP.name}</Text>
         <Text style={n.sub}>🏠 ศูนย์กลุ่ม {HOME_GROUP.hq}</Text>
-        <Text style={n.reachLine}>
+        {!(real && isOutsider) && group.districtCount > 0 && <Text style={n.reachLine}>
           🗺️ สมาชิกมาจาก {group.districtCount} อำเภอ{group.provinceCount > 1 ? ` · ${group.provinceCount} จังหวัด` : ''} · รวมผลผลิตเป็นกองใหญ่ เพิ่มอำนาจต่อรอง
-        </Text>
+        </Text>}
         {!isOutsider && (<>
         <View style={n.statRow}>
           <View style={n.stat}><Text style={n.statNum}>{group.memberCount}</Text><Text style={n.statLabel}>สมาชิก</Text></View>
@@ -506,7 +539,7 @@ export default function FarmerNetworkScreen({ user }) {
             : [
                 { key: 'members', label: `สมาชิก (${members.length})` },
                 { key: 'pool', label: 'กองกลาง' },
-                { key: 'find', label: isOfficer ? 'รับสมัคร' : 'ค้นหา' },
+                { key: 'find', label: isOfficer ? 'รับสมัคร' : real ? 'วิธีสมัคร' : 'ค้นหา' },
               ]),
           ...(isOfficer ? [{ key: 'invites', label: `ใบสมัคร${pendingCount ? ` (${pendingCount})` : ''}` }] : []),
         ].map((item) => (
@@ -519,8 +552,8 @@ export default function FarmerNetworkScreen({ user }) {
       {tab === 'join' && canRequestJoin && (
         <>
           <Text style={n.note}>บัญชีของคุณยังไม่ได้อยู่ในกลุ่มวิสาหกิจชุมชน · ส่งคำขอถึงเจ้าหน้าที่ของกลุ่มในพื้นที่ แล้วเจ้าหน้าที่จะติดต่อกลับเพื่อรับใบสมัคร</Text>
-          {myRequest && <JoinRequestStatus req={myRequest} state={state} user={user} run={run} />}
-          {(!myRequest || myRequest.status === 'declined') && <JoinRequestForm state={state} user={user} run={run} />}
+          {myRequest && myRequest.status !== 'accepted' && <JoinRequestStatus req={myRequest} state={state} user={user} run={run} />}
+          {myRequest?.status !== 'pending' && <JoinRequestForm state={state} user={user} run={run} />}
         </>
       )}
 
@@ -602,6 +635,10 @@ export default function FarmerNetworkScreen({ user }) {
             ))}
           </View>
 
+          {isOfficer && real && (
+            <PoolDeliveryCard key={pool.key} state={state} user={user} pool={pool} run={run} confirmAction={confirmAction} />
+          )}
+
           {isOfficer ? (
             <View style={n.card}>
               <Text style={n.name}>💰 คำนวณเงินที่แต่ละคนได้รับ</Text>
@@ -664,9 +701,7 @@ export default function FarmerNetworkScreen({ user }) {
                   <TouchableOpacity onPress={() => setOpenSaleId(openSaleId === sale.id ? null : sale.id)}>
                     <Text style={n.expandHint}>{openSaleId === sale.id ? '▲ ซ่อนใบเสร็จ' : '▼ ดูใบเสร็จ'}</Text>
                   </TouchableOpacity>
-                  {openSaleId === sale.id && sale.receipt?.uri && (
-                    <Image source={{ uri: sale.receipt.uri }} style={n.receiptLarge} resizeMode="contain" />
-                  )}
+                  {openSaleId === sale.id && <SaleReceipt sale={sale} />}
                 </View>
               ))}
             </View>
@@ -690,7 +725,7 @@ export default function FarmerNetworkScreen({ user }) {
                     <View style={n.lotBox}>
                       <Text style={n.sub}>{weightChangeText(sale)}</Text>
                       {sale.payouts.map((row) => renderPayRow(row))}
-                      {sale.receipt?.uri && <Image source={{ uri: sale.receipt.uri }} style={n.receiptLarge} resizeMode="contain" />}
+                      <SaleReceipt sale={sale} />
                       <TouchableOpacity
                         style={n.removeBtn}
                         onPress={() => confirmAction('ลบรายการขาย', 'ต้องการลบรายการขายนี้ใช่ไหม', () => run(() => deleteSale(state, user, sale.id)))}
@@ -708,13 +743,13 @@ export default function FarmerNetworkScreen({ user }) {
 
       {tab === 'find' && (
         <>
-          <TextInput
+          {!real && <TextInput
             style={n.search}
             placeholder="ค้นหาชื่อ อำเภอ จังหวัด หรือพืช..."
             placeholderTextColor="#78909c"
             value={query}
             onChangeText={setQuery}
-          />
+          />}
           <View style={n.reachBox}>
             <Text style={n.reachTitle}>🤝 สมัครได้ทุกพื้นที่ ไม่จำกัดตำบลหรือจังหวัด</Text>
             <Text style={n.reachText}>
@@ -741,10 +776,10 @@ export default function FarmerNetworkScreen({ user }) {
             />
           ) : (
             <TouchableOpacity style={n.inviteBtn} onPress={() => setApplyFor('new')}>
-              <Text style={n.inviteText}>📝 รับใบสมัครจากผู้สมัครรายใหม่ (ไม่มีในรายชื่อ)</Text>
+              <Text style={n.inviteText}>📝 รับใบสมัครจากผู้สมัครรายใหม่{real ? '' : ' (ไม่มีในรายชื่อ)'}</Text>
             </TouchableOpacity>
           )}
-          {outsiders.length === 0
+          {real ? null : outsiders.length === 0
             ? <Text style={n.empty}>ไม่พบเกษตรกรที่ตรงกับคำค้นหา</Text>
             : outsiders.map((farmer) => renderFarmerCard(farmer, 'outsider'))}
         </>
@@ -787,12 +822,14 @@ export default function FarmerNetworkScreen({ user }) {
         </>
       )}
 
-      <TouchableOpacity
-        style={n.resetBtn}
-        onPress={() => confirmAction('รีเซ็ตข้อมูลตัวอย่าง', 'คืนสมาชิก สถานะ และล้างใบสมัครทั้งหมดในต้นแบบนี้', () => run(resetNetworkState))}
-      >
-        <Text style={n.resetText}>↺ รีเซ็ตข้อมูลตัวอย่าง</Text>
-      </TouchableOpacity>
+      {!real && (
+        <TouchableOpacity
+          style={n.resetBtn}
+          onPress={() => confirmAction('รีเซ็ตข้อมูลตัวอย่าง', 'คืนสมาชิก สถานะ และล้างใบสมัครทั้งหมดในต้นแบบนี้', () => run(resetNetworkState))}
+        >
+          <Text style={n.resetText}>↺ รีเซ็ตข้อมูลตัวอย่าง</Text>
+        </TouchableOpacity>
+      )}
     </ScrollView>
   );
 }
@@ -914,7 +951,6 @@ const n = StyleSheet.create({
   attachText: { color: '#2f6fd6', fontWeight: '700', fontSize: 14 },
   receiptRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   receiptThumb: { width: 56, height: 56, borderRadius: 10, backgroundColor: '#eaf2ea' },
-  receiptLarge: { width: '100%', height: 220, borderRadius: 12, backgroundColor: '#eaf2ea' },
   payRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   payKg: { fontSize: 12.5, color: '#3f4f46', minWidth: 66, textAlign: 'right' },
   myBaht: { fontSize: 18, fontWeight: '800', color: '#1f8a4c' },

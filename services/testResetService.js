@@ -5,6 +5,7 @@
 import { Platform } from 'react-native';
 import { supabase } from '../supabase';
 import { isRealAccountId } from './groupMemberService';
+import { dbResetMyApplications } from './groupNetworkService';
 import { forgetFarmerLocally } from './farmerNetworkService';
 import { clearLocalLogs } from './syncService';
 import { resetDemoSupplyForFarmer } from './supplyWithdrawalService';
@@ -47,6 +48,7 @@ export async function resetMyTestAccount(user, { membership = false, supply = fa
       throw new Error(error.message || 'รีเซตไม่สำเร็จ');
     }
     Object.assign(result, data || {});
+    if (membership) await dbResetMyApplications();
     if (logs) await clearLocalLogs(user.id);
   } else {
     if (doSupply) result.withdrawals = await resetDemoSupplyForFarmer(user.id);

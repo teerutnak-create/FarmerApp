@@ -1,5 +1,5 @@
 // แดชบอร์ดกลุ่มแบบกราฟ (หน้า "ภาพรวมกลุ่ม" ฝั่งเกษตรกร)
-// - ตัวเลขกลุ่ม สถานะสมาชิก และกองกลาง: คำนวณจากระบบเครือข่าย (ข้อมูลตัวอย่างในเครื่อง)
+// - ตัวเลขกลุ่ม สถานะสมาชิก และกองกลาง: คำนวณจากระบบเครือข่าย (บัญชีจริง = ฐานข้อมูล · บัญชีทดลอง = ข้อมูลตัวอย่างในเครื่อง)
 // - ราคา/อากาศ: ใช้ข้อมูลจริงเมื่อเชื่อมต่อได้ ถ้าไม่ได้แสดงข้อมูลสาธิตและบอกไว้ในหัวการ์ด
 // สีชุดสถานะผ่านตัวตรวจสี (ตาบอดสี/คอนทราสต์) ทั้งโหมดสว่างและมืด · สีเทาใช้กับกลุ่มที่ยังไม่เข้าระยะอินทรีย์
 import { useState } from 'react';
@@ -144,7 +144,9 @@ function Legend({ items }) {
   );
 }
 
-export default function GroupDashboard({ netState, onAskAI }) {
+export default function GroupDashboard({ netState: loaded, onAskAI }) {
+  // บัญชีจริงที่ยังไม่อยู่ในกลุ่มไม่มีสิทธิ์เห็นตัวเลขกลุ่ม แสดงเป็นขีด ไม่ใช่ศูนย์
+  const netState = loaded?.db && !loaded.memberIds.length ? null : loaded;
   const dark = useThemeMode() === 'dark';
   const c = dark ? PALETTE.dark : PALETTE.light;
   const data = useOfficialDashboardData();
@@ -200,7 +202,7 @@ export default function GroupDashboard({ netState, onAskAI }) {
 
       <View style={d.grid}>
         {/* สถานะสมาชิก */}
-        <Card title="🪪 สถานะสมาชิกในกลุ่ม" tag="ข้อมูลตัวอย่าง">
+        <Card title="🪪 สถานะสมาชิกในกลุ่ม" tag={loaded?.db ? null : 'ข้อมูลตัวอย่าง'}>
           <View style={d.donutRow}>
             <Donut
               parts={statusParts}
