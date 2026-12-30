@@ -249,6 +249,13 @@ export const WeaveBand = memo(function WeaveBand({ color = '#36d695', height = 1
 // ───── ของในคลัง: รูปตามหมวด สีต่างกันตามชื่อสินค้า ─────
 const SEED_SACKS = [['#fff3d1', '#f2ae2e'], ['#f3e0ef', '#8a4b86'], ['#ffe5dc', '#c65a3a']];
 const SOIL_SACKS = [['#ffffff', '#1d6b4e', '#bff3d9'], ['#d3a570', '#76502b', '#f8ecc9'], ['#dfe9ee', '#5f8ea6', '#ffffff']];
+// กระปุกชีวภัณฑ์: [ฝา, เนื้อ, จุด] แยกสีตามชนิดเชื้อให้จำได้
+const BIO_JARS = [
+  [/ไรโซเบียม/, ['#c65a3a', '#f0a58a', '#7a2f1b']],
+  [/บิวเวอ/, ['#2a6f91', '#f4f1e4', '#8fa3ad']],
+  [/หัวเชื้อ|ปุ๋ยหมัก/, ['#76502b', '#c99662', '#4d3218']],
+  [/./, ['#1d6b4e', '#36d695', '#0e3b2c']],
+];
 const pickBy = (list, name) => list[[...String(name || '')].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % list.length];
 
 function Sack({ body, band, badge, children }) {
@@ -284,7 +291,7 @@ function ProductShapes({ item }) {
     );
   }
   if (item.category === 'สารชีวภัณฑ์') {
-    if (/ลิตร|มล|ซีซี/.test(item.unit || '')) {
+    if (/ลิตร|มล|ซีซี|ขวด/.test(item.unit || '')) {
       return (
         <>
           <Path d="M41 10H59V22H41z" fill="#e8a33a" />
@@ -296,14 +303,15 @@ function ProductShapes({ item }) {
         </>
       );
     }
+    const [lid, fillColor, dot] = BIO_JARS.find(([re]) => re.test(item.name || ' '))?.[1] || BIO_JARS[3][1];
     return (
       <>
-        <Path d="M30 14H70V28H30z" fill="#1d6b4e" />
+        <Path d="M30 14H70V28H30z" fill={lid} />
         <Path d="M27 28H73Q80 34 80 42V84Q80 92 72 92H28Q20 92 20 84V42Q20 34 27 28z" fill="#e6fff0" />
-        <Path d="M20 58Q50 48 80 58V84Q80 92 72 92H28Q20 92 20 84z" fill="#36d695" />
+        <Path d="M20 58Q50 48 80 58V84Q80 92 72 92H28Q20 92 20 84z" fill={fillColor} />
         <Path d="M66 28H73Q80 34 80 42V84Q80 92 72 92H66z" fill="#000000" opacity="0.12" />
         <Path d="M28 40V80" stroke="#ffffff" strokeWidth="4" opacity="0.7" strokeLinecap="round" />
-        <Circle cx="42" cy="66" r="4" fill="#0e3b2c" /><Circle cx="56" cy="73" r="5" fill="#0e3b2c" /><Circle cx="58" cy="60" r="3" fill="#0e3b2c" />
+        <Circle cx="42" cy="66" r="4" fill={dot} /><Circle cx="56" cy="73" r="5" fill={dot} /><Circle cx="58" cy="60" r="3" fill={dot} />
       </>
     );
   }
