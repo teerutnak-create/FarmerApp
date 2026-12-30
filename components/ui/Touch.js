@@ -3,7 +3,7 @@
 // เบาเครื่อง: ใช้ค่า Animated ตัวเดียวต่อปุ่ม และใช้ native driver บนมือถือ
 import { forwardRef, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Platform, Pressable, StyleSheet } from 'react-native';
-import { themeStyle, useBrandRole, useThemeMode } from './theme';
+import { BRAND, lastBackground, themeStyle, useBrandRole, useThemeMode } from './theme';
 import { WithBackground } from './Primitives';
 import { buttonShape } from './shape';
 
@@ -18,6 +18,19 @@ const scaleFor = (width, height) => {
   if (size >= 280) return 0.985;
   if (size >= 120) return 0.96;
   return 0.92;
+};
+
+// ปุ่มหลักสีสด: มีขอบล่างเข้มให้ดูนูนน่ากด (เงาด้านใน จึงไม่ทำให้ขนาดปุ่มเปลี่ยน)
+const EDGE = Object.fromEntries(Object.values(BRAND).map((family) => [family.accent, { boxShadow: `inset 0 -4px 0 ${family.leaf}` }]));
+const raisedEdge = (flat, size) =>
+  size && size.height >= 40 && size.width / size.height >= 1.3 && !flat.boxShadow && !flat.borderBottomWidth
+    ? EDGE[lastBackground(flat)]
+    : null;
+
+// ปุ่มที่เตี้ยกว่า 44: ขยายพื้นที่กดออกด้านบน/ล่างข้างละไม่เกิน 6 (ไม่ให้ทับปุ่มข้างเคียง)
+const easierHit = (size) => {
+  const extra = size ? Math.min(6, Math.ceil((44 - size.height) / 2)) : 0;
+  return extra > 0 ? { top: extra, bottom: extra } : undefined;
 };
 
 let reduceMotion = false;
@@ -51,6 +64,7 @@ export const TouchableOpacity = forwardRef(function TouchableOpacity(
   );
 
   const flat = StyleSheet.flatten(style) || {};
+  const edge = raisedEdge(flat, size);
   const baseOpacity = flat.opacity ?? 1;
   const dim = activeOpacity !== undefined ? Math.min(0.5, Math.max(0, 1 - activeOpacity)) : PRESS_DIM;
 
@@ -74,9 +88,10 @@ export const TouchableOpacity = forwardRef(function TouchableOpacity(
   return (
     <AnimatedPressable
       ref={ref}
+      hitSlop={easierHit(size)}
       {...props}
       disabled={disabled}
-      style={[style, { opacity, transform: [{ scale }] }]}
+      style={[style, edge, { opacity, transform: [{ scale }] }]}
       onLayout={(event) => {
         const { width, height } = event.nativeEvent.layout;
         squash.setValue(reduceMotion ? 0 : 1 - scaleFor(width, height));

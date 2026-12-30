@@ -14,8 +14,8 @@ import { POOLS, POOL_SEASON_YEAR } from '../../data/farmerNetwork';
 import { listMembers, summarizeGroup, summarizePool } from '../../services/farmerNetworkService';
 
 const PALETTE = {
-  light: { organic: '#008a17', conversion: '#257de0', general: '#9aa5b1', waiting: '#cfd6dd', track: '#e6efe9', ink: '#0e3b2c', muted: '#5f6f66', bar: '#1d6b4e', surface: '#ffffff' },
-  dark: { organic: '#0aac23', conversion: '#338ced', general: '#6b7a89', waiting: '#3c4a57', track: '#23382d', ink: '#e6f4ec', muted: '#9fb5a8', bar: '#36d695', surface: '#16291f' },
+  light: { organic: '#22a06b', conversion: '#257de0', general: '#9aa5b1', waiting: '#cfd6dd', track: '#e6efe9', ink: '#0e3b2c', muted: '#5f6f66', bar: '#1d6b4e', surface: '#ffffff' },
+  dark: { organic: '#36d695', conversion: '#338ced', general: '#6b7a89', waiting: '#3c4a57', track: '#23382d', ink: '#e6f4ec', muted: '#9fb5a8', bar: '#36d695', surface: '#16291f' },
 };
 
 const STAGES = ['เตรียมดิน', 'หว่าน', 'บำรุง', 'เก็บเกี่ยว'];

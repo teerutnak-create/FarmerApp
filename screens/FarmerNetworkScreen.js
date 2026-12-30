@@ -506,7 +506,7 @@ export default function FarmerNetworkScreen({ user }) {
             : [
                 { key: 'members', label: `สมาชิก (${members.length})` },
                 { key: 'pool', label: 'กองกลาง' },
-                { key: 'find', label: isOfficer ? 'ค้นหา/รับสมัคร' : 'ค้นหา' },
+                { key: 'find', label: isOfficer ? 'รับสมัคร' : 'ค้นหา' },
               ]),
           ...(isOfficer ? [{ key: 'invites', label: `ใบสมัคร${pendingCount ? ` (${pendingCount})` : ''}` }] : []),
         ].map((item) => (
@@ -780,7 +780,7 @@ export default function FarmerNetworkScreen({ user }) {
               ? 'งานในแอป: ตรวจเอกสาร ลงตรวจแปลง · งานนอกแอป (ประชุม ลงนาม รับเงิน เซ็นสัญญา อบรม): ทำแล้วมาติ๊กพร้อมวันที่และรูปหลักฐาน'
               : 'ติดตามใบสมัครที่คุณยื่นหรือกรอกแทน · เจ้าหน้าที่ของกลุ่มเป็นผู้ดำเนินการแต่ละขั้น'}
           </Text>
-          {visibleApps.length === 0 && <Text style={n.empty}>ยังไม่มีใบสมัคร ไปที่แท็บ "ค้นหา/รับสมัคร" เพื่อบันทึกใบสมัครที่ได้รับ</Text>}
+          {visibleApps.length === 0 && <Text style={n.empty}>ยังไม่มีใบสมัคร ไปที่แท็บ "รับสมัคร" เพื่อบันทึกใบสมัครที่ได้รับ</Text>}
           {visibleApps.map((app) => (
             <ApplicationCard key={app.id} app={app} state={state} user={user} run={run} />
           ))}
@@ -811,8 +811,8 @@ const n = StyleSheet.create({
   quotaSub: { fontSize: 12, color: '#7a887f' },
   quotaTrack: { height: 18, borderRadius: 9, overflow: 'hidden' },
   quotaFill: { height: 18, borderRadius: 9 },
-  tabs: { flexDirection: 'row', backgroundColor: '#eaf2ea', borderRadius: 16, padding: 4, gap: 4 },
-  tab: { flex: 1, paddingVertical: 10, borderRadius: 12, alignItems: 'center' },
+  tabs: { flexDirection: 'row', flexWrap: 'wrap', backgroundColor: '#eaf2ea', borderRadius: 26, padding: 4, gap: 2 },
+  tab: { flexGrow: 1, minHeight: 46, paddingHorizontal: 8, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   tabActive: { backgroundColor: '#1f8a4c' },
   tabText: { fontSize: 14, fontWeight: '700', color: '#4b5b52' },
   tabTextActive: { color: '#ffffff' },
@@ -830,11 +830,11 @@ const n = StyleSheet.create({
   badge: { borderRadius: 12, paddingHorizontal: 8, paddingVertical: 4 },
   badgeText: { fontSize: 12, fontWeight: '700' },
   statRow: { flexDirection: 'row', gap: 6, marginTop: 8 },
-  stat: { flex: 1, backgroundColor: '#f1f6f0', borderRadius: 12, paddingVertical: 8, alignItems: 'center' },
+  stat: { flex: 1, backgroundColor: '#f1f6f0', borderRadius: 11, paddingHorizontal: 2, paddingVertical: 8, alignItems: 'center' },
   statNum: { fontSize: 16, fontWeight: '800', color: '#1d2a22' },
   statLabel: { fontSize: 11, color: '#5f6f66', textAlign: 'center' },
   expandHint: { fontSize: 12, color: '#1f8a4c', fontWeight: '700', marginTop: 8, textAlign: 'center' },
-  expandBtn: { marginTop: 10, borderRadius: 14, borderWidth: 1.5, borderColor: '#1f8a4c', paddingVertical: 12, alignItems: 'center' },
+  expandBtn: { marginTop: 10, borderRadius: 14, borderWidth: 1.5, borderColor: '#1f8a4c', paddingVertical: 12, paddingHorizontal: 14, alignItems: 'center' },
   expandBtnText: { fontSize: 17, fontWeight: '800', color: '#1f8a4c' },
   detailBox: { gap: 10 },
   reachLine: { fontSize: 13, color: '#1f6f43', fontWeight: '600', marginTop: 2 },
@@ -843,7 +843,7 @@ const n = StyleSheet.create({
   reachTitle: { fontSize: 15, fontWeight: '800', color: '#1f6f43' },
   reachText: { fontSize: 13, color: '#3f4f46' },
   creditLine: { fontSize: 13, color: '#8a5a00', fontWeight: '700', marginTop: 2 },
-  historyBtn: { borderRadius: 14, backgroundColor: '#fff8e6', borderWidth: 1.5, borderColor: '#f3d58b', paddingVertical: 12, alignItems: 'center' },
+  historyBtn: { borderRadius: 14, backgroundColor: '#fff8e6', borderWidth: 1.5, borderColor: '#f3d58b', paddingVertical: 12, paddingHorizontal: 14, alignItems: 'center' },
   historyBtnText: { fontSize: 17, fontWeight: '800', color: '#8a5a00' },
   renewBox: { backgroundColor: '#fff7ed', borderRadius: 16, padding: 14, gap: 4, borderWidth: 1.5, borderColor: '#fed7aa' },
   expiredBox: { backgroundColor: '#fef2f2', borderColor: '#fecaca' },
@@ -906,7 +906,7 @@ const n = StyleSheet.create({
   shareRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
   shareName: { fontSize: 14, fontWeight: '700', color: '#1d2a22' },
   shareTrack: { height: 6, backgroundColor: '#eaf2ea', borderRadius: 4, overflow: 'hidden', marginTop: 4 },
-  shareFill: { height: 6, backgroundColor: '#2f6fd6', borderRadius: 4 },
+  shareFill: { height: 6, backgroundColor: '#1f8a4c', borderRadius: 4 },
   shareKg: { fontSize: 13, color: '#3f4f46', minWidth: 78, textAlign: 'right' },
   sharePct: { fontSize: 14, fontWeight: '800', color: '#1d2a22', minWidth: 52, textAlign: 'right' },
   fieldLabel: { fontSize: 13, fontWeight: '700', color: '#1d2a22' },

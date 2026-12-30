@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Modal, StyleSheet } from 'react-native';
 import { ScrollView, View } from '../ui/Primitives';
 import { TouchableOpacity } from '../ui/Touch';
+import { RiceStage } from '../ui/FarmArt';
 import { Text } from '../ui/Typography';
 import { RECEIPT_SECTION_LABEL, listReceipts } from '../../services/receiptService';
 import { fmtBaht, fmtQty } from '../../services/supplyWithdrawalService';
@@ -134,7 +135,7 @@ export default function ReceiptsView({ actor, farmerId, farmerName = '', groupNa
         <Text style={st.error}>{error}</Text>
       ) : shown.length === 0 ? (
         <View style={st.empty}>
-          <Text style={{ fontSize: 34 }}>🧾</Text>
+          <RiceStage stage={2} size={96} faded />
           <Text style={st.emptyTitle}>ยังไม่มีใบเสร็จ</Text>
           <Text style={st.emptySub}>
             {includeWithdrawals

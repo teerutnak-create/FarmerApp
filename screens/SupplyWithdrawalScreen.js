@@ -5,6 +5,7 @@ import { Alert, Platform, StyleSheet } from 'react-native';
 import { ActivityIndicator, ScrollView, View } from '../components/ui/Primitives';
 import { TouchableOpacity } from '../components/ui/Touch';
 import { Text, TextInput } from '../components/ui/Typography';
+import FarmHeader from '../components/ui/FarmHeader';
 import { notify } from '../utils/notify';
 import { syncMemberAdd, syncMemberRemove } from '../services/groupMemberService';
 import {
@@ -25,7 +26,18 @@ import {
   voidSupplyWithdrawal,
 } from '../services/supplyWithdrawalService';
 import { ActionButton, EmptyBox, PromptModal, SlipModal, WithdrawalCard } from '../components/supply/SupplyParts';
-import { CreditLedger, MyRequestsView, RequestView, cartItems, pickupDateFor } from '../components/supply/FarmerSupplyViews';
+import { cartItems, pickupDateFor } from '../components/supply/FarmerSupplyViews';
+import {
+  CartBar,
+  FarmerCatalog,
+  FarmerCredit,
+  FarmerHeader,
+  FarmerLoadError,
+  FarmerLoading,
+  FarmerRequests,
+  FarmerSheet,
+  FarmerTabBar,
+} from '../components/supply/FarmerSupplyScreenParts';
 import {
   CatalogItemModal,
   CreditAdminView,
@@ -64,7 +76,10 @@ export default function SupplyWithdrawalScreen({ user, role = 'farmer', farmers 
   const [cart, setCart] = useState({});
   const [pickup, setPickup] = useState('none');
   const [note, setNote] = useState('');
-  const [submitting, setSubmitting] = useState(false);
+  const [sheet, setSheet] = useState(null); // แผ่นด้านล่าง: checkout · cancel · receive · grow
+  const [sheetBusy, setSheetBusy] = useState(false);
+  const [sheetError, setSheetError] = useState('');
+  const [retrying, setRetrying] = useState(false);
 
   // หน้าต่างย่อย
   const [slipRow, setSlipRow] = useState(null);
@@ -141,22 +156,15 @@ export default function SupplyWithdrawalScreen({ user, role = 'farmer', farmers 
   const pickupRows = rows.filter((r) => r.status === 'approved' || r.status === 'handed_over');
   const overdueCount = rows.filter((r) => isOverdue(r)).length;
   const activeMine = rows.filter((r) => ['requested', 'approved', 'handed_over'].includes(r.status)).length;
-  const myBalance = data.ledger.reduce((sum, l) => sum + Number(l.amount || 0), 0);
 
-  const tabs = isManager
-    ? [
-        { key: 'inbox', label: 'คำขอใหม่', count: inbox.length },
-        { key: 'pickup', label: 'รอรับของ', count: pickupRows.length, alert: overdueCount > 0 },
-        { key: 'all', label: 'ทั้งหมด' },
-        { key: 'stock', label: 'คลัง' },
-        { key: 'credit', label: 'ยอดค้าง' },
-        { key: 'members', label: 'สมาชิก' },
-      ]
-    : [
-        { key: 'stock', label: 'คลังวิสาหกิจ' },
-        { key: 'mine', label: 'คำขอของฉัน', count: activeMine },
-        { key: 'credit', label: 'ยอดค้าง', badge: myBalance < 0 ? '!' : '' },
-      ];
+  const tabs = [
+    { key: 'inbox', label: 'คำขอใหม่', count: inbox.length },
+    { key: 'pickup', label: 'รอรับของ', count: pickupRows.length, alert: overdueCount > 0 },
+    { key: 'all', label: 'ทั้งหมด' },
+    { key: 'stock', label: 'คลัง' },
+    { key: 'credit', label: 'ยอดค้าง' },
+    { key: 'members', label: 'สมาชิก' },
+  ];
 
   const searchedRows = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -167,33 +175,43 @@ export default function SupplyWithdrawalScreen({ user, role = 'farmer', farmers 
   }, [rows, search, nameOf]);
 
   // ───── ฝั่งเกษตรกร ─────
-  const handleSubmitRequest = async () => {
-    const items = cartItems(cart);
-    if (items.length === 0) return;
-    setSubmitting(true);
-    const ok = await act(
-      () => submitSupplyRequest(user, { items, pickupDate: pickupDateFor(pickup), note }),
-      'ส่งคำขอแล้ว ✅',
-      'รอกรรมการวิสาหกิจตรวจและอนุมัติ เมื่ออนุมัติแล้วจะได้เลขสลิปสำหรับไปรับของ'
-    );
-    setSubmitting(false);
-    if (ok) {
-      setCart({});
-      setNote('');
-      setPickup('none');
-      setTab('mine');
+  const openSheet = (next) => {
+    setSheetError('');
+    setSheet(next);
+  };
+
+  const handleSheetSubmit = async () => {
+    const { kind, row } = sheet;
+    setSheetBusy(true);
+    setSheetError('');
+    try {
+      if (kind === 'checkout') {
+        await submitSupplyRequest(user, { items: cartItems(cart), pickupDate: pickupDateFor(pickup), note });
+        setCart({});
+        setNote('');
+        setPickup('none');
+        setTab('mine');
+        setSheet({ kind: 'grow', stage: 1, title: 'ส่งคำขอแล้ว', text: 'รอกรรมการวิสาหกิจตรวจ ต้นข้าวจะโตขึ้นทุกครั้งที่คำขอคืบหน้า' });
+      } else if (kind === 'cancel') {
+        await cancelSupplyRequest(user, row.id);
+        setSheet(null);
+      } else {
+        await confirmSupplyReceipt(user, row.id);
+        setSheet({ kind: 'grow', stage: 4, title: 'รับของเรียบร้อย', text: `สลิป ${row.slip_no} เสร็จสิ้นแล้ว ขอให้ได้ผลผลิตดี` });
+      }
+      await reload();
+    } catch (error) {
+      setSheetError(error?.message || 'ทำรายการไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
+    } finally {
+      setSheetBusy(false);
     }
   };
 
-  const handleCancel = (row) =>
-    confirmAction('ยกเลิกคำขอ', `ยกเลิกคำขอ ${row.request_no} ใช่หรือไม่?`, () =>
-      act(() => cancelSupplyRequest(user, row.id), 'ยกเลิกคำขอแล้ว')
-    );
-
-  const handleConfirm = (row) =>
-    confirmAction('ยืนยันรับของ', `ได้รับของตามสลิป ${row.slip_no} ครบแล้วใช่หรือไม่?`, () =>
-      act(() => confirmSupplyReceipt(user, row.id), 'ยืนยันรับของแล้ว ✅', 'สลิปนี้เสร็จสิ้นและถูกล็อกแล้ว')
-    );
+  const handleRetry = async () => {
+    setRetrying(true);
+    await reload();
+    setRetrying(false);
+  };
 
   // ───── ฝั่งกรรมการวิสาหกิจ ─────
   const handleApprove = async (payload) => {
@@ -347,28 +365,6 @@ export default function SupplyWithdrawalScreen({ user, role = 'farmer', farmers 
         </View>
       );
     }
-    if (!isManager) {
-      if (tab === 'stock') {
-        return (
-          <RequestView
-            catalog={data.catalog}
-            cart={cart}
-            setCart={setCart}
-            pickup={pickup}
-            setPickup={setPickup}
-            note={note}
-            setNote={setNote}
-            onSubmit={handleSubmitRequest}
-            busy={submitting}
-            accent={accent}
-          />
-        );
-      }
-      if (tab === 'mine') {
-        return <MyRequestsView rows={rows} accent={accent} onOpen={setSlipRow} onCancel={handleCancel} onConfirm={handleConfirm} />;
-      }
-      return <CreditLedger ledger={data.ledger} accent={accent} />;
-    }
     if (tab === 'inbox') return renderManagerRows(inbox, 'ไม่มีคำขอที่รอตรวจ', 'คำขอใหม่จากเกษตรกรจะขึ้นที่นี่ทันที');
     if (tab === 'pickup') {
       const sorted = [...pickupRows].sort((a, b) => Number(isOverdue(b)) - Number(isOverdue(a)));
@@ -409,34 +405,64 @@ export default function SupplyWithdrawalScreen({ user, role = 'farmer', farmers 
   };
 
   // เกษตรกรที่ไม่ใช่สมาชิก: ไม่แสดงอะไรของระบบเบิกเลย และปิดหน้านี้ทันที
-  const blocked = !isManager && !loading && !amMember;
+  // ต้องโหลดสำเร็จก่อนจึงจะรู้ว่าไม่ใช่สมาชิก (เน็ตหลุดไม่ใช่เหตุผลให้ปิดหน้า)
+  const loaded = data !== EMPTY;
+  const blocked = !isManager && loaded && !amMember;
   useEffect(() => {
     if (blocked && onClose) onClose();
   }, [blocked, onClose]);
-  if (!isManager && (loading || !amMember)) {
-    return <View style={[st.container, { backgroundColor: bg }]} />;
+  if (blocked) return <View style={[st.container, { backgroundColor: bg }]} />;
+
+  if (!isManager) {
+    return (
+      <View style={[st.container, { backgroundColor: bg }]}>
+        <ScrollView key={tab} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          <FarmerHeader tab={tab} name={user?.name} onClose={onClose} />
+          <View style={st.farmerBody}>
+            {!loaded && loading && <FarmerLoading />}
+            {!loading && errorText ? <FarmerLoadError message={errorText} onRetry={handleRetry} busy={retrying} /> : null}
+            {loaded && data.isDemo && <Text style={st.farmerNote}>บัญชีทดลอง: ข้อมูลการเบิกเก็บในเครื่องนี้เท่านั้น</Text>}
+            {loaded && tab === 'stock' && <FarmerCatalog catalog={data.catalog} cart={cart} setCart={setCart} />}
+            {loaded && tab === 'mine' && (
+              <FarmerRequests
+                rows={rows}
+                onOpen={setSlipRow}
+                onCancel={(row) => openSheet({ kind: 'cancel', row })}
+                onConfirm={(row) => openSheet({ kind: 'receive', row })}
+              />
+            )}
+            {loaded && tab === 'credit' && <FarmerCredit ledger={data.ledger} />}
+          </View>
+        </ScrollView>
+        {loaded && tab === 'stock' && <CartBar cart={cart} catalog={data.catalog} onNext={() => openSheet({ kind: 'checkout' })} />}
+        <FarmerTabBar tab={tab} onChange={setTab} activeCount={activeMine} />
+        <FarmerSheet
+          sheet={sheet}
+          busy={sheetBusy}
+          error={sheetError}
+          onClose={() => setSheet(null)}
+          onSubmit={handleSheetSubmit}
+          checkout={{ cart, catalog: data.catalog, pickup, setPickup, note, setNote }}
+        />
+        {slipRow && (
+          <SlipModal row={slipRow} farmerName={nameOf(slipRow.farmer_id, slipRow)} accent={accent} onClose={() => setSlipRow(null)} />
+        )}
+      </View>
+    );
   }
 
   return (
     <View style={[st.container, { backgroundColor: bg }]}>
-      <View style={st.header}>
-        {onClose ? (
-          <TouchableOpacity style={[st.backBtn, { backgroundColor: isManager ? '#e0f2fe' : '#e8f5e9' }]} onPress={onClose}>
-            <Text style={[st.backText, { color: accent }]}>❮ กลับ</Text>
-          </TouchableOpacity>
-        ) : null}
-        <View style={{ flex: 1, marginLeft: onClose ? 10 : 0 }}>
-          <Text style={st.title}>🧾 ระบบเบิกสินค้า</Text>
-          <Text style={st.sub}>
-            {isManager ? 'ตรวจคำขอ · ออกสลิป · ส่งมอบ · คลังและยอดค้าง' : 'ดูของในคลัง · ขอเบิก · สลิปและยอดค้างของฉัน'}
-          </Text>
-        </View>
-        {isManager && (
-          <TouchableOpacity style={[st.addBtn, { backgroundColor: accent }]} onPress={() => setWalkinOpen(true)}>
-            <Text style={st.addText}>＋ เบิกหน้าร้าน</Text>
+      <FarmHeader
+        title="งานเบิกสินค้า"
+        subtitle="ตรวจคำขอ ส่งมอบ คลัง ยอดค้าง"
+        onBack={onClose}
+        right={(
+          <TouchableOpacity style={st.addBtn} onPress={() => setWalkinOpen(true)} accessibilityRole="button">
+            <Text style={st.addText}>＋ หน้าร้าน</Text>
           </TouchableOpacity>
         )}
-      </View>
+      />
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={st.tabsScroll} contentContainerStyle={st.tabs}>
         {tabs.map((t) => {
@@ -446,7 +472,7 @@ export default function SupplyWithdrawalScreen({ user, role = 'farmer', farmers 
               <Text style={[st.tabText, on && { color: '#ffffff' }]}>
                 {t.label}
                 {t.count ? ` (${t.count})` : ''}
-                {t.alert || t.badge ? ' ⚠️' : ''}
+                {t.alert ? ' ⚠️' : ''}
               </Text>
             </TouchableOpacity>
           );
@@ -455,7 +481,7 @@ export default function SupplyWithdrawalScreen({ user, role = 'farmer', farmers 
 
       <ScrollView contentContainerStyle={st.body} showsVerticalScrollIndicator={false}>
         {data.isDemo && <Text style={st.demoNote}>บัญชีทดลอง: ข้อมูลการเบิกเก็บในเครื่องนี้เท่านั้น</Text>}
-        {isManager && overdueCount > 0 && tab !== 'pickup' && (
+        {overdueCount > 0 && tab !== 'pickup' && (
           <TouchableOpacity style={st.overdueBox} onPress={() => setTab('pickup')}>
             <Text style={st.overdueText}>⏰ มีสลิป {overdueCount} ใบที่เลยวันนัดรับเกิน 7 วัน · แตะเพื่อดู</Text>
           </TouchableOpacity>
@@ -503,17 +529,14 @@ export default function SupplyWithdrawalScreen({ user, role = 'farmer', farmers 
 
 const st = StyleSheet.create({
   container: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12, backgroundColor: '#ffffff', borderBottomWidth: 1, borderBottomColor: '#e2e8f0' },
-  backBtn: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999 },
-  backText: { fontWeight: '700', fontSize: 13 },
-  title: { fontSize: 16, fontWeight: '700', color: '#0f172a' },
-  sub: { fontSize: 11.5, color: '#64748b', marginTop: 1 },
-  addBtn: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999 },
-  addText: { color: '#ffffff', fontWeight: '700', fontSize: 12.5 },
-  tabsScroll: { flexGrow: 0, flexShrink: 0, backgroundColor: '#ffffff' },
+  addBtn: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 999, backgroundColor: '#ffffff' },
+  addText: { color: '#0e3b2c', fontWeight: '700', fontSize: 15 },
+  tabsScroll: { flexGrow: 0, flexShrink: 0 },
   tabs: { paddingHorizontal: 12, paddingVertical: 8, gap: 6 },
-  tab: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: '#cbd5e1', backgroundColor: '#ffffff' },
+  tab: { minHeight: 46, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 999, borderWidth: 1, borderColor: '#cbd5e1', backgroundColor: '#ffffff' },
   tabText: { fontSize: 13, fontWeight: '700', color: '#334155' },
+  farmerBody: { width: '100%', maxWidth: 1040, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 6, paddingBottom: 28, gap: 14 },
+  farmerNote: { fontSize: 15, lineHeight: 22, color: '#1d6b4e' },
   body: { padding: 14, gap: 10, paddingBottom: 40 },
   demoNote: { fontSize: 12, color: '#475569', backgroundColor: '#f1f5f9', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, overflow: 'hidden' },
   overdueBox: { backgroundColor: '#fef2f2', borderRadius: 12, padding: 10, borderWidth: 1, borderColor: '#fca5a5' },

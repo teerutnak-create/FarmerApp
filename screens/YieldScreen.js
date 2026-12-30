@@ -83,16 +83,6 @@ export default function YieldScreen({ user, onSave, onClose, initialData = null 
       <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
 
       {/* Header Bar */}
-      <View style={styles.topBar}>
-        <TouchableOpacity onPress={onClose} style={styles.backBtn} activeOpacity={0.7}>
-          <Text style={styles.backBtnText}>← ย้อนกลับ</Text>
-        </TouchableOpacity>
-        <Text style={styles.topTitle}>
-          {initialData ? 'แก้ไขผลผลิตข้าว' : 'บันทึกผลผลิตข้าว'}
-        </Text>
-        <View style={{ width: 60 }} />
-      </View>
-
       <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
         
         {/* ข้อ 1: แปลงนา */}

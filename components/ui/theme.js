@@ -79,7 +79,12 @@ export function ThemeProvider({ children }) {
 
 // ล็อกให้ส่วนนี้เป็นธีมสว่างเสมอ (เช่น หน้าล็อกอิน)
 export function ThemeLock({ mode = 'light', children }) {
-  return <ThemeContext.Provider value={mode}>{children}</ThemeContext.Provider>;
+  // ไม่รับสีพื้นหลังจากหน้าด้านนอก (ซึ่งอาจเป็นธีมมืด) ไม่อย่างนั้นตัวหนังสือจะถูกเปลี่ยนเป็นสีขาว
+  return (
+    <ThemeContext.Provider value={mode}>
+      <BackgroundContext.Provider value={null}>{children}</BackgroundContext.Provider>
+    </ThemeContext.Provider>
+  );
 }
 
 export const useThemeMode = () => useContext(ThemeContext);

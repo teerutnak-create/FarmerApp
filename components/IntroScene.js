@@ -36,11 +36,11 @@ const clamp = (value) => Math.min(1, Math.max(0, value));
 const progress = (time, start, duration) => clamp((time - start) / duration);
 const easeOut = (p) => 1 - (1 - p) ** 3;
 
-const cubicPoint = ([a, b, c, d], t, axis) => {
+export const cubicPoint = ([a, b, c, d], t, axis) => {
   const u = 1 - t;
   return u * u * u * a[axis] + 3 * u * u * t * b[axis] + 3 * u * t * t * c[axis] + t * t * t * d[axis];
 };
-const cubicSlope = ([a, b, c, d], t, axis) => {
+export const cubicSlope = ([a, b, c, d], t, axis) => {
   const u = 1 - t;
   return 3 * u * u * (b[axis] - a[axis]) + 6 * u * t * (c[axis] - b[axis]) + 3 * t * t * (d[axis] - c[axis]);
 };
@@ -56,7 +56,7 @@ const toCurve = (points) => {
   return { d: `M${a} C${b} ${c} ${d}`, length: Math.ceil(length) + 1 };
 };
 
-const STEMS = [
+export const STEMS = [
   { p: [[195, 520], [192, 420], [186, 300], [205, 212]], color: '#1d6b4e', width: 5, dur: 1.7, delay: 1.5 },
   { p: [[205, 212], [228, 150], [268, 160], [296, 238]], color: '#b8860b', width: 2.4, dur: 1.1, delay: 2.7 },
   { p: [[190, 520], [182, 430], [154, 342], [126, 288]], color: '#2f8a5f', width: 4.2, dur: 1.5, delay: 1.8 },

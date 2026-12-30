@@ -9,11 +9,10 @@ import {
 import { ScrollView, View, SafeAreaView } from '../components/ui/Primitives';
 import { TouchableOpacity } from '../components/ui/Touch';
 import { Text, TextInput } from '../components/ui/Typography';
-import { GRADIENTS, Gradient } from '../components/ui/Decor';
 import SearchResults from '../components/ui/SearchResults';
 import TabHeader from '../components/ui/TabHeader';
-import Svg, { Path } from 'react-native-svg';
-import { useThemeMode } from '../components/ui/theme';
+import FarmHeader, { HomeHero } from '../components/ui/FarmHeader';
+import { FarmScene, RiceStage, WeaveBand } from '../components/ui/FarmArt';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fetchLiveMoistureStatus } from '../utils/notify';
 import { s } from '../styles';
@@ -126,8 +125,8 @@ const MORE_FOCUS_TITLES = {
 };
 const FARMER_TAB_TITLES = {
   network: 'เครือข่าย',
-  notifications: 'ศูนย์การแจ้งเตือน',
-  news: 'ราคาและข่าวสาร',
+  notifications: 'แจ้งเตือน',
+  news: 'ราคาและข่าว',
   settings: 'บัญชีและตั้งค่า',
   chat: 'ห้องปรึกษา AI เกษตร',
   more: 'เมนูเพิ่มเติม',
@@ -242,7 +241,6 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
   const unreadReminderCount =
     reminderNow.getHours() >= 17 && shouldRemindForDate(logs, reminderNow) ? 1 : 0;
   const [page, setPage] = useState('home');
-  const themeMode = useThemeMode();
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
@@ -439,12 +437,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
   const renderSubPageWithBack = (title, content, onBack = goHomeDaily) => (
     <SafeAreaView style={f.safeArea}>
       <StatusBar barStyle="dark-content" />
-      <View style={f.subPageBackBar}>
-        <TouchableOpacity style={f.subPageBackBtn} onPress={onBack}>
-          <Text style={f.subPageBackBtnText}>{onBack === goHomeDaily ? '❮ ย้อนกลับหน้าหลัก' : '❮ กลับประวัติ'}</Text>
-        </TouchableOpacity>
-        <Text style={f.subPageBackTitle} numberOfLines={1}>{title}</Text>
-      </View>
+      <FarmHeader title={title} onBack={onBack} backLabel={onBack === goHomeDaily ? 'หน้าหลัก' : 'กลับ'} />
       <View style={{ flex: 1 }}>{content}</View>
       {tourOverlay}
     </SafeAreaView>
@@ -736,13 +729,10 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
 
       {/* 🟢 ส่วนหัว: หน้าหลักเป็นหัวคลื่นสีมิ้นต์ตามดีไซน์ แท็บอื่นเป็นหัวแบบย่อ */}
       {isHomeScreen ? (
-        <View style={hm.top}>
-          <Svg style={hm.wave} width="100%" height="100%" viewBox="0 0 390 250" preserveAspectRatio="none" pointerEvents="none">
-            <Path d="M0 0 H390 V204 C330 250 250 190 180 226 C110 258 50 236 0 248 Z" fill={themeMode === 'dark' ? '#0e3b2c' : '#54ffb1'} />
-          </Svg>
+        <HomeHero>
           <View style={hm.topRow}>
             <TouchableOpacity style={{ flex: 1, minWidth: 0 }} onPress={goHomeDaily} accessibilityLabel="กลับหน้าหลัก">
-              <Text style={hm.meta} numberOfLines={1}>{homeMetaLine}</Text>
+              <Text style={hm.meta} numberOfLines={2}>{homeMetaLine}</Text>
               <Text style={hm.hello}>สวัสดีครับ</Text>
               <Text style={hm.name} numberOfLines={1}>คุณ{user?.name || 'เกษตรกร'}</Text>
             </TouchableOpacity>
@@ -770,7 +760,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
               onChangeText={setSearchQuery}
             />
           </View>
-        </View>
+        </HomeHero>
       ) : (
       <>
       <TabHeader
@@ -877,6 +867,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
 
           {/* 🟢 ปุ่มหลัก: บันทึกงานวันนี้ */}
           <TouchableOpacity ref={(node) => { tourRefs.current.form = node; }} style={hm.cta} onPress={() => setPage('form')} accessibilityLabel="บันทึกงานวันนี้">
+            <View style={hm.ctaArt}><RiceStage stage={4} size={76} /></View>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={hm.ctaTitle}>บันทึกงานวันนี้</Text>
               <Text style={hm.ctaSub} numberOfLines={2}>จดงานในแปลง ใส่ปุ๋ย ให้น้ำ ได้ในไม่กี่แตะ</Text>
@@ -885,6 +876,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
           </TouchableOpacity>
 
           {/* 🟢 เมนูไอคอน 3 × 2 */}
+          <WeaveBand />
           <View style={hm.grid}>
             {homeTiles.map((tile) => (
               <TouchableOpacity key={tile.key} ref={(node) => { tourRefs.current[tile.key] = node; }} style={hm.tile} onPress={tile.onPress} accessibilityLabel={tile.label}>
@@ -898,7 +890,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
 
           {gapRisk.shouldAlert && (
             <TouchableOpacity
-              style={[hm.videoBtn, { backgroundColor: '#fef2f2', borderColor: '#fca5a5', borderWidth: 1.5, marginBottom: 10 }]}
+              style={[hm.videoBtn, { backgroundColor: '#fef2f2', borderColor: '#fca5a5', borderWidth: 1.5, marginBottom: 0 }]}
               onPress={() => setPage('gapRisk')}
               accessibilityLabel="แจ้งเตือนความเสี่ยง GAP สูง"
             >
@@ -912,7 +904,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
           )}
           {supplyMember && (
           <TouchableOpacity
-            style={[hm.videoBtn, { marginBottom: 10 }]}
+            style={[hm.videoBtn, { marginBottom: 0 }]}
             onPress={() => setPage('withdrawals')}
             accessibilityLabel="เบิกสินค้าจากวิสาหกิจ"
           >
@@ -925,7 +917,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
           </TouchableOpacity>
           )}
           <TouchableOpacity
-            style={[hm.videoBtn, { marginBottom: 10 }]}
+            style={[hm.videoBtn, { marginBottom: 0 }]}
             onPress={() => setPage('receipts')}
             accessibilityLabel="ใบเสร็จของฉัน"
           >
@@ -1044,7 +1036,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
 
                 <View style={f.videoPlayerBox}>
 
-                  <Gradient colors={GRADIENTS.farmer} />
+                  <View style={f.videoScene}><FarmScene viewBox="330 92 430 286" /></View>
                   <Text style={{ fontSize: 32 }}>🎬</Text>
                   <Text style={f.videoPlayingTitle}>{activeVideo.title}</Text>
                   <Text style={f.videoPlayingSub}>⏱️ {activeVideo.duration} • {activeVideo.desc}</Text>
@@ -1260,36 +1252,6 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
 
 const f = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: '#f5f8f4' },
-
-  // แถบปุ่มย้อนกลับสำหรับหน้าย่อยทั้ง 5 หน้า
-  subPageBackBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#f5f8f4',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    gap: 10,
-  },
-  subPageBackBtn: {
-    backgroundColor: '#ffffff',
-    borderWidth: 1.5,
-    borderColor: '#e3ebe4',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 999,
-    boxShadow: '0 3px 0 #e3ebe4',
-  },
-  subPageBackBtnText: {
-    color: '#1d2a22',
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  subPageBackTitle: {
-    flex: 1,
-    color: '#1d2a22',
-    fontSize: 15,
-    fontWeight: '800',
-  },
 
   // ปุ่มย้อนกลับในหน้าหลักเมื่อสลับไปแผนรายปี หรือ แดชบอร์ดรวมของกลุ่ม
   inlineBackBtn: {
@@ -1528,14 +1490,15 @@ const f = StyleSheet.create({
   // Videos
   videoPlayerBox: {
     overflow: 'hidden',
-    backgroundColor: '#1f8a4c',
+    backgroundColor: '#d2f3e2',
     borderRadius: 20,
     padding: 16,
     alignItems: 'center',
     marginBottom: 12,
   },
-  videoPlayingTitle: { color: '#ffffff', fontSize: 14, fontWeight: 'bold', textAlign: 'center', marginTop: 6 },
-  videoPlayingSub: { color: '#e8f5e9', fontSize: 11, textAlign: 'center', marginTop: 4 },
+  videoScene: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
+  videoPlayingTitle: { color: '#0e3b2c', fontSize: 17, fontWeight: 'bold', textAlign: 'center', marginTop: 6 },
+  videoPlayingSub: { color: '#0e3b2c', fontSize: 14, textAlign: 'center', marginTop: 4 },
   playBtn: { backgroundColor: '#ffffff', paddingVertical: 7, paddingHorizontal: 18, borderRadius: 20, marginTop: 10 },
   playBtnText: { color: '#15693a', fontWeight: 'bold', fontSize: 12 },
   videoContactInfo: { color: '#6b7280', fontSize: 10, textAlign: 'center', marginBottom: 10 },
@@ -1633,8 +1596,6 @@ const corners = (tl, tr, br, bl) => ({
 
 // หน้าหลักเกษตรกรตามดีไซน์ (หัวคลื่นมิ้นต์ การ์ดคู่ ปุ่มบันทึกสีเข้ม เมนู 4 × 2)
 const hm = StyleSheet.create({
-  top: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 44, position: 'relative', overflow: 'hidden' },
-  wave: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   topRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   meta: { fontSize: 13, color: '#0e3b2c' },
   hello: { fontSize: 26, fontWeight: '700', color: '#0e3b2c', lineHeight: 34, marginTop: 4 },
@@ -1658,6 +1619,7 @@ const hm = StyleSheet.create({
   chipText: { fontSize: 12, color: '#0e3b2c', fontWeight: '600' },
 
   cta: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#0e3b2c', ...corners(30, 30, 30, 30), paddingVertical: 16, paddingHorizontal: 20 },
+  ctaArt: { width: 62, height: 62, borderRadius: 31, backgroundColor: '#1d6b4e', alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' },
   ctaTitle: { fontSize: 19, fontWeight: '700', color: '#f1fff7' },
   ctaSub: { fontSize: 13, color: '#f1fff7', opacity: 0.85, marginTop: 2 },
   ctaArrow: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#54ffb1', alignItems: 'center', justifyContent: 'center' },
@@ -1665,7 +1627,7 @@ const hm = StyleSheet.create({
 
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 10 },
   tile: { width: '33.333%', alignItems: 'center', paddingHorizontal: 5 },
-  tileIcon: { alignSelf: 'stretch', height: 52, ...corners(20, 20, 20, 20), alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
+  tileIcon: { alignSelf: 'stretch', height: 64, ...corners(26, 26, 26, 10), alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
   tileLabel: { fontSize: 12, color: '#0e3b2c', textAlign: 'center' },
 
   videoBtn: {

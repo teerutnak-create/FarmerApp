@@ -224,16 +224,6 @@ export default function PhotoScreen({ onSave, onClose, initialData = null }) {
   return (
     <SafeAreaView style={styles.safeArea}>
       {/* Header Bar */}
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backBtn} onPress={onClose}>
-          <Text style={styles.backText}>← กลับ</Text>
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>
-          {initialData ? 'แก้ไขรูปภาพแปลงนา' : 'บันทึกรูปภาพประจำวัน'}
-        </Text>
-        <View style={{ width: 60 }} />
-      </View>
-
       <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
         {/* Card 1: เลือกแปลง */}
         <View style={styles.card}>

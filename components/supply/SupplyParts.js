@@ -5,6 +5,7 @@ import { ScrollView, View } from '../ui/Primitives';
 import { TouchableOpacity } from '../ui/Touch';
 import { Text, TextInput } from '../ui/Typography';
 import { SUPPLY_STATUS, fmtBaht, fmtQty, isOverdue } from '../../services/supplyWithdrawalService';
+import { RiceStage, WeaveBand } from '../ui/FarmArt';
 
 export const formatDateTime = (iso) => {
   if (!iso) return '-';
@@ -109,58 +110,53 @@ export function SlipModal({ row, farmerName, accent, onClose }) {
       <View style={sp.modalBg}>
         <View style={sp.slip}>
           <ScrollView contentContainerStyle={{ gap: 8 }} showsVerticalScrollIndicator={false}>
-            <Text style={sp.slipOrg}>กลุ่มวิสาหกิจชุมชน ต.ผักไหม</Text>
+            <Text style={slipSt.org}>กลุ่มวิสาหกิจชุมชน ต.ผักไหม</Text>
             <Text style={sp.slipTitle}>สลิปการเบิกสินค้า</Text>
-            <Text style={[sp.slipNo, { color: accent }]}>{row.slip_no || row.request_no || 'บันทึกแบบเดิม'}</Text>
-            {row.slip_no && row.request_no ? <Text style={sp.slipSub}>เลขคำขอ {row.request_no}</Text> : null}
+            <Text style={[slipSt.no, { color: accent }]}>{row.slip_no || row.request_no || 'บันทึกแบบเดิม'}</Text>
+            {row.slip_no && row.request_no ? <Text style={slipSt.sub}>เลขคำขอ {row.request_no}</Text> : null}
             <StatusPill row={row} />
-            <View style={sp.slipDivider} />
-            <Text style={sp.slipLabel}>ผู้เบิก</Text>
-            <Text style={sp.slipValue}>คุณ{farmerName || row.farmer_name || row.farmer_id}</Text>
+            <WeaveBand color={accent} />
+            <Text style={slipSt.label}>ผู้เบิก</Text>
+            <Text style={slipSt.value}>คุณ{farmerName || row.farmer_name || row.farmer_id}</Text>
 
             {lines.length > 0 ? (
-              <View style={sp.table}>
-                <View style={[sp.tr, sp.th]}>
-                  <Text style={[sp.td, { flex: 2.2 }]}>รายการ</Text>
-                  <Text style={[sp.td, sp.num]}>จำนวน</Text>
-                  <Text style={[sp.td, sp.num]}>ราคา/หน่วย</Text>
-                  <Text style={[sp.td, sp.num]}>รวม</Text>
-                </View>
+              <View>
                 {lines.map((line) => {
                   const qty = lineQty(line, row.status);
                   return (
-                    <View key={line.id} style={sp.tr}>
-                      <Text style={[sp.td, { flex: 2.2 }]}>{line.item_name}</Text>
-                      <Text style={[sp.td, sp.num]}>{fmtQty(qty)} {line.unit}</Text>
-                      <Text style={[sp.td, sp.num]}>{fmtQty(line.unit_price)}</Text>
-                      <Text style={[sp.td, sp.num]}>{fmtQty((qty || 0) * (line.unit_price || 0))}</Text>
+                    <View key={line.id} style={[sp.rowBetween, slipSt.line]}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={slipSt.value}>{line.item_name}</Text>
+                        <Text style={slipSt.sub}>{fmtQty(qty)} {line.unit} × {fmtQty(line.unit_price)} บาท</Text>
+                      </View>
+                      <Text style={slipSt.value}>{fmtBaht((qty || 0) * (line.unit_price || 0))}</Text>
                     </View>
                   );
                 })}
                 {lines.some((l) => l.handed_qty !== null && l.approved_qty !== null && l.handed_qty < l.approved_qty) && (
-                  <Text style={sp.slipSub}>* บางรายการให้ไม่ครบตามที่อนุมัติ ตัวเลขด้านบนคือจำนวนที่ได้รับจริง</Text>
+                  <Text style={slipSt.sub}>* บางรายการให้ไม่ครบตามที่อนุมัติ ตัวเลขด้านบนคือจำนวนที่ได้รับจริง</Text>
                 )}
               </View>
             ) : (
-              <Text style={sp.slipValue}>{row.item_summary}</Text>
+              <Text style={slipSt.value}>{row.item_summary}</Text>
             )}
 
             <View style={sp.rowBetween}>
-              <Text style={sp.slipLabel}>ยอดรวม</Text>
-              <Text style={sp.slipTotal}>{fmtBaht(row.total_amount)}</Text>
+              <Text style={slipSt.label}>ยอดรวม</Text>
+              <Text style={slipSt.total}>{fmtBaht(row.total_amount)}</Text>
             </View>
             {['handed_over', 'completed'].includes(row.status) && Number(row.total_amount) > 0 && (
-              <Text style={sp.slipSub}>ยอดนี้บันทึกเป็นยอดค้างเครดิต หักออกเมื่อแบ่งรายได้จากการขายผลผลิต</Text>
+              <Text style={slipSt.sub}>ยอดนี้บันทึกเป็นยอดค้างเครดิต หักออกเมื่อแบ่งรายได้จากการขายผลผลิต</Text>
             )}
-            {row.note ? <Text style={sp.slipSub}>หมายเหตุเกษตรกร: {row.note}</Text> : null}
-            {row.officer_note ? <Text style={sp.slipSub}>หมายเหตุจากกรรมการ: {row.officer_note}</Text> : null}
-            {row.pickup_date ? <Text style={sp.slipSub}>วันนัดรับ: {formatDate(row.pickup_date)}</Text> : null}
+            {row.note ? <Text style={slipSt.sub}>หมายเหตุเกษตรกร: {row.note}</Text> : null}
+            {row.officer_note ? <Text style={slipSt.sub}>หมายเหตุจากกรรมการ: {row.officer_note}</Text> : null}
+            {row.pickup_date ? <Text style={slipSt.sub}>วันนัดรับ: {formatDate(row.pickup_date)}</Text> : null}
 
-            <View style={sp.slipDivider} />
+            <WeaveBand color={accent} />
             {steps.map(([label, at]) => (
               <View key={label} style={sp.rowBetween}>
-                <Text style={sp.stepLabel}>✓ {label}</Text>
-                <Text style={sp.stepAt}>{formatDateTime(at)}</Text>
+                <Text style={slipSt.step}>✓ {label}</Text>
+                <Text style={slipSt.sub}>{formatDateTime(at)}</Text>
               </View>
             ))}
             {row.status === 'rejected' && <Text style={sp.reason}>ไม่อนุมัติ: {row.rejected_reason}</Text>}
@@ -168,23 +164,38 @@ export function SlipModal({ row, farmerName, accent, onClose }) {
 
             {row.signed_paper_url ? (
               <>
-                <Text style={sp.slipLabel}>รูปใบเซ็นรับ</Text>
+                <Text style={slipSt.label}>รูปใบเซ็นรับ</Text>
                 <Image source={{ uri: row.signed_paper_url }} style={sp.slipImg} resizeMode="contain" />
               </>
             ) : null}
             {row.receipt_photo_url ? (
               <>
-                <Text style={sp.slipLabel}>รูปใบเสร็จ (บันทึกแบบเดิม)</Text>
+                <Text style={slipSt.label}>รูปใบเสร็จ (บันทึกแบบเดิม)</Text>
                 <Image source={{ uri: row.receipt_photo_url }} style={sp.slipImg} resizeMode="contain" />
               </>
             ) : null}
           </ScrollView>
-          <ActionButton label="ปิด" color={accent} onPress={onClose} />
+          <TouchableOpacity style={[slipSt.close, { backgroundColor: accent }]} onPress={onClose} accessibilityRole="button">
+            <Text style={slipSt.closeText}>ปิด</Text>
+          </TouchableOpacity>
         </View>
       </View>
     </Modal>
   );
 }
+
+const slipSt = StyleSheet.create({
+  org: { fontSize: 15, color: '#475569', textAlign: 'center' },
+  no: { fontSize: 28, lineHeight: 38, fontWeight: '700', textAlign: 'center' },
+  sub: { fontSize: 15, lineHeight: 22, color: '#475569' },
+  label: { fontSize: 15, fontWeight: '700', color: '#475569' },
+  value: { fontSize: 17, lineHeight: 25, fontWeight: '700', color: '#0f172a' },
+  total: { fontSize: 22, lineHeight: 31, fontWeight: '700', color: '#0f172a' },
+  line: { paddingVertical: 8 },
+  step: { fontSize: 15, lineHeight: 22, color: '#15803d', fontWeight: '600', flex: 1 },
+  close: { minHeight: 56, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  closeText: { fontSize: 18, fontWeight: '700', color: '#ffffff' },
+});
 
 // กล่องกรอกข้อความ (เหตุผล/จำนวน) ใช้แทน prompt ที่เว็บบางที่เปิดไม่ได้
 export function PromptModal({ prompt, onClose }) {
@@ -225,10 +236,10 @@ export function PromptModal({ prompt, onClose }) {
   );
 }
 
-export function EmptyBox({ icon = '🧾', title, sub }) {
+export function EmptyBox({ title, sub }) {
   return (
     <View style={[sp.card, { alignItems: 'center', paddingVertical: 26 }]}>
-      <Text style={{ fontSize: 30 }}>{icon}</Text>
+      <RiceStage stage={2} size={84} faded />
       <Text style={sp.emptyTitle}>{title}</Text>
       {sub ? <Text style={sp.emptySub}>{sub}</Text> : null}
     </View>
@@ -274,8 +285,8 @@ export const sp = StyleSheet.create({
   reason: { fontSize: 12.5, color: '#b91c1c', marginTop: 2 },
   openHint: { fontSize: 11.5, fontWeight: '700', marginTop: 4 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8, justifyContent: 'flex-end' },
-  actionBtn: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 9, alignItems: 'center', minHeight: 40, justifyContent: 'center' },
-  actionText: { fontSize: 13, fontWeight: '700' },
+  actionBtn: { borderRadius: 999, paddingHorizontal: 18, paddingVertical: 9, alignItems: 'center', minHeight: 46, justifyContent: 'center' },
+  actionText: { fontSize: 15, fontWeight: '700' },
   modalBg: { flex: 1, backgroundColor: 'rgba(15,23,42,0.7)', justifyContent: 'center', alignItems: 'center', padding: 16 },
   slip: { width: '100%', maxWidth: 440, maxHeight: '92%', backgroundColor: '#ffffff', borderRadius: 20, padding: 18, gap: 10 },
   slipOrg: { fontSize: 12, color: '#64748b', textAlign: 'center' },
@@ -298,7 +309,7 @@ export const sp = StyleSheet.create({
   emptyTitle: { fontSize: 15, fontWeight: '700', color: '#0f172a', marginTop: 6 },
   emptySub: { fontSize: 12.5, color: '#64748b', textAlign: 'center' },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  stepBtn: { width: 36, height: 36, borderRadius: 999, backgroundColor: '#f1f5f9', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#cbd5e1' },
+  stepBtn: { width: 44, height: 44, borderRadius: 999, backgroundColor: '#f1f5f9', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#cbd5e1' },
   stepBtnText: { fontSize: 17, fontWeight: '800', color: '#1e293b' },
   stepInput: { width: 64, textAlign: 'center', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 10, paddingVertical: 7, fontSize: 16, color: '#0f172a', backgroundColor: '#ffffff' },
 });

@@ -11,6 +11,7 @@ import { TouchableOpacity } from '../components/ui/Touch';
 import { FONT, Text, TextInput } from '../components/ui/Typography';
 import * as ImagePicker from 'expo-image-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import FarmHeader from '../components/ui/FarmHeader';
 import ReadAloudLabel from '../components/ReadAloudLabel';
 import { hasSelectionOrVoice } from '../utils/hasSelectionOrVoice';
 import { themeStyle, useBrandRole, useThemeMode } from '../components/ui/theme';
@@ -33,7 +34,6 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
   const themeBg = isOfficer ? '#f0f9ff' : '#f5f8f4';
   const themePrimary = isOfficer ? '#0284c7' : '#1b5e20';
   const themeSecondary = isOfficer ? '#0ea5e9' : '#16a34a';
-  const themeLight = isOfficer ? '#e0f2fe' : '#e8f5e9';
   const themeBorder = isOfficer ? '#bae6fd' : '#c8e6c9';
   const themeActiveBg = isOfficer ? '#e0f2fe' : '#dcfce7';
   const themeActiveBorder = isOfficer ? '#0284c7' : '#16a34a';
@@ -649,25 +649,15 @@ export default function DailyLogScreen({ onSave, onClose, isOfficer = false, tar
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: themeBg }]}>
+      {/* ฝั่งเกษตรกรมีหัวจออยู่แล้วใน FarmerScreen */}
+      {isOfficer && (
+        <FarmHeader
+          title={initialData ? 'แก้ไขบันทึกกิจกรรม' : 'บันทึกกิจกรรมแทน'}
+          subtitle={targetFarmer ? `คุณ${targetFarmer.name}` : undefined}
+          onBack={onClose}
+        />
+      )}
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        
-        {/* หัวข้อด้านบน */}
-        <View style={styles.header}>
-          <TouchableOpacity onPress={onClose} style={[styles.backBtn, { backgroundColor: themeLight }]}>
-            <Text style={[styles.backText, { color: themePrimary }]}>◀ ย้อนกลับ</Text>
-          </TouchableOpacity>
-          <View style={styles.headerTextBox}>
-            <Text style={[styles.headerTitle, { color: themePrimary }]}>
-              {initialData ? '✏️ แก้ไขบันทึกกิจกรรม' : isOfficer ? '📝 ฟอร์มเจ้าหน้าที่ (บันทึกแทน)' : '📝 บันทึกกิจกรรมแปลง'}
-            </Text>
-            {isOfficer && targetFarmer && (
-              <Text style={{ fontSize: 11, color: '#475569', marginTop: 2 }}>
-                กำลังบันทึกข้อมูลให้: คุณ{targetFarmer.name}
-              </Text>
-            )}
-          </View>
-        </View>
-
         {/* 1. เลือก วัน / เดือน / ปี (พ.ศ.) */}
         <View style={cardStyle}>
           <ReadAloudLabel
