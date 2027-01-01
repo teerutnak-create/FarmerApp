@@ -24,7 +24,6 @@ import { AUDIT_EVIDENCE, ICS_RULES, MEMBER_STATUS, STORAGE_CHECKS } from '../dat
 import { EvidenceSlot, RiskAssessment, riskProblem, riskSummary } from '../components/audit/AuditParts';
 import { pickPhoto } from '../lib/pickPhoto';
 import { buildAfl, findFarmer, loadNetworkState, massBalance } from '../services/farmerNetworkService';
-import * as ImagePicker from 'expo-image-picker';
 import DailyLogScreen from './DailyLogScreen';
 import FarmerNetworkScreen from './FarmerNetworkScreen';
 import OfficerFarmerHistoryScreen from './OfficerFarmerHistoryScreen';
@@ -192,14 +191,6 @@ const AUDIT_MODULES = [
     accent: '#0369a1',
   },
   {
-    key: 'ai',
-    icon: '🔬',
-    title: 'สแกนโรคพืช AI Scanner',
-    subtitle: 'วิเคราะห์ภาพใบ/ลำต้นและเก็บประวัติรายแปลง',
-    badgeBg: '#fef3c7',
-    accent: '#b45309',
-  },
-  {
     key: 'sensor',
     icon: '📡',
     title: 'IoT & สภาพอากาศเรียลไทม์',
@@ -300,7 +291,6 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
   const [homeTab, setHomeTab] = useState('dash'); // 'dash' หน้าหลักแบบย่อ | 'map' แผนที่ | 'farmers' รายชื่อเกษตรกร
   const [bottomTab, setBottomTab] = useState('home');
   const [auditTab, setAuditTab] = useState(null); // null = แสดงเมนูแนวตั้ง 4 รายการก่อนเลือก
-  const [aiCrop, setAiCrop] = useState(null); // null = เลือกพืช | 'rice' | 'soybean'
   const [selectedFarmer, setSelectedFarmer] = useState(null);
   const [historyFarmerId, setHistoryFarmerId] = useState(null);
   const [pendingSupply, setPendingSupply] = useState(0);
@@ -478,8 +468,6 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
   };
 
   // States สำหรับ AI & Sensor
-  const [aiHistory, setAiHistory] = useState({});
-  const [aiLoading, setAiLoading] = useState(false);
   const [btConnected, setBtConnected] = useState(false);
   const [sensorData, setSensorData] = useState({ moisture: '--', temp: '--', sunlight: '--', rain: '--' });
   const [sensorLoading, setSensorLoading] = useState(false);
@@ -967,14 +955,12 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
     setLotId(''); // เปลี่ยนเกษตรกรแล้วต้องอนุมัติล็อตใหม่
     setCurrentPage('audit');
     setAuditTab(null); // แสดงเมนูแนวตั้งให้เลือกก่อน
-    setAiCrop(null);
   };
 
   const openAuditModule = (key) => {
     const target = selectedFarmer || farmersList[0];
     if (!target) return;
     setSelectedFarmer(target);
-    setAiCrop(null);
     setAuditTab(key);
     setCurrentPage('audit');
   };
@@ -1281,81 +1267,6 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
     showAlert('อนุมัติสำเร็จ ✅', `รหัสล็อตสินค้า: ${generatedLot}\n${statusText(selectedMember)}`);
   };
 
-  const handleScanAI = async () => {
-    let permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (permissionResult.granted === false) {
-      showAlert('แจ้งเตือน', 'ต้องขออนุญาตเข้าถึงรูปภาพก่อนครับ');
-      return;
-    }
-
-    let pickerResult = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.8,
-    });
-
-    if (pickerResult.canceled) {
-      return;
-    }
-
-    const realImageUri = pickerResult.assets[0].uri;
-    setAiLoading(true);
-
-    try {
-      const formData = new FormData();
-      if (Platform.OS === 'web') {
-        const response = await fetch(realImageUri);
-        const blob = await response.blob();
-        formData.append('file', blob, 'upload.jpg');
-      } else {
-        formData.append('file', {
-          uri: realImageUri,
-          name: 'upload.jpg',
-          type: 'image/jpeg',
-        });
-      }
-
-      // ส่งชนิดพืช ('rice' หรือ 'soybean') ไปให้ app.py
-      formData.append('crop', aiCrop || 'rice');
-
-      const res = await fetch('https://576lb288-5000.asse.devtunnels.ms/predict', {
-        method: 'POST',
-        body: formData,
-      });
-
-      const result = await res.json();
-
-      if (res.ok) {
-        const now = new Date();
-        const timeString = now.toLocaleString('th-TH');
-
-        const newRecord = {
-          id: Date.now().toString(),
-          crop: aiCrop || 'rice',
-          image: realImageUri,
-          result: result,
-          timestamp: timeString,
-        };
-
-        setAiHistory((prevHistory) => {
-          const currentFarmerId = selectedFarmer.id;
-          const existingHistory = prevHistory[currentFarmerId] || [];
-          return {
-            ...prevHistory,
-            [currentFarmerId]: [newRecord, ...existingHistory],
-          };
-        });
-      } else {
-        showAlert('แจ้งเตือนจากเซิร์ฟเวอร์', result.error || 'เกิดข้อผิดพลาดในการวิเคราะห์');
-      }
-    } catch (error) {
-      console.error(error);
-      showAlert('เชื่อมต่อไม่ได้', 'กรุณาตรวจสอบลิงก์ VS Code ว่าตั้งเป็น Public หรือยัง');
-    } finally {
-      setAiLoading(false);
-    }
-  };
 
   if (currentPage === 'farmer_history') {
     return (
@@ -1862,11 +1773,8 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
             <View style={o.auditTopHeader}>
               <TouchableOpacity
                 onPress={() => {
-                  if (auditTab === 'ai' && aiCrop) {
-                    setAiCrop(null);
-                  } else if (auditTab) {
+                  if (auditTab) {
                     setAuditTab(null);
-                    setAiCrop(null);
                   } else {
                     setCurrentPage('home');
                   }
@@ -1874,9 +1782,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                 style={o.auditBackPill}
               >
                 <Text style={o.auditBackPillText}>
-                  {auditTab === 'ai' && aiCrop
-                    ? '❮ เลือกพืช'
-                    : auditTab
+                  {auditTab
                       ? '❮ เลือกหมวด'
                       : '❮ หน้าหลัก'}
                 </Text>
@@ -1910,7 +1816,6 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                       style={o.verticalMenuCard}
                       onPress={() => {
                         setAuditTab(mod.key);
-                        if (mod.key === 'ai') setAiCrop(null);
                       }}
                     >
                       <View style={[o.verticalMenuIconBox, { backgroundColor: mod.badgeBg }]}>
@@ -1938,7 +1843,6 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                     <TouchableOpacity
                       onPress={() => {
                         setAuditTab(null);
-                        setAiCrop(null);
                       }}
                     >
                       <Text style={o.changeModuleLink}>เปลี่ยนหมวด</Text>
@@ -2247,134 +2151,6 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
                     </View>
                   )}
 
-                  {auditTab === 'ai' && (
-                    !aiCrop ? (
-                      /* 🟢 ขั้นตอนเลือกชนิดพืช (ข้าว / ถั่วเหลือง) */
-                      <View style={o.verticalMenuWrapper}>
-                        <View style={o.verticalMenuBanner}>
-                          <Text style={o.verticalMenuBannerTitle}>เลือกชนิดพืชที่ต้องการสแกนด้วย AI</Text>
-                          <Text style={o.verticalMenuBannerSub}>
-                            แตะเลือกโมเดลพืชด้านล่างเพื่อเข้าสู่หน้าสแกนโรค
-                          </Text>
-                        </View>
-
-                        <TouchableOpacity
-                          activeOpacity={0.82}
-                          style={o.verticalMenuCard}
-                          onPress={() => setAiCrop('rice')}
-                        >
-                          <View style={[o.verticalMenuIconBox, { backgroundColor: '#e0f2fe' }]}>
-                            <Text style={{ fontSize: 24 }}>🌾</Text>
-                          </View>
-                          <View style={{ flex: 1, marginLeft: 12 }}>
-                            <Text style={o.verticalMenuTitle}>โมเดลตรวจโรคใบข้าว (Rice AI)</Text>
-                            <Text style={o.verticalMenuDesc}>
-                              วิเคราะห์ 4 โรคข้าวหลัก + ใบปกติ + ประเมินสีใบแนะนำปุ๋ย (DGCI)
-                            </Text>
-                          </View>
-                          <View style={o.verticalChevronCircle}>
-                            <Text style={{ color: '#0369a1', fontWeight: 'bold', fontSize: 15 }}>›</Text>
-                          </View>
-                        </TouchableOpacity>
-
-                        <TouchableOpacity
-                          activeOpacity={0.82}
-                          style={o.verticalMenuCard}
-                          onPress={() => setAiCrop('soybean')}
-                        >
-                          <View style={[o.verticalMenuIconBox, { backgroundColor: '#fef3c7' }]}>
-                            <Text style={{ fontSize: 24 }}>🫘</Text>
-                          </View>
-                          <View style={{ flex: 1, marginLeft: 12 }}>
-                            <Text style={o.verticalMenuTitle}>โมเดลตรวจโรคใบถั่วเหลือง (Soybean AI)</Text>
-                            <Text style={o.verticalMenuDesc}>
-                              วิเคราะห์โรคราสนิม ใบจุดตากบ ใบไหม้แบคทีเรีย และขาดโพแทสเซียม
-                            </Text>
-                          </View>
-                          <View style={o.verticalChevronCircle}>
-                            <Text style={{ color: '#b45309', fontWeight: 'bold', fontSize: 15 }}>›</Text>
-                          </View>
-                        </TouchableOpacity>
-                      </View>
-                    ) : (
-                      /* 🟢 หน้าสแกน AI ของพืชที่เลือก */
-                      <View style={o.minimalCard}>
-                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <Text style={o.minimalCardTitle}>
-                            {aiCrop === 'soybean'
-                              ? '🫘 สแกนโรคใบถั่วเหลือง (Soybean AI)'
-                              : '🌾 สแกนโรคใบข้าว (Rice AI)'}
-                          </Text>
-                          <TouchableOpacity onPress={() => setAiCrop(null)}>
-                            <Text style={o.changeModuleLink}>เปลี่ยนพืช</Text>
-                          </TouchableOpacity>
-                        </View>
-                        <Text style={[o.minimalCardSub, { marginBottom: 10 }]}>
-                          {aiCrop === 'soybean'
-                            ? 'เลือกรูปใบถั่วเหลืองเพื่อวิเคราะห์โรคและเก็บประวัติ'
-                            : 'เลือกรูปใบข้าวเพื่อวิเคราะห์โรคและประเมินสีใบ'}
-                        </Text>
-
-                        <View style={o.scannerBox}>
-                          <Text style={{ fontSize: 32, marginBottom: 6 }}>📷</Text>
-                          <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#075985' }}>
-                            {aiCrop === 'soybean'
-                              ? 'ถ่ายหรือเลือกรูปภาพใบถั่วเหลือง'
-                              : 'ถ่ายหรือเลือกรูปภาพใบข้าวในแปลง'}
-                          </Text>
-
-                          <TouchableOpacity
-                            style={[o.pillBtnPrimary, { marginTop: 12, paddingHorizontal: 20, opacity: aiLoading ? 0.7 : 1 }]}
-                            onPress={handleScanAI}
-                            disabled={aiLoading}
-                          >
-                            <Text style={o.pillBtnPrimaryText}>
-                              {aiLoading ? 'กำลังวิเคราะห์ด้วย AI...' : 'เริ่มวิเคราะห์ด้วย AI'}
-                            </Text>
-                          </TouchableOpacity>
-                        </View>
-
-                        {(aiHistory[selectedFarmer?.id] || [])
-                          .filter((item) => (item.crop || 'rice') === aiCrop)
-                          .map((item) => (
-                            <View key={item.id} style={[o.aiResultBox, { marginTop: 12 }]}>
-                              <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
-                                <Image source={{ uri: item.image }} style={{ width: 56, height: 56, borderRadius: 10, marginRight: 10 }} />
-                                <View>
-                                  <Text style={{ fontSize: 10, color: '#64748b' }}>
-                                    {item.crop === 'soybean' ? '🫘 โมเดลถั่วเหลือง' : '🌾 โมเดลข้าว'} · เวลาที่สแกน
-                                  </Text>
-                                  <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#1e293b' }}>{item.timestamp}</Text>
-                                </View>
-                              </View>
-
-                              <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#0369a1' }}>
-                                ✓ ผลการวิเคราะห์ AI (ความมั่นใจ {item.result.accuracy})
-                              </Text>
-                              <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#b91c1c', marginTop: 4 }}>
-                                ตรวจพบ: {item.result.disease}
-                              </Text>
-                              <Text style={{ fontSize: 12, color: '#334155', marginTop: 3 }}>
-                                คำแนะนำ: {item.result.advice}
-                              </Text>
-                            </View>
-                          ))}
-
-                        {/* หมายเหตุตัวเล็กแบบไม่เด่น */}
-                        <Text
-                          style={{
-                            fontSize: 10,
-                            color: '#94a3b8',
-                            textAlign: 'center',
-                            marginTop: 12,
-                            lineHeight: 15,
-                          }}
-                        >
-                          * หมายเหตุ: ผลการวิเคราะห์โรคและธาตุอาหารเป็นเพียงการประเมินเบื้องต้นจากภาพถ่ายเท่านั้น โปรดตรวจสอบอาการในแปลงจริงอย่างละเอียดอีกครั้ง
-                        </Text>
-                      </View>
-                    )
-                  )}
 
                   {auditTab === 'sensor' && (
                     <View style={o.minimalCard}>
