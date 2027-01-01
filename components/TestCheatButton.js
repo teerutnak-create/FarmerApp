@@ -38,6 +38,15 @@ const ACTIONS = [
   },
 ];
 
+// ยังไม่เป็นสมาชิก: ไม่พูดถึงระบบเบิก และไม่มีรายการที่ใช้ได้เฉพาะสมาชิก
+const NON_MEMBER_DESC = {
+  all: 'ลบใบสมัคร/คำขอเข้าร่วม · ลบบันทึกแปลงทั้งหมด',
+  logs: ACTIONS.find((a) => a.key === 'logs').desc,
+};
+const actionsFor = (member) => (member
+  ? ACTIONS
+  : ACTIONS.filter((a) => NON_MEMBER_DESC[a.key]).map((a) => ({ ...a, desc: NON_MEMBER_DESC[a.key] })));
+
 const summary = (r) => {
   const parts = [];
   if (r.withdrawals) parts.push(`ลบรายการเบิก ${r.withdrawals} รายการ`);
@@ -46,7 +55,7 @@ const summary = (r) => {
   return parts.length ? parts.join(' · ') : 'เรียบร้อย (ไม่มีข้อมูลให้ลบ)';
 };
 
-export default function TestCheatButton({ user, onDone }) {
+export default function TestCheatButton({ user, supplyMember = false, onDone }) {
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -77,7 +86,7 @@ export default function TestCheatButton({ user, onDone }) {
 
   return (
     <>
-      <View pointerEvents="box-none" style={st.position}>
+      <View style={st.position}>
         <TouchableOpacity style={st.fab} onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel="เมนูทดสอบ">
           <Text style={st.fabText}>🧪 ทดสอบ</Text>
         </TouchableOpacity>
@@ -103,7 +112,7 @@ export default function TestCheatButton({ user, onDone }) {
                 </View>
               </View>
             ) : (
-              ACTIONS.map((a) => (
+              actionsFor(supplyMember).map((a) => (
                 <TouchableOpacity key={a.key} style={[st.item, a.danger && st.itemDanger]} onPress={() => { setMessage(null); setPicked(a); }}>
                   <Text style={st.itemIcon}>{a.icon}</Text>
                   <View style={{ flex: 1 }}>
@@ -129,7 +138,7 @@ export default function TestCheatButton({ user, onDone }) {
 }
 
 const st = StyleSheet.create({
-  position: { position: 'absolute', left: 16, bottom: 96, zIndex: 999, elevation: 9 },
+  position: { alignItems: 'flex-start' }, // อยู่ท้ายหน้าหลัก ไม่ลอยทับเนื้อหา
   fab: {
     backgroundColor: '#fef3c7', borderColor: '#f59e0b', borderWidth: 1.5, borderRadius: 999,
     paddingHorizontal: 12, paddingVertical: 8,

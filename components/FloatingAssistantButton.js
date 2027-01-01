@@ -24,10 +24,16 @@ function constrainPosition(position, width, height) {
   };
 }
 
-export default function FloatingAssistantButton({ onPress, color = '#1f8a4c' }) {
+// ตำแหน่งเริ่มต้นกลางจอ (วัดเป็นระยะเลื่อนจากมุมขวาล่าง)
+const middleOf = (height) => ({ x: 0, y: BOTTOM_OFFSET + BUTTON_SIZE / 2 - height / 2 });
+
+// middle = เริ่มที่ขอบขวากลางจอแทนมุมขวาล่าง · buttonRef = ให้หน้าสอนใช้แอปหาตำแหน่งปุ่มจริงได้ แม้ผู้ใช้ลากไปที่อื่น
+export default function FloatingAssistantButton({ onPress, color = '#1f8a4c', middle = false, buttonRef }) {
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const positionRef = useRef(position);
+  const draggedRef = useRef(false);
+  const justDraggedRef = useRef(false); // บนเว็บ ปล่อยเมาส์หลังลากจะนับเป็นการกดด้วย
   const touchStartRef = useRef(null);
   const dragStartRef = useRef(null);
   const { width, height } = viewport;
@@ -42,14 +48,16 @@ export default function FloatingAssistantButton({ onPress, color = '#1f8a4c' }) 
   }, []);
 
   useEffect(() => {
-    const constrainedPosition = constrainPosition(positionRef.current, width, height);
+    const start = middle && height && !draggedRef.current ? middleOf(height) : positionRef.current;
+    const constrainedPosition = constrainPosition(start, width, height);
     positionRef.current = constrainedPosition;
     setPosition(constrainedPosition);
-  }, [width, height]);
+  }, [width, height, middle]);
 
   const handleTouchStartCapture = useCallback((event) => {
     const { pageX, pageY } = event.nativeEvent;
     touchStartRef.current = { x: pageX, y: pageY };
+    justDraggedRef.current = false;
     return false;
   }, []);
 
@@ -85,6 +93,8 @@ export default function FloatingAssistantButton({ onPress, color = '#1f8a4c' }) 
         width,
         height
       );
+      draggedRef.current = true;
+      justDraggedRef.current = true;
       positionRef.current = nextPosition;
       setPosition(nextPosition);
     },
@@ -110,14 +120,19 @@ export default function FloatingAssistantButton({ onPress, color = '#1f8a4c' }) 
       onResponderTerminate={handleResponderEnd}
     >
       <View
+        ref={buttonRef}
+        collapsable={false}
         style={[
           styles.position,
+          middle && !height && { opacity: 0 },
           { transform: [{ translateX: position.x }, { translateY: position.y }] },
         ]}
       >
         <TouchableOpacity
           style={[styles.button, { backgroundColor: color }]}
-          onPress={onPress}
+          onPress={() => {
+            if (!justDraggedRef.current) onPress?.();
+          }}
           activeOpacity={0.8}
           accessibilityRole="button"
           accessibilityLabel="เปิดห้องปรึกษา AI"

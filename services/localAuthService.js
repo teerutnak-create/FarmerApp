@@ -169,7 +169,7 @@ export const signUp = async ({ name, phone, dob, password, role }) => {
 
 // ---------- บัญชีผู้สมัคร (เจ้าหน้าที่สร้างให้ตอนรับใบสมัคร) ----------
 // ต้นแบบ: เก็บในเครื่องนี้เท่านั้น (isDemo = ไม่ซิงก์ Supabase) · ล็อกอินด้วยรหัสผู้สมัคร/รหัสสมาชิก หรือเบอร์โทร
-const randomPin = () => {
+export const randomPin = () => {
   const bytes = Crypto.getRandomBytes(4);
   const value = ((bytes[0] << 24) | (bytes[1] << 16) | (bytes[2] << 8) | bytes[3]) >>> 0;
   return String(100000 + (value % 900000));

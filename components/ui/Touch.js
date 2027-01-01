@@ -1,11 +1,11 @@
 // ปุ่มกดของแอป ใช้แทน TouchableOpacity ได้ทันที (props เหมือนเดิมทุกอย่าง)
-// ตอนกดปุ่มจะยุบลงเล็กน้อยและจางลงนิดหนึ่ง แล้วเด้งกลับเบาๆ เหมือนปุ่มบน iPhone
+// ตอนกดปุ่มจะยุบลงเล็กน้อยและจางลงนิดหนึ่ง แล้วคืนตัวโดยไม่เด้ง
 // เบาเครื่อง: ใช้ค่า Animated ตัวเดียวต่อปุ่ม และใช้ native driver บนมือถือ
 import { forwardRef, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Platform, Pressable, StyleSheet } from 'react-native';
 import { themeStyle, useBrandRole, useThemeMode } from './theme';
 import { WithBackground } from './Primitives';
-import { buttonShape } from './shape';
+import { buttonShape, quietBox } from './shape';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -16,8 +16,14 @@ const PRESS_DIM = 0.14;
 const scaleFor = (width, height) => {
   const size = Math.max(width, height);
   if (size >= 280) return 0.985;
-  if (size >= 120) return 0.96;
-  return 0.92;
+  if (size >= 120) return 0.98;
+  return 0.96;
+};
+
+// ปุ่มที่เตี้ยกว่า 44: ขยายพื้นที่กดออกด้านบน/ล่างข้างละไม่เกิน 6 (ไม่ให้ทับปุ่มข้างเคียง)
+const easierHit = (size) => {
+  const extra = size ? Math.min(6, Math.ceil((44 - size.height) / 2)) : 0;
+  return extra > 0 ? { top: extra, bottom: extra } : undefined;
 };
 
 let reduceMotion = false;
@@ -37,7 +43,8 @@ export const TouchableOpacity = forwardRef(function TouchableOpacity(
   // ขนาดจริงของปุ่ม ใช้เลือกทรงแคปซูล/วงกลม/การ์ดตามดีไซน์
   const [size, setSize] = useState(null);
   const shape = buttonShape(themed, size);
-  const style = shape ? [themed, shape] : themed;
+  const quiet = quietBox(themed);
+  const style = shape || quiet ? [themed, shape, quiet] : themed;
   const [press] = useState(() => new Animated.Value(0));
   // ระยะที่ปุ่มจะยุบ (ปรับตามขนาดปุ่มเมื่อวัดขนาดได้) เก็บเป็น Animated เพื่อไม่ต้อง render ใหม่
   const [squash] = useState(() => new Animated.Value(reduceMotion ? 0 : 0.04));
@@ -74,6 +81,7 @@ export const TouchableOpacity = forwardRef(function TouchableOpacity(
   return (
     <AnimatedPressable
       ref={ref}
+      hitSlop={easierHit(size)}
       {...props}
       disabled={disabled}
       style={[style, { opacity, transform: [{ scale }] }]}
@@ -90,7 +98,7 @@ export const TouchableOpacity = forwardRef(function TouchableOpacity(
         onPressIn?.(event);
       }}
       onPressOut={(event) => {
-        animate(0, 12);
+        animate(0, 0);
         onPressOut?.(event);
       }}
     >

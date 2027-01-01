@@ -10,11 +10,11 @@ import {
 import { ScrollView, View, SafeAreaView } from '../components/ui/Primitives';
 import { TouchableOpacity } from '../components/ui/Touch';
 import { Text, TextInput } from '../components/ui/Typography';
-import { GRADIENTS, Gradient } from '../components/ui/Decor';
 import SearchResults from '../components/ui/SearchResults';
 import TabHeader from '../components/ui/TabHeader';
-import Svg, { Path } from 'react-native-svg';
-import { useThemeMode } from '../components/ui/theme';
+import FarmHeader, { HomeHero } from '../components/ui/FarmHeader';
+import { FarmScene, RiceStage, WeaveBand } from '../components/ui/FarmArt';
+import { ACTION_BUTTON } from '../components/ui/theme';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fetchLiveMoistureStatus } from '../utils/notify';
 import { s } from '../styles';
@@ -24,7 +24,6 @@ import PhotoScreen from './PhotoScreen';
 import GapRiskScreen from './GapRiskScreen';
 import SupplyWithdrawalScreen from './SupplyWithdrawalScreen';
 import { analyzeGapRisk } from '../lib/gapRiskAnalysis';
-import { isActiveMember } from '../services/groupMemberService';
 import PlotInfoScreen from './PlotInfoScreen';
 import YieldScreen from './YieldScreen';
 import RiskLogScreen from './RiskLogScreen';
@@ -32,7 +31,7 @@ import AssistantScreen from './AssistantScreen';
 import FarmerNetworkScreen from './FarmerNetworkScreen';
 import FarmerHistoryScreen from './FarmerHistoryScreen';
 import { formatPlace } from '../data/farmerNetwork';
-import { findFarmer, findMyApplication, findMyJoinRequest, isGroupMember, loadNetworkState } from '../services/farmerNetworkService';
+import { findFarmer, findMyApplication, findMyJoinRequest, isGroupMember, loadNetworkStateFor } from '../services/farmerNetworkService';
 import { APPLICANT_STATUS, StepTracker } from '../components/network/MembershipViews';
 
 import { MEMBER_STATUS } from '../data/icsRules';
@@ -118,6 +117,9 @@ const calculateAge = (dobString, defaultAge) => {
   return age > 0 ? age : 0;
 };
 
+// เรื่องที่ไม่ใช่แค่ลืมบันทึก ต้องลงมือแก้
+const URGENT_ISSUES = new Set(['active-chem', 'high-risk-events']);
+
 // ชื่อหัวจอของแต่ละแท็บ
 const MORE_FOCUS_TITLES = {
   moisture: 'วัดความชื้นดิน',
@@ -127,8 +129,8 @@ const MORE_FOCUS_TITLES = {
 };
 const FARMER_TAB_TITLES = {
   network: 'เครือข่าย',
-  notifications: 'ศูนย์การแจ้งเตือน',
-  news: 'ราคาและข่าวสาร',
+  notifications: 'แจ้งเตือน',
+  news: 'ราคาและข่าว',
   settings: 'บัญชีและตั้งค่า',
   chat: 'ห้องปรึกษา AI เกษตร',
   more: 'เมนูเพิ่มเติม',
@@ -156,25 +158,24 @@ function FarmerScreen({ user, logs, reminderStatus, onLog, onUpdateLog, onDelete
   const [netState, setNetState] = useState(null);
   useEffect(() => {
     let active = true;
-    loadNetworkState().then((loaded) => { if (active) setNetState(loaded); }).catch(() => {});
+    loadNetworkStateFor(user).then((loaded) => { if (active) setNetState(loaded); }).catch(() => {});
     return () => { active = false; };
-  }, [user?.id, bottomTab]);
-  // ระบบเบิกสินค้าใช้ได้เฉพาะสมาชิกวิสาหกิจ (บัญชีจริงเช็กจากตาราง group_members)
-  const [supplyMember, setSupplyMember] = useState(false);
-  useEffect(() => {
-    let active = true;
-    isActiveMember(user, netState).then((v) => { if (active) setSupplyMember(v); }).catch(() => {});
-    return () => { active = false; };
-  }, [user, netState]);
-  const farmProfile = findFarmer(netState, user?.id);
+  }, [user, bottomTab]);
+  // ป้ายสมาชิกกับเมนูเบิกต้องมาจากค่าเดียวกันเสมอ (บัญชีจริง = ตาราง group_members)
+  const supplyMember = isGroupMember(netState, user?.id);
+  const farmRecord = findFarmer(netState, user?.id);
+  const farmProfile = farmRecord && !supplyMember ? { ...farmRecord, memberCode: null, status: null } : farmRecord;
+  const myMemberInfo = farmProfile || (supplyMember ? netState.memberInfo[user.id] : null);
   const myApplication = findMyApplication(netState, user?.id);
   const myJoinRequest = findMyJoinRequest(netState, user?.id);
-  const noGroupYet = user?.role !== 'officer' && Boolean(netState) && !isGroupMember(netState, user?.id) && !myApplication;
-  const farmIcs = noGroupYet
+  const noGroupYet = user?.role !== 'officer' && Boolean(netState) && !supplyMember && !myApplication;
+  const farmIcs = !netState
+    ? { icon: '⏳', value: 'กำลังตรวจสอบ', profile: 'กำลังตรวจสอบสถานะสมาชิก', color: '#52645a' }
+    : noGroupYet
     ? (myJoinRequest?.status === 'pending'
       ? { icon: '📨', value: 'ส่งคำขอแล้ว', profile: 'ส่งคำขอเข้าร่วมกลุ่มแล้ว · รอเจ้าหน้าที่ติดต่อกลับเพื่อรับใบสมัคร', color: '#b45309' }
       : { icon: '🤝', value: 'ยังไม่มีกลุ่ม', profile: 'ยังไม่ได้อยู่ในกลุ่มวิสาหกิจชุมชน · ส่งคำขอเข้าร่วมกลุ่มได้ที่แท็บเครือข่าย', color: '#52645a' })
-    : icsHomeLabel(farmProfile, myApplication);
+    : icsHomeLabel(supplyMember ? { ...myMemberInfo, memberCode: myMemberInfo?.memberCode || 'สมาชิกกลุ่ม' } : farmProfile, myApplication);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [showDailyTutorials, setShowDailyTutorials] = useState(false);
@@ -243,7 +244,6 @@ function FarmerScreen({ user, logs, reminderStatus, onLog, onUpdateLog, onDelete
   const unreadReminderCount =
     reminderNow.getHours() >= 17 && shouldRemindForDate(logs, reminderNow) ? 1 : 0;
   const [page, setPage] = useState('home');
-  const themeMode = useThemeMode();
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
@@ -341,7 +341,7 @@ function FarmerScreen({ user, logs, reminderStatus, onLog, onUpdateLog, onDelete
   useEffect(() => {
     if (!tour || tour.opened) return undefined;
     const { key, tab } = TOUR_STEPS[tour.i];
-    const target = tab !== undefined || key === 'chat' ? 'nav' : key;
+    const target = tab !== undefined ? 'nav' : key;
     const timers = [];
     const later = (fn, ms) => timers.push(setTimeout(fn, ms));
     const measure = (scrolled) => {
@@ -353,10 +353,8 @@ function FarmerScreen({ user, logs, reminderStatus, onLog, onUpdateLog, onDelete
           const item = (width - 12) / 5;
           return setTourRect({ x: x + 6 + tab * item, y: y + 8, width: item, height: height - 18 });
         }
-        // ปุ่มหุ่นยนต์ลอยอยู่มุมขวาล่าง: ห่างขอบขวา 16 ขอบล่าง 88 ขนาด 48
-        if (key === 'chat') return setTourRect({ x: x + width - 64, y: y + height - 136, width: 48, height: 48 });
         const limit = Dimensions.get('window').height;
-        if (!scrolled && y + height > limit - 220) {
+        if (!scrolled && key !== 'chat' && y + height > limit - 220) {
           tourScrollRef.current?.scrollTo({ y: y - limit * 0.3, animated: false });
           return later(() => measure(true), 250);
         }
@@ -441,12 +439,7 @@ function FarmerScreen({ user, logs, reminderStatus, onLog, onUpdateLog, onDelete
   const renderSubPageWithBack = (title, content, onBack = goHomeDaily) => (
     <SafeAreaView style={f.safeArea}>
       <StatusBar barStyle="dark-content" />
-      <View style={f.subPageBackBar}>
-        <TouchableOpacity style={f.subPageBackBtn} onPress={onBack}>
-          <Text style={f.subPageBackBtnText}>{onBack === goHomeDaily ? '❮ ย้อนกลับหน้าหลัก' : '❮ กลับประวัติ'}</Text>
-        </TouchableOpacity>
-        <Text style={f.subPageBackTitle} numberOfLines={1}>{title}</Text>
-      </View>
+      <FarmHeader title={title} onBack={onBack} backLabel={onBack === goHomeDaily ? 'หน้าหลัก' : 'กลับ'} />
       <View style={{ flex: 1 }}>{content}</View>
       {tourOverlay}
     </SafeAreaView>
@@ -481,6 +474,7 @@ function FarmerScreen({ user, logs, reminderStatus, onLog, onUpdateLog, onDelete
       <DailyLogScreen
         initialData={editingLog}
         user={user}
+        supplyMember={supplyMember}
         onSave={handleSaveSubForm}
         onClose={closeSubForm}
       />,
@@ -716,36 +710,35 @@ function FarmerScreen({ user, logs, reminderStatus, onLog, onUpdateLog, onDelete
     ? `${todayForecast.maximumTemperature}°C`
     : '--°C';
   const homeMetaLine = todayForecast ? `${homePlace} · ${homeTemp} · ฝน ${weatherRain ?? 0}%` : `${homePlace} · กำลังดึงข้อมูลอากาศ`;
-  const homeMemberLine = farmProfile
+  const homeMemberLine = supplyMember && !farmProfile
+    ? `สมาชิก ${myMemberInfo?.memberCode || 'วิสาหกิจชุมชน'}`
+    : supplyMember
     ? `สมาชิก ${farmProfile.memberCode || '-'} · ${farmProfile.plots} แปลง ${farmProfile.rai} ไร่`
     : myApplication
       ? `ผู้สมัคร ${myApplication.memberCode}`
       : 'สถานะในกลุ่ม';
+  const todoTitle = gapRisk.issues.some((issue) => URGENT_ISSUES.has(issue.key)) ? 'สิ่งที่ต้องดูแล' : 'สิ่งที่ยังต้องบันทึก';
   const tileOf = (key, extra = {}) => ({ ...quickMenuItems.find((item) => item.key === key), ...extra });
   const homeTiles = [
-    // เครือข่าย และ ราคา/ข่าว อยู่ในแถบเมนูด้านล่างแล้ว จึงไม่ซ้ำที่นี่ · สีเลื่อนทแยงให้แต่ละคอลัมน์ไม่ซ้ำกัน
-    tileOf('gapRisk', { color: gapRisk.shouldAlert ? '#fee2e2' : '#bff3d9' }),
-    tileOf('plot', { color: '#f2d58f' }),
-    tileOf('yield', { color: '#efb8a0' }),
-    tileOf('annual', { color: '#efb8a0' }),
-    tileOf('community', { color: '#bff3d9', label: 'แดชบอร์ดกลุ่ม' }),
-    { key: 'history', icon: '📋', label: 'ประวัติ', color: '#f2d58f', onPress: () => setPage('history') },
+    // เครือข่าย และ ราคา/ข่าว อยู่ในแถบเมนูด้านล่างแล้ว จึงไม่ซ้ำที่นี่
+    tileOf('gapRisk'),
+    tileOf('plot'),
+    tileOf('yield'),
+    tileOf('annual'),
+    tileOf('community', { label: 'แดชบอร์ดกลุ่ม' }),
+    { key: 'history', icon: '📋', label: 'ประวัติ', onPress: () => setPage('history') },
   ];
 
   return (
     <SafeAreaView style={f.safeArea}>
       <StatusBar barStyle="dark-content" />
 
-      {/* 🟢 ส่วนหัว: หน้าหลักเป็นหัวคลื่นสีมิ้นต์ตามดีไซน์ แท็บอื่นเป็นหัวแบบย่อ */}
+      {/* 🟢 ส่วนหัว: หน้าหลักเป็นฉากทุ่งนา แท็บอื่นเป็นหัวแบบย่อ */}
       {isHomeScreen ? (
-        <View style={hm.top}>
-          <Svg style={hm.wave} width="100%" height="100%" viewBox="0 0 390 250" preserveAspectRatio="none" pointerEvents="none">
-            <Path d="M0 0 H390 V204 C330 250 250 190 180 226 C110 258 50 236 0 248 Z" fill={themeMode === 'dark' ? '#0e3b2c' : '#54ffb1'} />
-          </Svg>
+        <HomeHero>
           <View style={hm.topRow}>
             <TouchableOpacity style={{ flex: 1, minWidth: 0 }} onPress={goHomeDaily} accessibilityLabel="กลับหน้าหลัก">
-              <Text style={hm.meta} numberOfLines={1}>{homeMetaLine}</Text>
-              <Text style={hm.hello}>สวัสดีครับ</Text>
+              <Text style={hm.meta} numberOfLines={2}>{homeMetaLine}</Text>
               <Text style={hm.name} numberOfLines={1}>คุณ{user?.name || 'เกษตรกร'}</Text>
             </TouchableOpacity>
             <TouchableOpacity
@@ -772,26 +765,17 @@ function FarmerScreen({ user, logs, reminderStatus, onLog, onUpdateLog, onDelete
               onChangeText={setSearchQuery}
             />
           </View>
-        </View>
+        </HomeHero>
       ) : (
       <>
       <TabHeader
         title={showMore && bottomTab === 'home' && moreFocus ? MORE_FOCUS_TITLES[moreFocus] : FARMER_TAB_TITLES[showMore && bottomTab === 'home' ? 'more' : bottomTab] || 'แปลงใจ'}
-        subtitle={`คุณ${user?.name || 'เกษตรกร'}`}
+        onBack={showMore && bottomTab === 'home' ? goHomeDaily : undefined}
+        backLabel="หน้าหลัก"
         right={(
-          <>
-            <TouchableOpacity
-              style={hm.roundBtn}
-              onPress={() => { setPage('home'); setShowMore(false); setBottomTab('notifications'); }}
-              accessibilityLabel="แจ้งเตือน"
-            >
-              <Text style={h.iconText}>🔔</Text>
-              {unreadReminderCount > 0 && <View style={h.bellDot} />}
-            </TouchableOpacity>
-            <TouchableOpacity style={h.avatar} onPress={() => setShowProfileModal(true)} accessibilityLabel="โปรไฟล์ของฉัน">
-              <Text style={h.avatarText}>{(user?.name || '').replace(/^(คุณ|นางสาว|นาย|นาง|ลุง|ป้า|ยาย|ตา)/, '').charAt(0) || 'ก'}</Text>
-            </TouchableOpacity>
-          </>
+          <TouchableOpacity style={h.avatar} onPress={() => setShowProfileModal(true)} accessibilityLabel="โปรไฟล์ของฉัน">
+            <Text style={h.avatarText}>{(user?.name || '').replace(/^(คุณ|นางสาว|นาย|นาง|ลุง|ป้า|ยาย|ตา)/, '').charAt(0) || 'ก'}</Text>
+          </TouchableOpacity>
         )}
       />
       </>
@@ -828,17 +812,17 @@ function FarmerScreen({ user, logs, reminderStatus, onLog, onUpdateLog, onDelete
               <Text style={hm.cardHint} numberOfLines={1}>{liveRicePrice ? 'บาท/100 กก. • ขายส่ง' : 'กรมการค้าภายใน'}</Text>
             </TouchableOpacity>
             <TouchableOpacity
-              style={hm.moistCard}
+              style={hm.priceCard}
               onPress={() => openMore('moisture')}
               accessibilityLabel="วัดความชื้นดิน"
             >
-              <Text style={[hm.cardLabel, hm.onDeep]} numberOfLines={1}>ความชื้นดิน</Text>
-              <Text style={[hm.cardValue, hm.onDeep]} numberOfLines={1}>
+              <Text style={hm.cardLabel} numberOfLines={1}>ความชื้นดิน</Text>
+              <Text style={hm.cardValue} numberOfLines={1}>
                 {isLiveMoisture
                   ? sensorConnected && moisture ? `${moisture}%` : 'รอเซนเซอร์'
                   : moisture ? `${moisture}%` : 'กรอกเอง'}
               </Text>
-              <Text style={[hm.cardHint, hm.onDeep]} numberOfLines={1}>
+              <Text style={hm.cardHint} numberOfLines={1}>
                 {isLiveMoisture ? (sensorConnected ? 'อ่านสดจากเซนเซอร์' : 'ยังไม่เชื่อมต่อ') : 'กรอกเอง'}
               </Text>
             </TouchableOpacity>
@@ -847,7 +831,7 @@ function FarmerScreen({ user, logs, reminderStatus, onLog, onUpdateLog, onDelete
           {/* 🟢 สถานะสมาชิก */}
           <TouchableOpacity style={hm.memberCard} onPress={() => setBottomTab('network')} accessibilityLabel="ดูสถานะในเครือข่าย">
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={hm.cardHint} numberOfLines={1}>{homeMemberLine}</Text>
+              <Text style={hm.cardHint} numberOfLines={2}>{homeMemberLine}</Text>
               <Text style={hm.memberStatus} numberOfLines={1}>{farmIcs.icon} {farmIcs.value}</Text>
             </View>
             <View style={hm.chip}><Text style={hm.chipText}>เครือข่าย ›</Text></View>
@@ -879,6 +863,7 @@ function FarmerScreen({ user, logs, reminderStatus, onLog, onUpdateLog, onDelete
 
           {/* 🟢 ปุ่มหลัก: บันทึกงานวันนี้ */}
           <TouchableOpacity ref={(node) => { tourRefs.current.form = node; }} style={hm.cta} onPress={() => setPage('form')} accessibilityLabel="บันทึกงานวันนี้">
+            <View style={hm.ctaArt}><RiceStage stage={4} size={76} /></View>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={hm.ctaTitle}>บันทึกงานวันนี้</Text>
               <Text style={hm.ctaSub} numberOfLines={2}>จดงานในแปลง ใส่ปุ๋ย ให้น้ำ ได้ในไม่กี่แตะ</Text>
@@ -886,81 +871,65 @@ function FarmerScreen({ user, logs, reminderStatus, onLog, onUpdateLog, onDelete
             <View style={hm.ctaArrow}><Text style={hm.ctaArrowText}>→</Text></View>
           </TouchableOpacity>
 
+          {/* 🟢 สิ่งที่ยังขาด (คะแนนความเสี่ยง GAP ดูได้ในหน้าของมันเอง) */}
+          {gapRisk.issues.length > 0 && (
+            <TouchableOpacity style={hm.todoCard} onPress={() => setPage('gapRisk')} accessibilityLabel={`${todoTitle} ${gapRisk.issues.length} เรื่อง`}>
+              <View style={hm.todoHead}>
+                <Text style={hm.todoTitle}>{todoTitle}</Text>
+                <View style={hm.todoChip}><Text style={hm.todoCount}>⚠️ {gapRisk.issues.length} เรื่อง ›</Text></View>
+              </View>
+              {gapRisk.issues.slice(0, 3).map((issue) => (
+                <View key={issue.key} style={hm.todoRow}>
+                  <Text style={hm.todoIcon}>{URGENT_ISSUES.has(issue.key) ? '🚨' : '📝'}</Text>
+                  <Text style={hm.todoText} numberOfLines={2}>{issue.title.replace(/^ยังไม่มี(บันทึก|ข้อมูลการ|ข้อมูล)?/, '')}</Text>
+                </View>
+              ))}
+            </TouchableOpacity>
+          )}
+
           {/* 🟢 เมนูไอคอน 3 × 2 */}
+          <WeaveBand color="#d9920f" />
           <View style={hm.grid}>
             {homeTiles.map((tile) => (
-              <TouchableOpacity key={tile.key} ref={(node) => { tourRefs.current[tile.key] = node; }} style={hm.tile} onPress={tile.onPress} accessibilityLabel={tile.label}>
-                <View style={[hm.tileIcon, { backgroundColor: tile.color }]}>
-                  <Text style={{ fontSize: 24 }}>{tile.icon}</Text>
-                </View>
+              <TouchableOpacity key={tile.key} ref={(node) => { tourRefs.current[tile.key] = node; }} style={[hm.tile, { backgroundColor: TILE_BG[tile.key] }]} onPress={tile.onPress} accessibilityLabel={tile.label}>
+                <Text style={hm.tileIcon}>{tile.icon}</Text>
                 <Text style={hm.tileLabel} numberOfLines={2}>{tile.label}</Text>
               </TouchableOpacity>
             ))}
           </View>
 
-          {gapRisk.shouldAlert && (
-            <TouchableOpacity
-              style={[hm.videoBtn, { backgroundColor: '#fef2f2', borderColor: '#fca5a5', borderWidth: 1.5, marginBottom: 10 }]}
-              onPress={() => setPage('gapRisk')}
-              accessibilityLabel="แจ้งเตือนความเสี่ยง GAP สูง"
-            >
-              <View style={[hm.videoIcon, { backgroundColor: '#fee2e2' }]}><Text style={{ fontSize: 22 }}>🚨</Text></View>
-              <View style={{ flex: 1 }}>
-                <Text style={[hm.videoTitle, { color: '#991b1b' }]}>แจ้งเตือน: เสี่ยงไม่ผ่าน GAP ({gapRisk.score}/100)</Text>
-                <Text style={[hm.videoSub, { color: '#b91c1c' }]}>แตะเพื่อดูสาเหตุและแนวทางแก้ไขทันที</Text>
-              </View>
-              <Text style={[hm.videoArrow, { color: '#b91c1c' }]}>›</Text>
-            </TouchableOpacity>
+          <View style={hm.linkCard}>
+            {[
+              supplyMember && { key: 'withdrawals', icon: '🧺', title: 'เบิกสินค้าจากวิสาหกิจ', sub: 'ดูของในคลัง · ขอเบิก · สลิปและยอดค้าง', onPress: () => setPage('withdrawals') },
+              { key: 'receipts', icon: '🧾', title: 'ใบเสร็จของฉัน', sub: supplyMember ? 'ใบเสร็จการเบิก · รูปใบเสร็จที่ซื้อเอง' : 'รูปใบเสร็จของที่ซื้อจากข้างนอก', onPress: () => setPage('receipts') },
+              { key: 'videos', icon: '🎬', title: 'วิดีโอสอนใช้งาน', sub: 'ดูวิธีบันทึกงานในแปลงทีละขั้น', onPress: () => openMore('videos') },
+            ].filter(Boolean).map((item, index) => (
+              <TouchableOpacity key={item.key} style={[hm.linkRow, index > 0 && hm.linkRowLine]} onPress={item.onPress} accessibilityLabel={item.title}>
+                <Text style={hm.linkIcon}>{item.icon}</Text>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={hm.linkTitle}>{item.title}</Text>
+                  <Text style={hm.linkSub} numberOfLines={1}>{item.sub}</Text>
+                </View>
+                <Text style={hm.linkArrow}>›</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          {SHOW_TEST_TOOLS && user?.role !== 'officer' && (
+            <TestCheatButton
+              user={user}
+              supplyMember={supplyMember}
+              onDone={async () => {
+                setNetState(await loadNetworkStateFor(user));
+                if (onRefresh) onRefresh();
+              }}
+            />
           )}
-          {supplyMember && (
-          <TouchableOpacity
-            style={[hm.videoBtn, { marginBottom: 10 }]}
-            onPress={() => setPage('withdrawals')}
-            accessibilityLabel="เบิกสินค้าจากวิสาหกิจ"
-          >
-            <View style={[hm.videoIcon, { backgroundColor: '#e8f5e9' }]}><Text style={{ fontSize: 22 }}>🧾</Text></View>
-            <View style={{ flex: 1 }}>
-              <Text style={hm.videoTitle}>เบิกสินค้าจากวิสาหกิจ</Text>
-              <Text style={hm.videoSub}>ดูของในคลัง · ขอเบิก · สลิปและยอดค้างของฉัน</Text>
-            </View>
-            <Text style={hm.videoArrow}>›</Text>
-          </TouchableOpacity>
-          )}
-          <TouchableOpacity
-            style={[hm.videoBtn, { marginBottom: 10 }]}
-            onPress={() => setPage('receipts')}
-            accessibilityLabel="ใบเสร็จของฉัน"
-          >
-            <View style={[hm.videoIcon, { backgroundColor: '#fff7e6' }]}><Text style={{ fontSize: 22 }}>🧾</Text></View>
-            <View style={{ flex: 1 }}>
-              <Text style={hm.videoTitle}>ใบเสร็จของฉัน</Text>
-              <Text style={hm.videoSub}>{supplyMember ? 'ใบเสร็จการเบิก · รูปใบเสร็จที่ซื้อจากข้างนอก' : 'รูปใบเสร็จของที่ซื้อจากข้างนอก'}</Text>
-            </View>
-            <Text style={hm.videoArrow}>›</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={hm.videoBtn}
-            onPress={() => openMore('videos')}
-            accessibilityLabel="วิดีโอสอนใช้งาน"
-          >
-            <View style={hm.videoIcon}><Text style={{ fontSize: 22 }}>🎬</Text></View>
-            <View style={{ flex: 1 }}>
-              <Text style={hm.videoTitle}>วิดีโอสอนใช้งาน</Text>
-              <Text style={hm.videoSub}>ดูวิธีบันทึกงานในแปลงทีละขั้น</Text>
-            </View>
-            <Text style={hm.videoArrow}>›</Text>
-          </TouchableOpacity>
           </>
           )}
 
           {showMore && (
           <>
-          <View style={f.moreHeader}>
-            <TouchableOpacity style={f.inlineBackBtn} onPress={goHomeDaily}>
-              <Text style={f.inlineBackBtnText}>❮ หน้าหลัก</Text>
-            </TouchableOpacity>
-            {!moreFocus && <Text style={f.moreTitle}>เมนูเพิ่มเติม</Text>}
-          </View>
           {/* เปิดเป็นหมวดเดียว (ความชื้น/วิดีโอ/แผนรายปี/ภาพรวมกลุ่ม) จะไม่แสดงแท็บสลับหมวด */}
           {!moreFocus && (
           <View style={f.moreTabs}>
@@ -1046,7 +1015,7 @@ function FarmerScreen({ user, logs, reminderStatus, onLog, onUpdateLog, onDelete
 
                 <View style={f.videoPlayerBox}>
 
-                  <Gradient colors={GRADIENTS.farmer} />
+                  <View style={f.videoScene}><FarmScene viewBox="330 92 430 286" /></View>
                   <Text style={{ fontSize: 32 }}>🎬</Text>
                   <Text style={f.videoPlayingTitle}>{activeVideo.title}</Text>
                   <Text style={f.videoPlayingSub}>⏱️ {activeVideo.duration} • {activeVideo.desc}</Text>
@@ -1203,20 +1172,11 @@ function FarmerScreen({ user, logs, reminderStatus, onLog, onUpdateLog, onDelete
       />
       </View>
 
+      {/* ปุ่มผู้ช่วย AI ลอยอยู่ขอบขวากลางจอ ลากย้ายได้ */}
       {bottomTab !== 'chat' && (
-        <FloatingAssistantButton key={tour ? 'tour' : 'normal'} onPress={openAssistantChat} />
+        <FloatingAssistantButton middle buttonRef={(node) => { tourRefs.current.chat = node; }} onPress={openAssistantChat} />
       )}
       {tourOverlay}
-
-      {SHOW_TEST_TOOLS && isHomeScreen && user?.role !== 'officer' && (
-        <TestCheatButton
-          user={user}
-          onDone={async () => {
-            setNetState(await loadNetworkState());
-            if (onRefresh) onRefresh();
-          }}
-        />
-      )}
 
       {/* Modal Profile */}
       <Modal visible={showProfileModal} animationType="fade" transparent>
@@ -1262,36 +1222,6 @@ function FarmerScreen({ user, logs, reminderStatus, onLog, onUpdateLog, onDelete
 
 const f = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: '#f5f8f4' },
-
-  // แถบปุ่มย้อนกลับสำหรับหน้าย่อยทั้ง 5 หน้า
-  subPageBackBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#f5f8f4',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    gap: 10,
-  },
-  subPageBackBtn: {
-    backgroundColor: '#ffffff',
-    borderWidth: 1.5,
-    borderColor: '#e3ebe4',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 999,
-    boxShadow: '0 3px 0 #e3ebe4',
-  },
-  subPageBackBtnText: {
-    color: '#1d2a22',
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  subPageBackTitle: {
-    flex: 1,
-    color: '#1d2a22',
-    fontSize: 15,
-    fontWeight: '800',
-  },
 
   // ปุ่มย้อนกลับในหน้าหลักเมื่อสลับไปแผนรายปี หรือ แดชบอร์ดรวมของกลุ่ม
   inlineBackBtn: {
@@ -1355,7 +1285,7 @@ const f = StyleSheet.create({
   },
   headerIconText: { fontSize: 16 },
 
-  scrollContent: { padding: 14, paddingBottom: 28, gap: 12 },
+  scrollContent: { padding: 16, paddingBottom: 88, gap: 12 },
 
   // Hero Banner
   heroBanner: {
@@ -1530,14 +1460,15 @@ const f = StyleSheet.create({
   // Videos
   videoPlayerBox: {
     overflow: 'hidden',
-    backgroundColor: '#1f8a4c',
+    backgroundColor: '#d2f3e2',
     borderRadius: 20,
     padding: 16,
     alignItems: 'center',
     marginBottom: 12,
   },
-  videoPlayingTitle: { color: '#ffffff', fontSize: 14, fontWeight: 'bold', textAlign: 'center', marginTop: 6 },
-  videoPlayingSub: { color: '#e8f5e9', fontSize: 11, textAlign: 'center', marginTop: 4 },
+  videoScene: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
+  videoPlayingTitle: { color: '#0e3b2c', fontSize: 17, fontWeight: 'bold', textAlign: 'center', marginTop: 6 },
+  videoPlayingSub: { color: '#0e3b2c', fontSize: 14, textAlign: 'center', marginTop: 4 },
   playBtn: { backgroundColor: '#ffffff', paddingVertical: 7, paddingHorizontal: 18, borderRadius: 20, marginTop: 10 },
   playBtnText: { color: '#15693a', fontWeight: 'bold', fontSize: 12 },
   videoContactInfo: { color: '#6b7280', fontSize: 10, textAlign: 'center', marginBottom: 10 },
@@ -1628,79 +1559,71 @@ const f = StyleSheet.create({
   closeModalText: { color: '#ffffff', fontWeight: 'bold', fontSize: 14 },
 });
 
-// มุมแต่ละด้าน (กำหนดเองเพื่อคงรูปทรงตามดีไซน์)
-const corners = (tl, tr, br, bl) => ({
-  borderTopLeftRadius: tl, borderTopRightRadius: tr, borderBottomRightRadius: br, borderBottomLeftRadius: bl,
-});
-
-// หน้าหลักเกษตรกรตามดีไซน์ (หัวคลื่นมิ้นต์ การ์ดคู่ ปุ่มบันทึกสีเข้ม เมนู 4 × 2)
+// หน้าหลักเกษตรกร ธีมทุ่งรวงทอง: ปุ่มเหลืองคือปุ่มหลักปุ่มเดียว เมนูแยกสีละช่อง ที่เหลือเป็นการ์ดขาว
+const CARD = { backgroundColor: '#ffffff', borderRadius: 18, borderWidth: 1, borderColor: '#e3ddc4' };
+const TILE_BG = { gapRisk: '#ffd9d2', plot: '#d5edc8', yield: '#ffe59a', annual: '#cde8f5', community: '#e9dcf3', history: '#ffddb5' };
 const hm = StyleSheet.create({
-  top: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 44, position: 'relative', overflow: 'hidden' },
-  wave: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   topRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  meta: { fontSize: 13, color: '#0e3b2c' },
-  hello: { fontSize: 26, fontWeight: '700', color: '#0e3b2c', lineHeight: 34, marginTop: 4 },
-  name: { fontSize: 26, fontWeight: '700', color: '#0e3b2c', lineHeight: 34 },
-  roundBtn: { width: 46, height: 46, borderRadius: 23, backgroundColor: '#f1fff7', alignItems: 'center', justifyContent: 'center' },
-  badge: { position: 'absolute', top: -3, right: -3, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: '#0e3b2c', alignItems: 'center', justifyContent: 'center' },
-  badgeText: { color: '#f1fff7', fontSize: 11, fontWeight: '700' },
-  search: { flexDirection: 'row', alignItems: 'center', marginTop: 14, backgroundColor: '#f1fff7', borderRadius: 999, paddingHorizontal: 16, height: 48 },
+  meta: { fontSize: 14, color: '#0e3b2c' },
+  name: { fontSize: 26, fontWeight: '700', color: '#0e3b2c', lineHeight: 38, marginTop: 4 },
+  roundBtn: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center' },
+  badge: { position: 'absolute', top: -3, right: -3, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: '#b3261e', alignItems: 'center', justifyContent: 'center' },
+  badgeText: { color: '#ffffff', fontSize: 9, fontWeight: '700' },
+  search: { marginTop: 16, flexDirection: 'row', alignItems: 'center', backgroundColor: '#ffffff', borderRadius: 16, paddingHorizontal: 16, height: 52 },
 
-  pairRow: { flexDirection: 'row', gap: 10 },
-  priceCard: { flex: 1, backgroundColor: '#ffffff', ...corners(30, 30, 30, 10), paddingVertical: 12, paddingHorizontal: 14 },
-  moistCard: { flex: 1, backgroundColor: '#1d6b4e', ...corners(30, 30, 10, 30), paddingVertical: 12, paddingHorizontal: 14 },
-  cardLabel: { fontSize: 12, color: '#0e3b2c' },
-  cardValue: { fontSize: 22, fontWeight: '700', color: '#0e3b2c', marginTop: 2 },
-  cardHint: { fontSize: 12, color: '#456e5e' },
-  onDeep: { color: '#f1fff7' },
+  pairRow: { flexDirection: 'row', gap: 12 },
+  priceCard: { ...CARD, flex: 1, padding: 16 },
+  cardLabel: { fontSize: 14, color: '#4d5e50' },
+  cardValue: { fontSize: 20, lineHeight: 30, fontWeight: '700', color: '#1d6b4e', marginTop: 2 },
+  cardHint: { fontSize: 14, color: '#4d5e50' },
 
-  memberCard: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#ffffff', ...corners(24, 24, 24, 24), paddingVertical: 12, paddingHorizontal: 16 },
-  memberStatus: { fontSize: 16, fontWeight: '700', color: '#0e3b2c', marginTop: 2 },
-  chip: { backgroundColor: '#d2f3e2', borderRadius: 999, paddingVertical: 5, paddingHorizontal: 12 },
-  chipText: { fontSize: 12, color: '#0e3b2c', fontWeight: '600' },
+  memberCard: { ...CARD, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 },
+  memberStatus: { fontSize: 17, fontWeight: '600', color: '#0e3b2c', marginTop: 4 },
+  chip: { minHeight: 32, justifyContent: 'center' },
+  chipText: { fontSize: 14, color: '#1d6b4e', fontWeight: '600' },
 
-  cta: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#0e3b2c', ...corners(30, 30, 30, 30), paddingVertical: 16, paddingHorizontal: 20 },
-  ctaTitle: { fontSize: 19, fontWeight: '700', color: '#f1fff7' },
-  ctaSub: { fontSize: 13, color: '#f1fff7', opacity: 0.85, marginTop: 2 },
-  ctaArrow: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#54ffb1', alignItems: 'center', justifyContent: 'center' },
-  ctaArrowText: { fontSize: 20, fontWeight: '700', color: '#0e3b2c' },
+  cta: { ...ACTION_BUTTON, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: 18, marginBottom: 4 },
+  ctaArt: { width: 64, height: 64, borderRadius: 32, backgroundColor: '#fff6d6', alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' },
+  ctaTitle: { fontSize: 22, lineHeight: 32, fontWeight: '700', color: '#0e3b2c' },
+  ctaSub: { fontSize: 14, color: '#0e3b2c' },
+  ctaArrow: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#1b6b45', alignItems: 'center', justifyContent: 'center' },
+  ctaArrowText: { fontSize: 20, fontWeight: '500', color: '#ffffff' },
 
-  grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 10 },
-  tile: { width: '33.333%', alignItems: 'center', paddingHorizontal: 5 },
-  tileIcon: { alignSelf: 'stretch', height: 52, ...corners(20, 20, 20, 20), alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
-  tileLabel: { fontSize: 12, color: '#0e3b2c', textAlign: 'center' },
+  todoCard: { ...CARD, padding: 16, gap: 8 },
+  todoHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  todoTitle: { flex: 1, fontSize: 19, lineHeight: 28, fontWeight: '600', color: '#0e3b2c' },
+  todoChip: { backgroundColor: '#ffebb0', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 },
+  todoCount: { fontSize: 14, fontWeight: '600', color: '#7a4a00' },
+  todoRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  todoIcon: { fontSize: 17, color: '#4d5e50' },
+  todoText: { flex: 1, fontSize: 14, color: '#0e3b2c' },
 
-  videoBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: '#ffffff',
-    ...corners(24, 24, 24, 24),
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderWidth: 1,
-    borderColor: '#d2f3e2',
-    marginBottom: 72, // เว้นที่ให้ปุ่มผู้ช่วย AI ลอยไม่ทับลูกศร
-  },
-  videoIcon: { width: 46, height: 46, ...corners(16, 16, 16, 16), backgroundColor: '#d2f3e2', alignItems: 'center', justifyContent: 'center' },
-  videoTitle: { fontSize: 17, fontWeight: '800', color: '#0e3b2c' },
-  videoSub: { fontSize: 12, color: '#1d6b4e', marginTop: 2 },
-  videoArrow: { fontSize: 26, color: '#0e3b2c', fontWeight: '700' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  tile: { borderRadius: 18, flexBasis: '30%', flexGrow: 1, minHeight: 96, alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 4, paddingVertical: 12 },
+  tileIcon: { fontSize: 24, color: '#0e3b2c' },
+  tileLabel: { fontSize: 14, fontWeight: '600', color: '#0e3b2c', textAlign: 'center' },
+
+  linkCard: { ...CARD, paddingHorizontal: 16 },
+  linkRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16 },
+  linkRowLine: { borderTopWidth: 1, borderTopColor: '#e3ddc4' },
+  linkIcon: { fontSize: 21, color: '#1d6b4e' },
+  linkTitle: { fontSize: 17, fontWeight: '600', color: '#0e3b2c' },
+  linkSub: { fontSize: 14, color: '#4d5e50' },
+  linkArrow: { fontSize: 22, color: '#5b6960' },
 });
 
 // สไตล์หน้าหลักแบบใหม่: พื้นขาวสะอาด การ์ดมุมมน เงาอ่อน สีเขียวเป็นหลัก
 const h = StyleSheet.create({
   // ธีมมืด: หัวจอสีเขียวเข้ม ไม่ให้แถบสีสว่างจ้าตา
   iconText: { fontSize: 20 },
-  bellDot: { position: 'absolute', top: 9, right: 10, width: 9, height: 9, borderRadius: 5, backgroundColor: '#ef4444' },
-  avatar: { width: 46, height: 46, borderRadius: 23, backgroundColor: '#0e3b2c', alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: '#ffffff' },
+  avatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#1b6b45', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#ffffff' },
   avatarText: { color: '#ffffff', fontSize: 19, fontWeight: '800' },
   searchIcon: { fontSize: 16, marginRight: 8 },
   searchInput: { flex: 1, fontSize: 15, color: '#1d2a22', paddingVertical: 0 },
   applicantCard: { backgroundColor: '#fff7ed', borderRadius: 20, padding: 14, gap: 6, borderWidth: 1.5, borderColor: '#fed7aa', marginBottom: 14 },
   applicantTitle: { fontSize: 16, fontWeight: '800', color: '#7c2d12' },
   applicantStatus: { fontSize: 15, fontWeight: '700', color: '#9a3412' },
-  applicantNote: { fontSize: 12, color: '#7a5b14', lineHeight: 18 },
+applicantNote: { fontSize: 14, color: '#6b4a10', lineHeight: 22 },
 });
 
 export default withFeedback(FarmerScreen, 'farmer');

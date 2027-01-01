@@ -151,6 +151,32 @@ export const signUp = async ({ name, phone, dob, password, role, farmerCode }) =
   return getProfileWithCache(data.user.id);
 };
 
+// เจ้าหน้าที่สร้างบัญชีเกษตรกรให้ผู้สมัคร · client แยกเพื่อไม่ให้เจ้าหน้าที่หลุดจากบัญชีตัวเอง · คืน id
+export const createFarmerAccount = async (client, { name, phone, dob, password }) => {
+  const loginIdentifier = normalizeLoginIdentifier(phone);
+  const { data, error } = await client.auth.signUp({
+    email: toAuthEmail(loginIdentifier),
+    password,
+    options: {
+      data: {
+        full_name: String(name || '').trim(),
+        phone: loginIdentifier,
+        login_identifier: loginIdentifier,
+        date_of_birth: toIsoDate(dob),
+        requested_role: 'farmer',
+        farmer_code: '',
+      },
+    },
+  });
+  if (error) {
+    throw new Error(/registered|exists/i.test(error.message || '')
+      ? 'เบอร์โทรนี้มีบัญชีอยู่แล้วแต่ไม่ใช่เกษตรกรของกลุ่มนี้ ใช้เบอร์อื่น'
+      : `สร้างบัญชีผู้สมัครไม่สำเร็จ: ${error.message}`);
+  }
+  if (!data.user?.id) throw new Error('สร้างบัญชีผู้สมัครไม่สำเร็จ');
+  return data.user.id;
+};
+
 export const restoreSessionUser = async () => {
   const { data, error } = await supabase.auth.getSession();
   if (error) throw error;

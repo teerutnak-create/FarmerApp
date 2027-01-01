@@ -6,7 +6,7 @@ import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, Rect, Stop } from 're
 
 export const GRADIENTS = {
   farmer: ['#2f9e58', '#4cbb5f', '#8ed16a'],
-  officer: ['#1565c0', '#2589dc', '#5cbcf0'],
+  officer: ['#0f3147', '#1f5672', '#2a6f91'],
   button: ['#43b863', '#23864a'],
   page: ['#eefbe6', '#f8fdf3', '#fffaf0'],
 };

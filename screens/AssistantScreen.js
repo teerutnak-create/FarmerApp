@@ -154,23 +154,6 @@ export default function AssistantScreen(props) {
     };
   }, []);
 
-  const handleBack = () => {
-    if (typeof props.onBack === 'function') return props.onBack();
-    if (typeof props.onClose === 'function') return props.onClose();
-    if (typeof props.goBack === 'function') return props.goBack();
-    if (props.navigation && typeof props.navigation.goBack === 'function') {
-      return props.navigation.goBack();
-    }
-
-    if (Platform.OS === 'web' && typeof window !== 'undefined') {
-      if (window.history.length > 1) {
-        window.history.back();
-      } else {
-        window.location.href = '/';
-      }
-    }
-  };
-
   const handleClearChat = () => {
     if (loading) return;
     setMessages([WELCOME_MESSAGE]);
@@ -400,13 +383,7 @@ export default function AssistantScreen(props) {
       >
         {/* แถบด้านบน */}
         <View style={styles.header}>
-          <TouchableOpacity style={styles.backButton} onPress={handleBack} activeOpacity={0.7}>
-            <Text style={styles.backButtonText}>← ย้อนกลับ</Text>
-          </TouchableOpacity>
-
-          <Text style={styles.title} numberOfLines={1}>
-            ผู้ช่วยเกษตรอัจฉริยะ (ต.ผักไหม)
-          </Text>
+          <Text style={styles.title} numberOfLines={1}>ถามได้ทุกเรื่องในแปลง</Text>
 
           <TouchableOpacity style={styles.clearButton} onPress={handleClearChat} activeOpacity={0.7}>
             <Text style={styles.clearButtonText}>ล้างแชต</Text>
@@ -579,16 +556,10 @@ const styles = StyleSheet.create({
     backgroundColor: '#f5f8f4',
   },
   header: {
-    boxShadow: '0 6px 18px rgba(34, 94, 52, 0.10)',
-    borderBottomRightRadius: 24,
-    borderBottomLeftRadius: 24,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    backgroundColor: '#ffffff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#dce5dc',
+    paddingHorizontal: 16,
+    paddingBottom: 6,
   },
   backButton: {
     backgroundColor: '#e8f5e9',

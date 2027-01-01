@@ -35,8 +35,8 @@ export default function RoleSwitch({ view, onChange, badge = 0, style }) {
 }
 
 const st = StyleSheet.create({
-  wrap: { flexDirection: 'row', backgroundColor: '#ffffff', borderRadius: 999, padding: 4, gap: 4 },
-  item: { flex: 1, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', minHeight: 44, borderRadius: 999, paddingHorizontal: 8 },
+  wrap: { flexDirection: 'row', backgroundColor: '#ffffff', borderRadius: 16, padding: 4, gap: 4 },
+  item: { flex: 1, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', minHeight: 44, borderRadius: 12, paddingHorizontal: 8 },
   itemOn: { backgroundColor: '#0e3b2c' },
   text: { fontSize: 14, fontWeight: '700', color: '#0e3b2c' },
   textOn: { color: '#ffffff' },

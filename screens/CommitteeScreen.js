@@ -2,12 +2,12 @@
 import { useFeedbackFeature, withFeedback } from '../components/FeedbackPrompt';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 import { SafeAreaView, ScrollView, View } from '../components/ui/Primitives';
 import { TouchableOpacity } from '../components/ui/Touch';
 import { Text } from '../components/ui/Typography';
 import TabHeader from '../components/ui/TabHeader';
-import { BRAND, useThemeMode } from '../components/ui/theme';
+import { HomeHero } from '../components/ui/FarmHeader';
+import { BasketArt, RiceStage, WeaveBand } from '../components/ui/FarmArt';
 import RoleSwitch from '../components/RoleSwitch';
 import StaffRolesView from '../components/committee/StaffRolesView';
 import { USERS } from '../data/users';
@@ -42,7 +42,6 @@ function CommitteeScreen({ user, allUsers = [], onLogout, onSwitchRole }) {
   const [errorText, setErrorText] = useState('');
   const [pendingStaff, setPendingStaff] = useState(0);
   const [demoFarmers, setDemoFarmers] = useState([]);
-  const dark = useThemeMode() === 'dark';
   const dual = isDualRole(user);
 
   // บัญชีทดลอง: รายชื่อเกษตรกรมาจากข้อมูลในเครื่อง
@@ -105,15 +104,12 @@ function CommitteeScreen({ user, allUsers = [], onLogout, onSwitchRole }) {
 
   const renderHome = () => (
     <ScrollView contentContainerStyle={st.home} showsVerticalScrollIndicator={false}>
-      <View style={st.top}>
-        <Svg style={st.wave} width="100%" height="100%" viewBox="0 0 390 250" preserveAspectRatio="none" pointerEvents="none">
-          <Path d="M0 0 H390 V204 C330 250 250 190 180 226 C110 258 50 236 0 248 Z" fill={dark ? BRAND.committee.deep : BRAND.committee.accent} />
-        </Svg>
+      <HomeHero art="basket">
         <Text style={st.hello}>สวัสดีครับ</Text>
         <Text style={st.name} numberOfLines={1}>{user?.name || 'กรรมการวิสาหกิจ'}</Text>
         <Text style={st.meta} numberOfLines={2}>กรรมการวิสาหกิจ · {user?.groupName || 'กลุ่มวิสาหกิจชุมชน'}</Text>
         {dual && <RoleSwitch view="committee" onChange={onSwitchRole} style={{ marginTop: 14 }} />}
-      </View>
+      </HomeHero>
 
       {!!errorText && (
         <TouchableOpacity style={st.errorBox} onPress={refresh}>
@@ -122,6 +118,7 @@ function CommitteeScreen({ user, allUsers = [], onLogout, onSwitchRole }) {
       )}
 
       <TouchableOpacity style={st.cta} onPress={() => openSupply('inbox')} accessibilityLabel="ตรวจคำขอเบิก">
+        <View style={st.ctaArt}><RiceStage stage={inbox > 0 ? 1 : 4} size={100} /></View>
         <Text style={st.ctaTitle}>{inbox > 0 ? `คำขอเบิกรอตรวจ ${inbox} รายการ` : 'ไม่มีคำขอที่รอตรวจ'}</Text>
         <Text style={st.ctaSub}>{inbox > 0 ? 'ตรวจจำนวนและราคา แล้วยืนยันด้วยรหัสผ่าน' : 'คำขอใหม่จากสมาชิกจะขึ้นที่นี่ทันที'}</Text>
         <View style={st.ctaBtn}><Text style={st.ctaBtnText}>{inbox > 0 ? 'ตรวจคำขอ →' : 'เปิดงานเบิก →'}</Text></View>
@@ -149,6 +146,7 @@ function CommitteeScreen({ user, allUsers = [], onLogout, onSwitchRole }) {
         </View>
       </View>
 
+      <View style={{ marginHorizontal: 16 }}><WeaveBand /></View>
       {rows.map((item) => (
         <TouchableOpacity key={item.key} style={st.listRow} onPress={() => openSupply(item.key)}>
           <View style={{ flex: 1, minWidth: 0 }}>
@@ -176,7 +174,7 @@ function CommitteeScreen({ user, allUsers = [], onLogout, onSwitchRole }) {
         )}
         {tab === 'settings' && (
           <>
-            <TabHeader title="บัญชีและตั้งค่า" subtitle={user?.name} />
+            <TabHeader title="บัญชีและตั้งค่า" />
             {dual && <RoleSwitch view="committee" onChange={onSwitchRole} style={{ marginHorizontal: 14 }} />}
             <SharedTabContent activeTab="settings" user={user} role="committee" onLogout={onLogout} />
           </>
@@ -211,6 +209,7 @@ export function CommitteePendingScreen({ user, onLogout, onCheckAgain }) {
   return (
     <SafeAreaView style={st.page}>
       <View style={st.pending}>
+      <BasketArt size={130} />
       <Text style={st.pendingTitle}>รออนุมัติเป็นกรรมการวิสาหกิจ</Text>
       <Text style={st.pendingText}>
         คุณ{user?.name} สมัครเรียบร้อยแล้ว กรรมการวิสาหกิจคนใดคนหนึ่งต้องอนุมัติก่อนจึงจะใช้งานได้ เพราะบทบาทนี้ดูแลคลังและยอดเงินของกลุ่ม
@@ -230,15 +229,14 @@ export function CommitteePendingScreen({ user, onLogout, onCheckAgain }) {
 const st = StyleSheet.create({
   page: { flex: 1, backgroundColor: '#eaf6ef' },
   home: { gap: 12, paddingBottom: 28 },
-  top: { paddingHorizontal: 20, paddingTop: 22, paddingBottom: 48, position: 'relative', overflow: 'hidden' },
-  wave: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   hello: { fontSize: 24, fontWeight: '700', color: '#0e3b2c', lineHeight: 32 },
   name: { fontSize: 24, fontWeight: '700', color: '#0e3b2c', lineHeight: 34 },
   meta: { fontSize: 13, color: '#0e3b2c', marginTop: 2 },
 
-  cta: { marginHorizontal: 16, backgroundColor: '#0e3b2c', borderRadius: 30, paddingVertical: 18, paddingHorizontal: 20 },
+  cta: { marginHorizontal: 16, backgroundColor: '#0e3b2c', borderRadius: 30, paddingVertical: 18, paddingHorizontal: 20, overflow: 'hidden' },
+  ctaArt: { position: 'absolute', right: 10, bottom: 0, opacity: 0.9 },
   ctaTitle: { fontSize: 20, fontWeight: '700', color: '#ffffff' },
-  ctaSub: { fontSize: 13, color: '#ffffff', opacity: 0.85, marginTop: 4 },
+  ctaSub: { marginRight: 84, fontSize: 13, color: '#ffffff', opacity: 0.85, marginTop: 4 },
   ctaBtn: { alignSelf: 'flex-start', marginTop: 12, backgroundColor: '#54ffb1', borderRadius: 999, paddingVertical: 8, paddingHorizontal: 16 },
   ctaBtnText: { fontSize: 14, fontWeight: '700', color: '#0e3b2c' },
 

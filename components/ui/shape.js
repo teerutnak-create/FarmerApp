@@ -1,10 +1,13 @@
 // รูปทรงตามดีไซน์ของแอป (ใช้อัตโนมัติผ่าน View / ปุ่ม / ช่องกรอก ของแอป)
-// - ปุ่มและช่องกรอกบรรทัดเดียว: แคปซูล
-// - ปุ่มไอคอนสี่เหลี่ยมเล็ก: วงกลม
-// - การ์ด: มุมโค้งใหญ่ มุมล่างซ้ายเล็กกว่า (ทรงใบไม้)
+// - ปุ่มและช่องกรอก: มุม 16
+// - ชิปและป้ายเตี้ยๆ: แคปซูล, ปุ่มไอคอนสี่เหลี่ยมเล็ก: วงกลม
+// - การ์ด: มุม 18 ไม่มีเงา
 import { StyleSheet } from 'react-native';
+import { ACTION } from './theme';
 
 export const PILL = 999;
+export const RADIUS = { control: 16, card: 18 };
+const CHIP_MAX = 36; // เตี้ยกว่านี้ถือเป็นชิป/ป้าย
 
 const CORNER_KEYS = [
   'borderTopLeftRadius', 'borderTopRightRadius', 'borderBottomLeftRadius', 'borderBottomRightRadius',
@@ -21,11 +24,25 @@ const isVisibleBox = (flat) => !isClear(flat.backgroundColor) || (flat.borderWid
 
 const num = (value) => (typeof value === 'number' ? value : null);
 
-// มุมของการ์ด: ใช้ความโค้งเดิมเป็นหลัก แล้วทำมุมล่างซ้ายให้เล็กลง
-const leafCorners = (radius) => ({ borderBottomLeftRadius: Math.max(8, Math.round(radius * 0.35)) });
+const byHeight = (height) => ({ borderRadius: height < CHIP_MAX ? PILL : RADIUS.control });
+
+// ลดมิติของกล่องและปุ่ม: ไม่มีขอบล่างหนา และการ์ดที่มีเส้นขอบแล้วไม่ต้องมีเงา (กล่องลอยยังมีเงาได้)
+export const quietBox = (style) => {
+  const flat = StyleSheet.flatten(style) || {};
+  if (!flat.borderRadius && !hasOwnCorners(flat)) return null;
+  if (flat.backgroundColor === ACTION) return null; // ปุ่มหลักสีเหลืองต้องมีขอบล่างหนาให้เห็นชัด
+  const line = flat.borderWidth ?? 0;
+  const thickEdge = (flat.borderBottomWidth ?? 0) >= 3;
+  const cardShadow = flat.boxShadow && line > 0 && flat.position !== 'absolute';
+  if (!thickEdge && !cardShadow) return null;
+  return {
+    ...(thickEdge ? { borderBottomWidth: line, borderBottomColor: flat.borderColor } : null),
+    ...(cardShadow ? { boxShadow: 'none' } : null),
+  };
+};
 
 // กล่องทั่วไป (View): เปลี่ยนเฉพาะกล่องที่มีพื้นและมุมโค้งตั้งแต่ 12 ขึ้นไป
-// measured = ความสูงจริงที่วัดได้ (ถ้ามี): เตี้ยเป็นแคปซูล (เช่นปุ่ม/ป้าย) สูงเป็นการ์ดทรงใบไม้
+// measured = ความสูงจริงที่วัดได้ (ถ้ามี): เตี้ยเป็นแคปซูล (เช่นป้าย) สูงเป็นการ์ด
 // คืนค่า { shape, measure } โดย measure = ต้องวัดความสูงก่อนตัดสิน
 export const boxShape = (style, measured) => {
   if (!style) return { shape: null, measure: false };
@@ -41,9 +58,9 @@ export const boxShape = (style, measured) => {
   if (h === null) return { shape: null, measure: true };
   if (h <= 60) {
     if (w !== null && w / h < 1.3) return { shape: { borderRadius: Math.round(Math.max(w, h) / 2) }, measure: false };
-    return { shape: { borderRadius: PILL }, measure: num(flat.height) === null };
+    return { shape: byHeight(h), measure: num(flat.height) === null };
   }
-  return { shape: radius >= 16 ? leafCorners(radius) : null, measure: num(flat.height) === null };
+  return { shape: radius > RADIUS.card ? { borderRadius: RADIUS.card } : null, measure: num(flat.height) === null };
 };
 
 // ปุ่ม: ตัดสินจากขนาดจริงที่วัดได้
@@ -54,21 +71,19 @@ export const buttonShape = (style, size) => {
   const { width, height } = size;
   if (!width || !height) return null;
   if (height <= 60) {
-    // ปุ่มไอคอนเกือบสี่เหลี่ยมจัตุรัส -> วงกลม, ปุ่มยาว -> แคปซูล
-    return width / height < 1.3 ? { borderRadius: Math.round(Math.max(width, height) / 2) } : { borderRadius: PILL };
+    // ปุ่มไอคอน (กำหนดความกว้างไว้) -> วงกลม, ปุ่มข้อความ -> มุม 16, ชิปเตี้ย -> แคปซูล
+    return num(flat.width) !== null && width / height < 1.3 ? { borderRadius: Math.round(Math.max(width, height) / 2) } : byHeight(height);
   }
   const radius = num(flat.borderRadius);
   if (radius === null || radius < 12) return null;
-  return leafCorners(Math.max(radius, 20));
+  return { borderRadius: RADIUS.card };
 };
 
-// ช่องกรอก: บรรทัดเดียวเป็นแคปซูล, หลายบรรทัดเป็นการ์ด
-export const inputShape = (style, multiline) => {
+// ช่องกรอก: มุม 16 ทุกแบบ
+export const inputShape = (style) => {
   if (!style) return null;
   const flat = StyleSheet.flatten(style) || {};
   const radius = num(flat.borderRadius);
   if (radius === null || radius <= 0 || hasOwnCorners(flat) || !isVisibleBox(flat)) return null;
-  const h = num(flat.height) ?? num(flat.minHeight);
-  if (!multiline && (h === null || h <= 60)) return { borderRadius: PILL };
-  return radius >= 12 ? leafCorners(Math.max(radius, 18)) : null;
+  return { borderRadius: RADIUS.control };
 };

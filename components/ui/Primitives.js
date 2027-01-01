@@ -10,7 +10,7 @@ import {
   Switch as RNSwitch,
   View as RNView,
 } from 'react-native';
-import { boxShape } from './shape';
+import { boxShape, quietBox } from './shape';
 import { BackgroundContext, lastBackground, themeColor, themeStyle, useBrandRole, useThemeMode } from './theme';
 
 // ครอบลูกด้วยสีพื้นหลังของกล่องนี้ (ถ้ามี) เพื่อให้ข้อความด้านในรู้ว่าอยู่บนสีอะไร
@@ -25,9 +25,11 @@ export const View = forwardRef(function View({ style, children, onLayout, ...pro
   const dark = useThemeMode() === 'dark';
   const role = useBrandRole();
   const themed = themeStyle(style, dark, role);
-  // กล่องที่มีพื้นสี: เตี้ยเป็นแคปซูล สูงเป็นการ์ดทรงใบไม้ตามดีไซน์
+  // กล่องที่มีพื้นสี: เตี้ยเป็นแคปซูล สูงเป็นการ์ดมุม 16
   const [height, setHeight] = useState(null);
-  const { shape, measure } = lastBackground(themed) ? boxShape(themed, height) : { shape: null, measure: false };
+  const hasBackground = lastBackground(themed);
+  const { shape, measure } = hasBackground ? boxShape(themed, height) : { shape: null, measure: false };
+  const quiet = hasBackground ? quietBox(themed) : null;
   const handleLayout = measure
     ? (event) => {
         const h = Math.round(event.nativeEvent.layout.height);
@@ -36,7 +38,7 @@ export const View = forwardRef(function View({ style, children, onLayout, ...pro
       }
     : onLayout;
   return (
-    <RNView ref={ref} {...props} onLayout={handleLayout} style={shape ? [themed, shape] : themed}>
+    <RNView ref={ref} {...props} onLayout={handleLayout} style={shape || quiet ? [themed, shape, quiet] : themed}>
       <WithBackground style={themed}>{children}</WithBackground>
     </RNView>
   );
