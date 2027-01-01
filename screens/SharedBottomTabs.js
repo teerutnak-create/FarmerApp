@@ -12,6 +12,7 @@ import { Text, TextInput } from '../components/ui/Typography';
 import { requestAssistant, requestGeneratedImage } from '../lib/assistantApi';
 import { playSpeech } from '../lib/speechPlayback';
 import { pickPhoto } from '../lib/pickPhoto';
+import PhotoHistoryModal, { savePhotoHistory } from '../components/PhotoHistoryModal';
 import { assessRisks } from '../lib/riskForecast';
 import OfficialMarketWeatherCards from '../components/OfficialMarketWeatherCards';
 import useOfficialDashboardData from '../hooks/useOfficialDashboardData';
@@ -140,6 +141,7 @@ export function SharedTabContent({
   const [speechNotices, setSpeechNotices] = useState({});
   const [photo, setPhoto] = useState(null); // รูปพืชที่รอส่ง
   const [showPhotoMenu, setShowPhotoMenu] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
   const chatScrollRef = useRef(null);
   const chatRequestRef = useRef(null);
   const speechRecognitionRef = useRef(null);
@@ -380,6 +382,9 @@ export function SharedTabContent({
         context,
         controller.signal
       );
+      if (userMessage.imageData) {
+        savePhotoHistory(user?.id, { image: userMessage.imageUrl, question: textToSend, answer: reply });
+      }
       const replyTime = new Date();
       setMessages((current) => [
         ...current,
@@ -582,6 +587,9 @@ export function SharedTabContent({
                 <TouchableOpacity style={st.photoChip} onPress={() => choosePhoto(false)}>
                   <Text>🖼️ เลือกจากเครื่อง</Text>
                 </TouchableOpacity>
+                <TouchableOpacity style={st.photoChip} onPress={() => setShowHistory(true)}>
+                  <Text>📚 ประวัติสแกน</Text>
+                </TouchableOpacity>
               </>
             )}
           </View>
@@ -595,8 +603,9 @@ export function SharedTabContent({
           </View>
         )}
 
+        <PhotoHistoryModal visible={showHistory} userId={user?.id} onClose={() => setShowHistory(false)} />
+
         <View style={st.chatInputRow}>
-          {!isOfficer && (
             <TouchableOpacity
               style={st.micBtn}
               onPress={() => setShowPhotoMenu((shown) => !shown)}
@@ -606,7 +615,6 @@ export function SharedTabContent({
             >
               <Text style={st.micBtnText}>📷</Text>
             </TouchableOpacity>
-          )}
           <TextInput
             style={st.chatInput}
             placeholder="พิมพ์คำถามถึงผู้ช่วย AI..."

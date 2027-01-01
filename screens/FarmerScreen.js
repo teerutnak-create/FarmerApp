@@ -1,3 +1,4 @@
+import { useFeedbackFeature, withFeedback } from '../components/FeedbackPrompt';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Alert,
@@ -146,7 +147,7 @@ const TOUR_STEPS = [
   { key: 'settings', tab: 4, title: '⚙️ บัญชี', text: 'กดเพื่อตั้งค่า', after: 'ปรับขนาดตัวอักษร ธีม และออกจากระบบได้ที่นี่' },
 ];
 
-export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpdateLog, onDeleteLog, onLogout, onRefresh }) {
+function FarmerScreen({ user, logs, reminderStatus, onLog, onUpdateLog, onDeleteLog, onLogout, onRefresh }) {
   const myLogs = (logs || []).filter((log) => !log.farmerId || log.farmerId === user?.id);
   const [editingLog, setEditingLog] = useState(null);
   const [logFormMode, setLogFormMode] = useState(false); // บันทึกใหม่: แชทเป็นค่าเริ่มต้น กดเปลี่ยนเป็นฟอร์มได้
@@ -335,6 +336,7 @@ export default function FarmerScreen({ user, logs, reminderStatus, onLog, onUpda
   };
 
   const tourStep = tour ? TOUR_STEPS[tour.i] : null;
+  useFeedbackFeature(tour ? undefined : page !== 'home' ? page : bottomTab !== 'home' ? bottomTab : null);
 
   useEffect(() => {
     if (!tour || tour.opened) return undefined;
@@ -1621,5 +1623,7 @@ const h = StyleSheet.create({
   applicantCard: { backgroundColor: '#fff7ed', borderRadius: 20, padding: 14, gap: 6, borderWidth: 1.5, borderColor: '#fed7aa', marginBottom: 14 },
   applicantTitle: { fontSize: 16, fontWeight: '800', color: '#7c2d12' },
   applicantStatus: { fontSize: 15, fontWeight: '700', color: '#9a3412' },
-  applicantNote: { fontSize: 14, color: '#6b4a10', lineHeight: 22 },
+applicantNote: { fontSize: 14, color: '#6b4a10', lineHeight: 22 },
 });
+
+export default withFeedback(FarmerScreen, 'farmer');
