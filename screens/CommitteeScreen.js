@@ -1,4 +1,5 @@
 // หน้าของกรรมการวิสาหกิจชุมชน: รับผิดชอบระบบเบิกทั้งวงจร (คำขอ → สลิป → ส่งมอบ → คลัง → ยอดค้าง) และมอบบทบาทเจ้าหน้าที่
+import { useFeedbackFeature, withFeedback } from '../components/FeedbackPrompt';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -33,8 +34,9 @@ const summarize = (data) => {
   };
 };
 
-export default function CommitteeScreen({ user, allUsers = [], onLogout, onSwitchRole }) {
+function CommitteeScreen({ user, allUsers = [], onLogout, onSwitchRole }) {
   const [tab, setTab] = useState('home');
+  useFeedbackFeature(tab !== 'home' ? tab : null);
   const [supplyTab, setSupplyTab] = useState('inbox');
   const [stats, setStats] = useState(null);
   const [errorText, setErrorText] = useState('');
@@ -263,3 +265,5 @@ const st = StyleSheet.create({
   pendingOut: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   pendingOutText: { color: '#b91c1c', fontSize: 15, fontWeight: '700' },
 });
+
+export default withFeedback(CommitteeScreen, 'committee');

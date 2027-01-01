@@ -1,3 +1,4 @@
+import { useFeedbackFeature, withFeedback } from '../components/FeedbackPrompt';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Alert,
@@ -282,7 +283,7 @@ const TOUR_STEPS = [
   { key: 'settings', tab: 4, title: '⚙️ บัญชี', text: 'กดเพื่อตั้งค่า', after: 'ปรับตัวอักษร ธีม และออกจากระบบได้ที่นี่ เปิดการสอนอีกครั้งได้โดยค้นหา “สอนใช้”' },
 ];
 
-export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout, onRefresh, onSaveLogForFarmer, onUpdateLog, onDeleteLog, onDeleteActivityField, onSwitchRole }) {
+function OfficerScreen({ user, logs, allUsers, onClear, onLogout, onRefresh, onSaveLogForFarmer, onUpdateLog, onDeleteLog, onDeleteActivityField, onSwitchRole }) {
   const [currentPage, setCurrentPage] = useState('home');
   const dualRole = isDualRole(user); // ควบกรรมการวิสาหกิจ: ระบบเบิกอยู่ในหน้าของบทบาทนั้น
   const themeMode = useThemeMode();
@@ -1002,6 +1003,7 @@ export default function OfficerScreen({ user, logs, allUsers, onClear, onLogout,
   const tourRefs = useRef({});
   const tourScrollRef = useRef(null);
   const tourStep = tour ? TOUR_STEPS[tour.i] : null;
+  useFeedbackFeature(tour ? undefined : currentPage !== 'home' ? currentPage : bottomTab !== 'home' ? bottomTab : homeTab !== 'dash' ? homeTab : null);
 
   const goTourHome = () => {
     setCurrentPage('home');
@@ -2977,3 +2979,5 @@ const q = StyleSheet.create({
   searchPill: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 18, marginBottom: 6, backgroundColor: '#ffffff', borderRadius: 18, paddingHorizontal: 14, height: 48, boxShadow: '0 2px 10px rgba(21,101,192,0.08)' },
   searchInput: { flex: 1, fontSize: 15, color: '#0f172a', paddingVertical: 0 },
 });
+
+export default withFeedback(OfficerScreen, 'officer');
